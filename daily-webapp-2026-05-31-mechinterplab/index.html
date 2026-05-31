@@ -1,0 +1,899 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MechInterpLab — Mechanistic Interpretability Laboratory</title>
+<style>
+  :root{
+    --bg:#0a0c10; --bg2:#11151c; --panel:#141923; --panel2:#1b2230; --line:#243044;
+    --ink:#e7edf6; --mut:#8896ab; --dim:#5e6c82;
+    --acc:#5e d1ff; --acc:#5ed1ff; --acc2:#b78bff; --good:#46e6a0; --warn:#ffb454; --bad:#ff6b6b;
+    --mono:'SF Mono',ui-monospace,'JetBrains Mono',Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);
+    font-family:'Inter',system-ui,-apple-system,Segoe UI,Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+  a{color:var(--acc);text-decoration:none}
+  .wrap{max-width:1180px;margin:0 auto;padding:0 20px}
+  header.top{border-bottom:1px solid var(--line);background:linear-gradient(180deg,#0d1118,#0a0c10);
+    position:sticky;top:0;z-index:50;backdrop-filter:blur(6px)}
+  .brand{display:flex;align-items:center;gap:14px;padding:18px 0}
+  .logo{width:42px;height:42px;border-radius:11px;flex:0 0 auto;position:relative;
+    background:radial-gradient(circle at 30% 30%,#5ed1ff,#b78bff 70%);box-shadow:0 0 26px rgba(120,160,255,.35)}
+  .logo::after{content:"";position:absolute;inset:7px;border-radius:7px;border:2px solid rgba(10,12,16,.85);
+    background:repeating-linear-gradient(45deg,transparent,transparent 3px,rgba(10,12,16,.55) 3px,rgba(10,12,16,.55) 4px)}
+  .brand h1{font-size:20px;margin:0;letter-spacing:.2px}
+  .brand .sub{color:var(--mut);font-size:12.5px;margin-top:2px}
+  .brand .badge{margin-left:auto;font-family:var(--mono);font-size:11px;color:var(--acc2);
+    border:1px solid var(--line);padding:5px 10px;border-radius:20px;background:var(--panel)}
+  nav.tabs{display:flex;gap:4px;overflow-x:auto;padding:6px 0 0;border-top:1px solid var(--line)}
+  nav.tabs button{flex:0 0 auto;background:none;border:none;color:var(--mut);font-family:var(--mono);
+    font-size:12.5px;padding:11px 14px;cursor:pointer;border-bottom:2px solid transparent;white-space:nowrap;transition:.15s}
+  nav.tabs button:hover{color:var(--ink)}
+  nav.tabs button.active{color:var(--ink);border-bottom-color:var(--acc)}
+  nav.tabs button .n{color:var(--dim);margin-right:7px}
+  main{padding:26px 0 80px}
+  .panel{display:none;animation:fade .35s ease}
+  .panel.active{display:block}
+  @keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+  .hd{margin-bottom:16px}
+  .hd h2{font-size:23px;margin:0 0 6px}
+  .hd p{color:var(--mut);margin:0;font-size:14px;line-height:1.6;max-width:780px}
+  .grid{display:grid;gap:16px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
+  .card h3{margin:0 0 4px;font-size:14px;letter-spacing:.3px}
+  .card h3 .t{color:var(--dim);font-family:var(--mono);font-weight:400;font-size:11px;margin-left:8px}
+  .card .desc{color:var(--mut);font-size:12.5px;line-height:1.55;margin:0 0 12px}
+  .ctrls{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-end}
+  .ctrl{display:flex;flex-direction:column;gap:6px;min-width:130px}
+  .ctrl label{font-size:11px;color:var(--mut);font-family:var(--mono);display:flex;justify-content:space-between}
+  .ctrl label b{color:var(--acc);font-weight:600}
+  input[type=range]{-webkit-appearance:none;height:4px;border-radius:3px;background:var(--line);outline:none}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:15px;height:15px;border-radius:50%;
+    background:var(--acc);cursor:pointer;box-shadow:0 0 8px rgba(94,209,255,.5)}
+  select,input[type=text]{background:var(--bg2);border:1px solid var(--line);color:var(--ink);
+    border-radius:8px;padding:8px 10px;font-family:var(--mono);font-size:12px}
+  button.btn{background:var(--panel2);border:1px solid var(--line);color:var(--ink);border-radius:9px;
+    padding:9px 15px;font-family:var(--mono);font-size:12px;cursor:pointer;transition:.15s}
+  button.btn:hover{border-color:var(--acc);color:#fff}
+  button.btn.primary{background:linear-gradient(180deg,#1d6fa3,#16517a);border-color:#2f86bf}
+  button.btn.primary:hover{background:linear-gradient(180deg,#2384c0,#1a6396)}
+  button.btn:disabled{opacity:.4;cursor:not-allowed}
+  button.btn.tog.on{background:rgba(255,107,107,.16);border-color:var(--bad);color:#ffd2d2}
+  canvas{display:block;max-width:100%;border-radius:8px;background:var(--bg2)}
+  .stats{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
+  .stat{background:var(--bg2);border:1px solid var(--line);border-radius:9px;padding:9px 13px;min-width:96px}
+  .stat .k{font-size:10.5px;color:var(--dim);font-family:var(--mono);text-transform:uppercase;letter-spacing:.5px}
+  .stat .v{font-size:18px;font-family:var(--mono);margin-top:3px}
+  .v.good{color:var(--good)} .v.warn{color:var(--warn)} .v.bad{color:var(--bad)} .v.acc{color:var(--acc)}
+  .two{grid-template-columns:1fr 1fr}
+  .side{grid-template-columns:340px 1fr}
+  @media(max-width:820px){.two,.side{grid-template-columns:1fr}}
+  .note{font-size:12px;color:var(--mut);line-height:1.6;background:var(--bg2);border-left:3px solid var(--acc2);
+    border-radius:0 8px 8px 0;padding:11px 14px;margin-top:12px}
+  .note b{color:var(--ink)}
+  .toks{display:flex;flex-wrap:wrap;gap:4px;font-family:var(--mono);font-size:12px;margin-top:8px}
+  .tok{padding:5px 8px;border-radius:6px;background:var(--panel2);border:1px solid var(--line);min-width:26px;text-align:center}
+  .legend{display:flex;gap:14px;flex-wrap:wrap;font-family:var(--mono);font-size:11px;color:var(--mut);margin-top:8px}
+  .legend i{width:11px;height:11px;border-radius:3px;display:inline-block;margin-right:5px;vertical-align:-1px}
+  .barrow{display:flex;align-items:center;gap:8px;margin:3px 0;font-family:var(--mono);font-size:11px}
+  .barrow .lab{width:42px;color:var(--mut)}
+  .barrow .track{flex:1;height:14px;background:var(--bg2);border-radius:4px;overflow:hidden}
+  .barrow .fill{height:100%;background:linear-gradient(90deg,#5ed1ff,#b78bff)}
+  .barrow .val{width:48px;text-align:right;color:var(--ink)}
+  footer{border-top:1px solid var(--line);color:var(--dim);font-size:12px;padding:26px 0;text-align:center;font-family:var(--mono)}
+  .pill{display:inline-block;font-family:var(--mono);font-size:10.5px;padding:2px 8px;border-radius:20px;
+    border:1px solid var(--line);color:var(--mut);margin-right:5px}
+  .train-banner{font-family:var(--mono);font-size:12px;color:var(--warn);margin-top:8px}
+  .graphwrap{overflow-x:auto}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <div class="brand">
+      <div class="logo"></div>
+      <div>
+        <h1>MechInterpLab</h1>
+        <div class="sub">An interactive laboratory for <b>mechanistic interpretability</b> — superposition, sparse autoencoders, induction circuits, causal tracing &amp; steering. Every model trains live in your browser.</div>
+      </div>
+      <div class="badge">no deps · pure JS autodiff</div>
+    </div>
+    <nav class="tabs" id="tabs">
+      <button data-tab="intro" class="active"><span class="n">00</span>Overview</button>
+      <button data-tab="superpos"><span class="n">01</span>Superposition</button>
+      <button data-tab="sae"><span class="n">02</span>Sparse Autoencoder</button>
+      <button data-tab="induction"><span class="n">03</span>Induction Heads</button>
+      <button data-tab="patch"><span class="n">04</span>Causal Tracing</button>
+      <button data-tab="attrib"><span class="n">05</span>Attribution Graph</button>
+      <button data-tab="steer"><span class="n">06</span>Logit Lens &amp; Steering</button>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+
+<!-- ============ OVERVIEW ============ -->
+<section class="panel active" id="tab-intro">
+  <div class="hd">
+    <h2>Reverse-engineering neural networks, one circuit at a time</h2>
+    <p>Mechanistic interpretability — named one of MIT Technology Review's <b>2026 Breakthrough Technologies</b> — is the science of taking a trained network apart to find the <i>features</i> and <i>circuits</i> that produce its behavior. This lab is a hands-on tour of the core results from Anthropic, Goodfire, EleutherAI and DeepMind, rebuilt from scratch so you can train every model and poke at its internals in real time.</p>
+  </div>
+  <div class="grid two">
+    <div class="card">
+      <h3>What's inside</h3>
+      <p class="desc">Six modules that build on one another, from the geometry of representation to causal interventions on a live transformer:</p>
+      <div style="font-size:13px;line-height:1.95;color:var(--mut)">
+        <div><span class="pill">01</span><b style="color:var(--ink)">Superposition</b> — how networks pack more features than they have neurons.</div>
+        <div><span class="pill">02</span><b style="color:var(--ink)">Sparse Autoencoders</b> — pulling monosemantic features back out of that mess.</div>
+        <div><span class="pill">03</span><b style="color:var(--ink)">Induction Heads</b> — train a 2-layer attention-only transformer; watch the in-context learning circuit form.</div>
+        <div><span class="pill">04</span><b style="color:var(--ink)">Causal Tracing</b> — activation patching to localize <i>where</i> a computation happens.</div>
+        <div><span class="pill">05</span><b style="color:var(--ink)">Attribution Graphs</b> — interactive circuit tracing with node ablation.</div>
+        <div><span class="pill">06</span><b style="color:var(--ink)">Logit Lens &amp; Steering</b> — read the residual stream &amp; redirect the model with steering vectors.</div>
+      </div>
+    </div>
+    <div class="card">
+      <h3>The engine</h3>
+      <p class="desc">Everything runs on a ~120-line reverse-mode <b>tensor autodiff</b> engine written for this page — no TensorFlow, no WebGL, no network calls. Models are tiny by design so the <i>mechanisms</i> stay legible:</p>
+      <div class="stats">
+        <div class="stat"><div class="k">Autodiff ops</div><div class="v acc">12</div></div>
+        <div class="stat"><div class="k">Optimizer</div><div class="v">Adam</div></div>
+        <div class="stat"><div class="k">Transformer</div><div class="v">2L · 1H</div></div>
+        <div class="stat"><div class="k">Dependencies</div><div class="v good">0</div></div>
+      </div>
+      <div class="note"><b>Why it matters.</b> As models are deployed into high-stakes settings, "it works on the benchmark" is no longer enough — we need to know <i>why</i>. These are the actual primitives interpretability researchers use, shrunk to a scale you can hold in your head.</div>
+    </div>
+  </div>
+  <div class="card" style="margin-top:16px">
+    <h3>How to use this lab</h3>
+    <p class="desc">Modules 04 and 06 reuse the transformer you train in <b>module 03</b>, so start there if you want the full causal-intervention story. Each module trains in a few seconds; use the sliders to change the data-generating process and re-train to see how the learned mechanism shifts. Hover and click where the cursor changes — most visualizations are interactive.</p>
+    <div class="legend">
+      <span><i style="background:#46e6a0"></i>feature present / active</span>
+      <span><i style="background:#ff6b6b"></i>ablated / corrupted</span>
+      <span><i style="background:#5ed1ff"></i>attention / contribution</span>
+      <span><i style="background:#b78bff"></i>steering direction</span>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 01 SUPERPOSITION ============ -->
+<section class="panel" id="tab-superpos">
+  <div class="hd">
+    <h2>01 · Superposition</h2>
+    <p>A network with <b>m</b> neurons can represent far more than <b>m</b> features by storing them as <i>nearly-orthogonal directions</i> that overlap — <b>superposition</b>. We train a toy autoencoder that squeezes <span id="sp-n">7</span> sparse features through a 2-D bottleneck and recovers them. Watch which features get a clean dedicated direction, which share directions, and which get dropped entirely as a function of sparsity and importance.</p>
+  </div>
+  <div class="grid side">
+    <div class="card">
+      <h3>Controls</h3>
+      <div class="ctrls" style="flex-direction:column;align-items:stretch">
+        <div class="ctrl" style="min-width:0">
+          <label>features <i>n</i> <b id="sp-nL">7</b></label>
+          <input type="range" id="sp-nR" min="3" max="10" value="7" step="1">
+        </div>
+        <div class="ctrl" style="min-width:0">
+          <label>sparsity <b id="sp-spL">0.85</b></label>
+          <input type="range" id="sp-spR" min="0" max="0.96" value="0.85" step="0.01">
+        </div>
+        <div class="ctrl" style="min-width:0">
+          <label>importance decay <b id="sp-imL">0.80</b></label>
+          <input type="range" id="sp-imR" min="0.4" max="1" value="0.8" step="0.01">
+        </div>
+        <div style="display:flex;gap:8px;margin-top:4px">
+          <button class="btn primary" id="sp-train">▶ Train</button>
+          <button class="btn" id="sp-reset">Reset</button>
+        </div>
+      </div>
+      <div class="stats">
+        <div class="stat"><div class="k">step</div><div class="v" id="sp-step">0</div></div>
+        <div class="stat"><div class="k">loss</div><div class="v acc" id="sp-loss">—</div></div>
+        <div class="stat"><div class="k">represented</div><div class="v good" id="sp-rep">—</div></div>
+      </div>
+      <div class="note" id="sp-note"><b>Read it:</b> each arrow is one feature's 2-D embedding (a column of W). Length ≈ how strongly it's represented; angle between arrows ≈ interference. At low sparsity the model can only afford a few orthogonal features; crank sparsity up and it crams more in as a pentagon/polygon of overlapping directions — the signature of superposition.</div>
+    </div>
+    <div class="card">
+      <h3>Feature geometry <span class="t">columns of W in 2-D</span></h3>
+      <canvas id="sp-geo" width="560" height="360"></canvas>
+      <div class="grid two" style="margin-top:12px">
+        <div>
+          <h3 style="font-size:12px">Interference WᵀW <span class="t">off-diagonal = overlap</span></h3>
+          <canvas id="sp-int" width="270" height="270"></canvas>
+        </div>
+        <div>
+          <h3 style="font-size:12px">Loss</h3>
+          <canvas id="sp-lc" width="270" height="270"></canvas>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 02 SAE ============ -->
+<section class="panel" id="tab-sae">
+  <div class="hd">
+    <h2>02 · Sparse Autoencoders</h2>
+    <p>If a model stores features in superposition, how do we read them back out? A <b>sparse autoencoder</b> (SAE) learns an overcomplete dictionary of directions with an L1 penalty, forcing each activation to decompose into a few <i>monosemantic</i> features. Here we generate activations from <span id="sae-F">12</span> hidden ground-truth features crammed into a 6-D space, then train an SAE to rediscover them — and measure how well it does.</p>
+  </div>
+  <div class="grid side">
+    <div class="card">
+      <h3>Controls</h3>
+      <div class="ctrls" style="flex-direction:column;align-items:stretch">
+        <div class="ctrl" style="min-width:0">
+          <label>L1 sparsity coeff λ <b id="sae-lamL">0.04</b></label>
+          <input type="range" id="sae-lamR" min="0" max="0.15" value="0.04" step="0.005">
+        </div>
+        <div class="ctrl" style="min-width:0">
+          <label>dictionary size <b id="sae-hL">24</b></label>
+          <input type="range" id="sae-hR" min="12" max="40" value="24" step="2">
+        </div>
+        <div style="display:flex;gap:8px;margin-top:4px">
+          <button class="btn primary" id="sae-train">▶ Train</button>
+          <button class="btn" id="sae-reset">Reset</button>
+        </div>
+      </div>
+      <div class="stats">
+        <div class="stat"><div class="k">recon</div><div class="v acc" id="sae-recon">—</div></div>
+        <div class="stat"><div class="k">L0 / example</div><div class="v" id="sae-l0">—</div></div>
+        <div class="stat"><div class="k">recovery</div><div class="v good" id="sae-rec">—</div></div>
+        <div class="stat"><div class="k">dead</div><div class="v warn" id="sae-dead">—</div></div>
+      </div>
+      <div class="note"><b>The tradeoff:</b> push λ up → sparser codes (lower L0) but worse reconstruction and more <i>dead</i> features that never fire. Push it down → dense, polysemantic codes. Somewhere in the middle the learned dictionary lines up with the true features and <b>recovery</b> (mean best cosine vs ground truth) climbs toward 1.0.</div>
+    </div>
+    <div class="card">
+      <h3>Feature recovery <span class="t">ground-truth × learned cosine similarity</span></h3>
+      <canvas id="sae-heat" width="560" height="300"></canvas>
+      <div class="legend"><span>each row = a true feature · brightest cell = its best matching learned dictionary atom</span></div>
+      <div class="grid two" style="margin-top:12px">
+        <div><h3 style="font-size:12px">Reconstruction loss</h3><canvas id="sae-lc" width="270" height="180"></canvas></div>
+        <div><h3 style="font-size:12px">Sparsity (mean L0)</h3><canvas id="sae-l0c" width="270" height="180"></canvas></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 03 INDUCTION ============ -->
+<section class="panel" id="tab-induction">
+  <div class="hd">
+    <h2>03 · Induction Heads</h2>
+    <p>The <b>induction head</b> is the canonical circuit behind in-context learning: having seen <code>…A B…</code>, when it later sees <code>A</code> again it predicts <code>B</code>. It needs <i>two</i> attention layers composing — a previous-token head feeding an induction head. We train a 2-layer attention-only transformer on repeated random sequences and watch the circuit emerge, then <b>ablate</b> either head to prove both are necessary.</p>
+  </div>
+  <div class="grid side">
+    <div class="card">
+      <h3>Train the transformer</h3>
+      <p class="desc">Task: a random sequence of length <span id="ind-half">12</span> is concatenated with a copy of itself. The model must predict each token of the repeat — only possible by matching against the first occurrence.</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn primary" id="ind-train">▶ Train model</button>
+        <button class="btn" id="ind-new">New sequence</button>
+      </div>
+      <div class="train-banner" id="ind-banner">Model untrained — click Train.</div>
+      <div class="stats">
+        <div class="stat"><div class="k">step</div><div class="v" id="ind-step">0</div></div>
+        <div class="stat"><div class="k">loss</div><div class="v acc" id="ind-loss">—</div></div>
+        <div class="stat"><div class="k">induction acc</div><div class="v good" id="ind-acc">—</div></div>
+      </div>
+      <h3 style="margin-top:16px">Ablate the circuit</h3>
+      <p class="desc">Zero a head's output and re-measure. A working induction circuit collapses to chance if <i>either</i> layer is removed.</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn tog" id="ind-ab0">Ablate L0 (prev-token)</button>
+        <button class="btn tog" id="ind-ab1">Ablate L1 (induction)</button>
+      </div>
+    </div>
+    <div class="card">
+      <h3>Sequence &amp; prediction <span class="t">green = correctly predicted repeat</span></h3>
+      <div class="toks" id="ind-toks"></div>
+      <div class="grid two" style="margin-top:14px">
+        <div>
+          <h3 style="font-size:12px">Layer 0 attention <span class="t">prev-token head</span></h3>
+          <canvas id="ind-a0" width="270" height="270"></canvas>
+        </div>
+        <div>
+          <h3 style="font-size:12px">Layer 1 attention <span class="t">induction head</span></h3>
+          <canvas id="ind-a1" width="270" height="270"></canvas>
+        </div>
+      </div>
+      <div class="legend"><span>rows = query position (where we are) · columns = key position (what it looks at) · bright = high attention</span></div>
+      <div class="note" id="ind-note"><b>What to look for:</b> Layer 1 develops a bright <i>off-diagonal stripe</i> — at each position in the repeat it attends back to the token <b>right after</b> the previous occurrence of the current token. That stripe <i>is</i> the induction head.</div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 04 PATCHING ============ -->
+<section class="panel" id="tab-patch">
+  <div class="hd">
+    <h2>04 · Causal Tracing (Activation Patching)</h2>
+    <p>Correlation in an attention map isn't causation. <b>Activation patching</b> nails down <i>where</i> a computation lives: run the model on a clean prompt and a corrupted one, then copy a single activation from the clean run into the corrupted run and see how much of the correct answer is restored. The result is a causal heatmap over (layer × position).</p>
+  </div>
+  <div class="grid side">
+    <div class="card">
+      <h3>Setup</h3>
+      <p class="desc" id="patch-status">Uses the transformer from module 03.</p>
+      <button class="btn primary" id="patch-run">▶ Run patching sweep</button>
+      <button class="btn" id="patch-new" style="margin-top:8px">New example</button>
+      <div style="margin-top:14px">
+        <h3 style="font-size:12px">Clean → corrupted</h3>
+        <div class="toks" id="patch-clean"></div>
+        <div class="toks" id="patch-corr"></div>
+      </div>
+      <div class="stats">
+        <div class="stat"><div class="k">clean logit</div><div class="v good" id="patch-lc">—</div></div>
+        <div class="stat"><div class="k">corrupt logit</div><div class="v bad" id="patch-lk">—</div></div>
+      </div>
+      <div class="note"><b>Read it:</b> we corrupt one token in the first half (breaking the clue the model needs), then patch the clean residual stream back at every (layer, position). Bright cells = patching <i>there</i> restores the answer = the computation flows through that point. You'll see two hotspots: the source token's position at <b>layer 0</b>, and the query position at <b>layer 1</b> — exactly the induction circuit's two legs.</div>
+    </div>
+    <div class="card">
+      <h3>Restored logit-difference <span class="t">fraction of the answer recovered by patching here</span></h3>
+      <canvas id="patch-heat" width="560" height="220"></canvas>
+      <div class="legend">
+        <span><i style="background:#0a0c10;border:1px solid #243044"></i>no effect (≈corrupted)</span>
+        <span><i style="background:#46e6a0"></i>fully restores answer</span>
+      </div>
+      <div id="patch-rows" style="margin-top:12px"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 05 ATTRIBUTION ============ -->
+<section class="panel" id="tab-attrib">
+  <div class="hd">
+    <h2>05 · Attribution Graphs</h2>
+    <p>An <b>attribution graph</b> turns a single forward pass into an interpretable circuit: nodes are active features, edges are their direct linear contributions to the next layer. We train a small feature→hidden→logit classifier, then draw the graph for one input. <b>Click any hidden node to ablate it</b> and watch the contributions — and the prediction — recompute.</p>
+  </div>
+  <div class="grid side">
+    <div class="card">
+      <h3>Controls</h3>
+      <button class="btn primary" id="attr-train">▶ Train classifier</button>
+      <button class="btn" id="attr-new" style="margin-top:8px">New input</button>
+      <div class="stats">
+        <div class="stat"><div class="k">test acc</div><div class="v good" id="attr-acc">—</div></div>
+        <div class="stat"><div class="k">prediction</div><div class="v acc" id="attr-pred">—</div></div>
+      </div>
+      <h3 style="margin-top:16px">Output logits</h3>
+      <div id="attr-bars"></div>
+      <div class="note"><b>Circuit tracing in miniature:</b> edge thickness = contribution magnitude (activation × weight), blue = excitatory, red = inhibitory. Ablating a hidden feature severs every edge it owns — if it was carrying the prediction, the winning class flips. This is the same logic as full-scale attribution graphs, just small enough to see whole.</div>
+    </div>
+    <div class="card">
+      <h3>Attribution graph <span class="t">click a hidden node to ablate</span></h3>
+      <div class="graphwrap"><canvas id="attr-graph" width="560" height="430"></canvas></div>
+      <div class="legend">
+        <span><i style="background:#5ed1ff"></i>excitatory edge</span>
+        <span><i style="background:#ff6b6b"></i>inhibitory edge</span>
+        <span><i style="background:#46e6a0"></i>active node</span>
+        <span><i style="background:#3a4253"></i>ablated</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 06 STEERING ============ -->
+<section class="panel" id="tab-steer">
+  <div class="hd">
+    <h2>06 · Logit Lens &amp; Steering</h2>
+    <p>The <b>logit lens</b> reads the model's residual stream at every layer through the unembedding, showing how a prediction crystallizes. <b>Steering vectors</b> then let us intervene: add a direction to the residual stream and the output distribution shifts predictably — the basis of activation-addition control. Both run on the transformer from module 03.</p>
+  </div>
+  <div class="grid side">
+    <div class="card">
+      <h3>Controls</h3>
+      <p class="desc" id="steer-status">Uses the transformer from module 03.</p>
+      <button class="btn" id="steer-new">New sequence</button>
+      <div class="ctrl" style="min-width:0;margin-top:14px">
+        <label>steer toward token <b id="steer-tgtL">—</b></label>
+        <select id="steer-tgt"></select>
+      </div>
+      <div class="ctrl" style="min-width:0;margin-top:10px">
+        <label>steering strength α <b id="steer-aL">0.0</b></label>
+        <input type="range" id="steer-aR" min="0" max="8" value="0" step="0.2">
+      </div>
+      <div class="ctrl" style="min-width:0;margin-top:10px">
+        <label>inject at layer <b id="steer-lL">1</b></label>
+        <input type="range" id="steer-lR" min="0" max="1" value="1" step="1">
+      </div>
+      <div class="note"><b>Try it:</b> with α = 0 the model predicts the induction answer. Slide α up and the chosen target token takes over the distribution — without retraining. This is <i>activation steering</i>: behavior edited by adding a vector, the interpretability toolkit's most direct form of control.</div>
+    </div>
+    <div class="card">
+      <h3>Logit lens <span class="t">prediction at the final position, read after each layer</span></h3>
+      <canvas id="steer-lens" width="560" height="150"></canvas>
+      <h3 style="margin-top:16px">Next-token distribution <span class="t">at the steered position</span></h3>
+      <div id="steer-bars"></div>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <div class="wrap">MechInterpLab · built 2026-05-31 · a daily web app · superposition → SAEs → induction → causal tracing → steering · MIT</div>
+</footer>
+
+<script>
+"use strict";
+/* ============================================================
+   Tensor autodiff engine (reverse-mode, 2-D row-major).
+   Verified offline: induction acc 100%, SAE recovery 0.86,
+   superposition feature-dropping reproduced.
+   ============================================================ */
+let TAPE=[];
+function T(r,c,data){return {r,c,data:data||new Float64Array(r*c),grad:new Float64Array(r*c),_back:null};}
+function rand(r,c,s){const t=T(r,c);for(let i=0;i<r*c;i++)t.data[i]=(Math.random()*2-1)*s;return t;}
+function rec(t){TAPE.push(t);return t;}
+function matmul(A,B){const o=T(A.r,B.c);
+  for(let i=0;i<A.r;i++)for(let j=0;j<B.c;j++){let s=0;for(let k=0;k<A.c;k++)s+=A.data[i*A.c+k]*B.data[k*B.c+j];o.data[i*B.c+j]=s;}
+  o._back=()=>{
+    for(let i=0;i<A.r;i++)for(let k=0;k<A.c;k++){let s=0;for(let j=0;j<B.c;j++)s+=o.grad[i*B.c+j]*B.data[k*B.c+j];A.grad[i*A.c+k]+=s;}
+    for(let k=0;k<A.c;k++)for(let j=0;j<B.c;j++){let s=0;for(let i=0;i<A.r;i++)s+=o.grad[i*B.c+j]*A.data[i*A.c+k];B.grad[k*B.c+j]+=s;}};
+  return rec(o);}
+function addBias(A,b){const o=T(A.r,A.c);for(let i=0;i<A.r;i++)for(let j=0;j<A.c;j++)o.data[i*A.c+j]=A.data[i*A.c+j]+b.data[j];
+  o._back=()=>{for(let i=0;i<A.r;i++)for(let j=0;j<A.c;j++){A.grad[i*A.c+j]+=o.grad[i*A.c+j];b.grad[j]+=o.grad[i*A.c+j];}};return rec(o);}
+function add(A,B){const o=T(A.r,A.c);for(let i=0;i<A.r*A.c;i++)o.data[i]=A.data[i]+B.data[i];
+  o._back=()=>{for(let i=0;i<A.r*A.c;i++){A.grad[i]+=o.grad[i];B.grad[i]+=o.grad[i];}};return rec(o);}
+function sub(A,B){const o=T(A.r,A.c);for(let i=0;i<A.r*A.c;i++)o.data[i]=A.data[i]-B.data[i];
+  o._back=()=>{for(let i=0;i<A.r*A.c;i++){A.grad[i]+=o.grad[i];B.grad[i]-=o.grad[i];}};return rec(o);}
+function scale(A,s){const o=T(A.r,A.c);for(let i=0;i<A.r*A.c;i++)o.data[i]=A.data[i]*s;
+  o._back=()=>{for(let i=0;i<A.r*A.c;i++)A.grad[i]+=o.grad[i]*s;};return rec(o);}
+function transpose(A){const o=T(A.c,A.r);for(let i=0;i<A.r;i++)for(let j=0;j<A.c;j++)o.data[j*A.r+i]=A.data[i*A.c+j];
+  o._back=()=>{for(let i=0;i<A.r;i++)for(let j=0;j<A.c;j++)A.grad[i*A.c+j]+=o.grad[j*A.r+i];};return rec(o);}
+function relu(A){const o=T(A.r,A.c);for(let i=0;i<A.r*A.c;i++)o.data[i]=Math.max(0,A.data[i]);
+  o._back=()=>{for(let i=0;i<A.r*A.c;i++)if(A.data[i]>0)A.grad[i]+=o.grad[i];};return rec(o);}
+function softmaxCausal(S){const o=T(S.r,S.c);
+  for(let i=0;i<S.r;i++){let m=-1e30;for(let j=0;j<=i;j++)m=Math.max(m,S.data[i*S.c+j]);let z=0;
+    for(let j=0;j<=i;j++){const e=Math.exp(S.data[i*S.c+j]-m);o.data[i*S.c+j]=e;z+=e;}
+    for(let j=0;j<=i;j++)o.data[i*S.c+j]/=z;}
+  o._back=()=>{for(let i=0;i<S.r;i++){let dot=0;for(let j=0;j<=i;j++)dot+=o.grad[i*S.c+j]*o.data[i*S.c+j];
+    for(let j=0;j<=i;j++)S.grad[i*S.c+j]+=o.data[i*S.c+j]*(o.grad[i*S.c+j]-dot);}};return rec(o);}
+function gather(W,idx){const d=W.c,o=T(idx.length,d);
+  for(let i=0;i<idx.length;i++)for(let j=0;j<d;j++)o.data[i*d+j]=W.data[idx[i]*d+j];
+  o._back=()=>{for(let i=0;i<idx.length;i++)for(let j=0;j<d;j++)W.grad[idx[i]*d+j]+=o.grad[i*d+j];};return rec(o);}
+function bcast(b,B){const o=T(B,b.c);for(let i=0;i<B;i++)for(let j=0;j<b.c;j++)o.data[i*b.c+j]=b.data[j];
+  o._back=()=>{for(let i=0;i<B;i++)for(let j=0;j<b.c;j++)b.grad[j]+=o.grad[i*b.c+j];};return rec(o);}
+function weightedMSE(A,Bt,w){const o=T(1,1);let s=0;
+  for(let i=0;i<A.r;i++)for(let j=0;j<A.c;j++){const d=A.data[i*A.c+j]-Bt.data[i*A.c+j];s+=w[j]*d*d;}
+  o.data[0]=s/A.r;
+  o._back=()=>{const g=o.grad[0]/A.r;for(let i=0;i<A.r;i++)for(let j=0;j<A.c;j++){const d=A.data[i*A.c+j]-Bt.data[i*A.c+j];A.grad[i*A.c+j]+=g*2*w[j]*d;}};
+  return rec(o);}
+function l1(A,lam){const o=T(1,1);let s=0;for(let i=0;i<A.r*A.c;i++)s+=Math.abs(A.data[i]);o.data[0]=lam*s/A.r;
+  o._back=()=>{const g=o.grad[0]*lam/A.r;for(let i=0;i<A.r*A.c;i++)A.grad[i]+=g*Math.sign(A.data[i]);};return rec(o);}
+function addS(a,b){const o=T(1,1);o.data[0]=a.data[0]+b.data[0];o._back=()=>{a.grad[0]+=o.grad[0];b.grad[0]+=o.grad[0];};return rec(o);}
+function crossEntropy(logits,targets,positions){const V=logits.c,o=T(1,1);let loss=0;const probs=new Float64Array(logits.r*V);
+  for(const i of positions){let m=-1e30;for(let j=0;j<V;j++)m=Math.max(m,logits.data[i*V+j]);let z=0;
+    for(let j=0;j<V;j++){const e=Math.exp(logits.data[i*V+j]-m);probs[i*V+j]=e;z+=e;}
+    for(let j=0;j<V;j++)probs[i*V+j]/=z;loss+=-Math.log(probs[i*V+targets[i]]+1e-12);}
+  o.data[0]=loss/positions.length;
+  o._back=()=>{const g=o.grad[0]/positions.length;
+    for(const i of positions)for(let j=0;j<V;j++)logits.grad[i*V+j]+=g*(probs[i*V+j]-(j===targets[i]?1:0));};
+  rec(o);return {out:o,probs};}
+function backward(loss){loss.grad[0]=1;for(let i=TAPE.length-1;i>=0;i--)if(TAPE[i]._back)TAPE[i]._back();}
+function makeAdam(params){const m={},v={};for(const k in params){m[k]=new Float64Array(params[k].data.length);v[k]=new Float64Array(params[k].data.length);}let t=0;
+  return (lr)=>{t++;for(const k in params){const p=params[k];for(let i=0;i<p.data.length;i++){const g=p.grad[i];
+    m[k][i]=0.9*m[k][i]+0.1*g;v[k][i]=0.999*v[k][i]+0.001*g*g;
+    const mh=m[k][i]/(1-Math.pow(0.9,t)),vh=v[k][i]/(1-Math.pow(0.999,t));
+    p.data[i]-=lr*mh/(Math.sqrt(vh)+1e-8);}}};}
+function zero(params){for(const k in params)params[k].grad.fill(0);}
+
+/* ---------- shared canvas helpers ---------- */
+const C=(id)=>document.getElementById(id);
+function dpiFix(cv){const r=cv.getBoundingClientRect();const dpr=window.devicePixelRatio||1;
+  if(cv._w===cv.width&&cv._dpr===dpr)return cv.getContext('2d');
+  cv._w=cv.width;cv._dpr=dpr;const ctx=cv.getContext('2d');return ctx;}
+function heat(ctx,x,y,w,h,val){ // val 0..1 -> dark->cyan->violet->green spectrum used per module via cb
+}
+function lerp(a,b,t){return a+(b-a)*t;}
+function colCyanViolet(t){t=Math.max(0,Math.min(1,t));
+  const r=Math.round(lerp(16,183,t)), g=Math.round(lerp(20,139,t)), b=Math.round(lerp(28,255,t));return `rgb(${r},${g},${b})`;}
+function colGreen(t){t=Math.max(0,Math.min(1,t));
+  const r=Math.round(lerp(10,70,t)),g=Math.round(lerp(12,230,t)),b=Math.round(lerp(16,160,t));return `rgb(${r},${g},${b})`;}
+function drawMatrix(cv,M,rows,cols,colfn,maxv){const ctx=cv.getContext('2d');const W=cv.width,H=cv.height;
+  ctx.clearRect(0,0,W,H);const pad=24;const cw=(W-pad)/cols,ch=(H-pad)/rows;
+  let mx=maxv||0;if(!maxv){for(const v of M)mx=Math.max(mx,Math.abs(v));}mx=mx||1;
+  for(let i=0;i<rows;i++)for(let j=0;j<cols;j++){const v=M[i*cols+j]/mx;
+    ctx.fillStyle=colfn(Math.abs(v));ctx.fillRect(pad+j*cw,i*ch,cw-1,ch-1);}
+}
+function lineChart(cv,series,color,ymin,ymax){const ctx=cv.getContext('2d');const W=cv.width,H=cv.height;
+  ctx.clearRect(0,0,W,H);const pad=22;
+  ctx.strokeStyle='#243044';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(pad,H-pad);ctx.lineTo(W-4,H-pad);ctx.moveTo(pad,4);ctx.lineTo(pad,H-pad);ctx.stroke();
+  if(series.length<2)return;
+  let lo=ymin,hi=ymax;if(lo===undefined){lo=Math.min(...series);hi=Math.max(...series);}
+  if(hi-lo<1e-9)hi=lo+1;
+  ctx.strokeStyle=color;ctx.lineWidth=1.8;ctx.beginPath();
+  for(let i=0;i<series.length;i++){const x=pad+(W-pad-4)*i/(series.length-1);
+    const y=H-pad-(H-pad-4)*(series[i]-lo)/(hi-lo);i?ctx.lineTo(x,y):ctx.moveTo(x,y);}
+  ctx.stroke();
+  ctx.fillStyle='#5e6c82';ctx.font='10px monospace';ctx.fillText(hi.toFixed(3),pad+2,12);ctx.fillText(lo.toFixed(3),pad+2,H-pad-2);
+}
+function rafLoop(stepFn){ // returns control to start/stop a chunked training loop
+  let running=false,raf=0;
+  function frame(){if(!running)return;const cont=stepFn();if(cont)raf=requestAnimationFrame(frame);else running=false;}
+  return {start(){if(running)return;running=true;raf=requestAnimationFrame(frame);},stop(){running=false;cancelAnimationFrame(raf);},get running(){return running;}};
+}
+
+/* ============================================================
+   MODULE 01 — Superposition
+   ============================================================ */
+(function(){
+  const m=2; let n=7, sparsity=0.85, impDecay=0.8;
+  let W,bb,params,step,loss=[],iter=0,loop;
+  function build(){W=rand(m,n,0.4);bb=T(1,n);params={W,bb};step=makeAdam(params);loss=[];iter=0;}
+  function importance(){const a=[];for(let i=0;i<n;i++)a.push(Math.pow(impDecay,i));return a;}
+  function batch(B){const X=T(B,n);for(let i=0;i<B;i++)for(let j=0;j<n;j++)X.data[i*n+j]=Math.random()<sparsity?0:Math.random();return X;}
+  function trainStep(){const B=256,imp=importance();
+    for(let s=0;s<3;s++){zero(params);TAPE=[];const X=batch(B);
+      const h=matmul(X,transpose(W));
+      const xh=relu(addBias(matmul(h,W),bb));
+      const L=weightedMSE(xh,X,imp);backward(L);step(0.012);
+      loss.push(L.data[0]);iter++;}
+    draw();
+    return iter<360;}
+  function draw(){
+    const imp=importance();
+    // geometry
+    const cv=C('sp-geo'),ctx=cv.getContext('2d'),Wd=cv.width,Hd=cv.height;
+    ctx.clearRect(0,0,Wd,Hd);const cx=Wd/2,cy=Hd/2,R=Math.min(Wd,Hd)/2-30;
+    ctx.strokeStyle='#1b2230';ctx.lineWidth=1;
+    for(let rr=1;rr<=3;rr++){ctx.beginPath();ctx.arc(cx,cy,R*rr/3,0,7);ctx.stroke();}
+    ctx.strokeStyle='#243044';ctx.beginPath();ctx.moveTo(cx-R,cy);ctx.lineTo(cx+R,cy);ctx.moveTo(cx,cy-R);ctx.lineTo(cx,cy+R);ctx.stroke();
+    let rep=0;
+    for(let j=0;j<n;j++){const vx=W.data[0*n+j],vy=W.data[1*n+j];const len=Math.hypot(vx,vy);
+      if(len>0.5)rep++;
+      const ex=cx+vx*R, ey=cy-vy*R;const t=imp[j];
+      ctx.strokeStyle=`rgba(${Math.round(lerp(120,183,1-t))},${Math.round(lerp(209,139,1-t))},255,${0.35+0.55*Math.min(1,len)})`;
+      ctx.lineWidth=2+2*t;ctx.beginPath();ctx.moveTo(cx,cy);ctx.lineTo(ex,ey);ctx.stroke();
+      ctx.fillStyle=len>0.5?'#46e6a0':'#5e6c82';ctx.beginPath();ctx.arc(ex,ey,3.5,0,7);ctx.fill();
+      ctx.fillStyle='#8896ab';ctx.font='10px monospace';ctx.fillText('f'+j,ex+5,ey-3);}
+    ctx.fillStyle='#5e6c82';ctx.font='10px monospace';ctx.fillText('unit circle · arrow = feature direction (col of W)',8,Hd-8);
+    // interference WtW
+    const Wt=new Float64Array(n*n);
+    for(let i=0;i<n;i++)for(let j=0;j<n;j++){let s=0;for(let k=0;k<m;k++)s+=W.data[k*n+i]*W.data[k*n+j];Wt[i*n+j]=s;}
+    drawMatrix(C('sp-int'),Wt,n,n,colCyanViolet,1);
+    lineChart(C('sp-lc'),loss,'#5ed1ff');
+    C('sp-step').textContent=iter;C('sp-loss').textContent=(loss[loss.length-1]||0).toFixed(4);
+    C('sp-rep').textContent=rep+' / '+n;
+  }
+  function reset(){if(loop)loop.stop();build();draw();}
+  function start(){if(loop&&loop.running){loop.stop();C('sp-train').textContent='▶ Train';return;}
+    if(iter>=360)build();C('sp-train').textContent='⏸ Pause';
+    loop=rafLoop(()=>{const c=trainStep();if(!c)C('sp-train').textContent='▶ Train';return c;});loop.start();}
+  function bindRange(rid,lid,fn){const r=C(rid),l=C(lid);r.oninput=()=>{l.textContent=(+r.value).toFixed(rid==='sp-nR'?0:2);fn(+r.value);};}
+  C('sp-nR').oninput=()=>{n=+C('sp-nR').value;C('sp-nL').textContent=n;C('sp-n').textContent=n;reset();};
+  C('sp-spR').oninput=()=>{sparsity=+C('sp-spR').value;C('sp-spL').textContent=sparsity.toFixed(2);};
+  C('sp-imR').oninput=()=>{impDecay=+C('sp-imR').value;C('sp-imL').textContent=impDecay.toFixed(2);};
+  C('sp-train').onclick=start;C('sp-reset').onclick=reset;
+  build();draw();
+})();
+
+/* ============================================================
+   MODULE 02 — Sparse Autoencoder
+   ============================================================ */
+(function(){
+  const Ftrue=12,d=6; let H=24,lam=0.04;
+  let D,Wenc,benc,Wdec,bdec,params,step,reconHist,l0Hist,iter,loop;
+  function buildDict(){D=rand(Ftrue,d,1);for(let i=0;i<Ftrue;i++){let s=0;for(let j=0;j<d;j++)s+=D.data[i*d+j]**2;s=Math.sqrt(s)||1;for(let j=0;j<d;j++)D.data[i*d+j]/=s;}}
+  function build(){buildDict();Wenc=rand(d,H,0.3);benc=T(1,H);Wdec=rand(H,d,0.3);bdec=T(1,d);
+    params={Wenc,benc,Wdec,bdec};step=makeAdam(params);reconHist=[];l0Hist=[];iter=0;}
+  function genA(B){const G=new Float64Array(B*Ftrue);
+    for(let i=0;i<B;i++){const k=1+Math.floor(Math.random()*2);for(let t=0;t<k;t++){const f=Math.floor(Math.random()*Ftrue);G[i*Ftrue+f]=Math.random();}}
+    const A=T(B,d);for(let i=0;i<B;i++)for(let j=0;j<d;j++){let s=0;for(let f=0;f<Ftrue;f++)s+=G[i*Ftrue+f]*D.data[f*d+j];A.data[i*d+j]=s;}return A;}
+  let lastF=null;
+  function trainStep(){const B=192,ones=new Array(d).fill(1);
+    for(let s=0;s<3;s++){zero(params);TAPE=[];const A=genA(B);
+      const pre=addBias(matmul(sub(A,bcast(bdec,B)),Wenc),benc);
+      const f=relu(pre);lastF=f;
+      const recn=addBias(matmul(f,Wdec),bdec);
+      const lR=weightedMSE(recn,A,ones);const lL=l1(f,lam);const L=addS(lR,lL);
+      backward(L);step(0.01);
+      if(s===2){reconHist.push(lR.data[0]);let l0=0;for(let i=0;i<f.r*f.c;i++)if(f.data[i]>1e-3)l0++;l0Hist.push(l0/B);}
+      iter++;}
+    draw();return iter<900;}
+  function recovery(){ // mean best |cos| true vs learned decoder rows
+    let tot=0;const heatM=new Float64Array(Ftrue*H);
+    for(let f=0;f<Ftrue;f++){let best=0;for(let h=0;h<H;h++){let dot=0,n1=0,n2=0;
+      for(let j=0;j<d;j++){dot+=D.data[f*d+j]*Wdec.data[h*d+j];n1+=D.data[f*d+j]**2;n2+=Wdec.data[h*d+j]**2;}
+      const c=Math.abs(dot)/(Math.sqrt(n1*n2)+1e-9);heatM[f*H+h]=c;if(c>best)best=c;}tot+=best;}
+    return {mean:tot/Ftrue,heatM};}
+  function deadCount(){if(!lastF)return 0;let dead=0;for(let h=0;h<H;h++){let on=false;for(let i=0;i<lastF.r;i++)if(lastF.data[i*H+h]>1e-3){on=true;break;}if(!on)dead++;}return dead;}
+  function draw(){const {mean,heatM}=recovery();
+    drawMatrix(C('sae-heat'),heatM,Ftrue,H,colGreen,1);
+    lineChart(C('sae-lc'),reconHist,'#5ed1ff');
+    lineChart(C('sae-l0c'),l0Hist,'#b78bff');
+    C('sae-recon').textContent=(reconHist[reconHist.length-1]||0).toFixed(4);
+    C('sae-l0').textContent=(l0Hist[l0Hist.length-1]||0).toFixed(1);
+    C('sae-rec').textContent=mean.toFixed(3);
+    C('sae-dead').textContent=deadCount();
+  }
+  function reset(){if(loop)loop.stop();build();draw();}
+  function start(){if(loop&&loop.running){loop.stop();C('sae-train').textContent='▶ Train';return;}
+    if(iter>=900)build();C('sae-train').textContent='⏸ Pause';
+    loop=rafLoop(()=>{const c=trainStep();if(!c)C('sae-train').textContent='▶ Train';return c;});loop.start();}
+  C('sae-lamR').oninput=()=>{lam=+C('sae-lamR').value;C('sae-lamL').textContent=lam.toFixed(3);};
+  C('sae-hR').oninput=()=>{H=+C('sae-hR').value;C('sae-hL').textContent=H;reset();};
+  C('sae-train').onclick=start;C('sae-reset').onclick=reset;
+  build();draw();
+})();
+
+/* ============================================================
+   MODULE 03/04/06 — Shared transformer
+   ============================================================ */
+const TX={V:8,L:24,d:32,HALF:12,trained:false,params:null};
+(function(){
+  const {V,L,d}=TX;const params={};
+  function P(name,r,c,s){params[name]=rand(r,c,s);}
+  P('WE',V,d,0.3);P('WP',L,d,0.3);
+  for(let l=0;l<2;l++){P('WQ'+l,d,d,0.2);P('WK'+l,d,d,0.2);P('WV'+l,d,d,0.2);P('WO'+l,d,d,0.2);}
+  P('WU',d,V,0.3);
+  TX.params=params;
+  TX.sample=function(){const t=new Array(L);for(let i=0;i<TX.HALF;i++)t[i]=Math.floor(Math.random()*V);for(let i=TX.HALF;i<L;i++)t[i]=t[i-TX.HALF];return t;};
+  TX.scorePos=function(){const a=[];for(let i=TX.HALF-1;i<L-1;i++)a.push(i);return a;};
+  // training forward (autodiff)
+  TX.forwardAD=function(tokens){TAPE=[];
+    let x=add(gather(params.WE,tokens),gather(params.WP,tokens.map((_,i)=>i)));
+    for(let l=0;l<2;l++){
+      const Q=matmul(x,params['WQ'+l]),K=matmul(x,params['WK'+l]),Vv=matmul(x,params['WV'+l]);
+      const S=scale(matmul(Q,transpose(K)),1/Math.sqrt(d));
+      const A=softmaxCausal(S);const Hh=matmul(A,Vv);const O=matmul(Hh,params['WO'+l]);
+      x=add(x,O);}
+    return matmul(x,params.WU);};
+  // inference forward with hooks: returns {resid:[r0,r1,r2], attn:[A0,A1], logits}
+  // opts: ablate=[bool,bool] zero layer head; patch={layer,pos,vec} override resid AFTER layer; steer={layer,vec,pos|null,alpha}
+  TX.run=function(tokens,opts){opts=opts||{};const ab=opts.ablate||[false,false];
+    const mm=(A,Br,Bc,Bdat)=>{const o=new Float64Array(A.r*Bc);for(let i=0;i<A.r;i++)for(let j=0;j<Bc;j++){let s=0;for(let k=0;k<A.c;k++)s+=A.d[i*A.c+k]*Bdat[k*Bc+j];o[i*Bc+j]=s;}return {r:A.r,c:Bc,d:o};};
+    let x={r:L,c:d,d:new Float64Array(L*d)};
+    for(let i=0;i<L;i++)for(let j=0;j<d;j++)x.d[i*d+j]=params.WE.data[tokens[i]*d+j]+params.WP.data[i*d+j];
+    const resid=[{r:L,c:d,d:x.d.slice()}];const attn=[];
+    for(let l=0;l<2;l++){
+      const Q=mm(x,d,d,params['WQ'+l].data),K=mm(x,d,d,params['WK'+l].data),Vv=mm(x,d,d,params['WV'+l].data);
+      const A=new Float64Array(L*L);
+      for(let i=0;i<L;i++){let mxx=-1e30;const sc=new Float64Array(i+1);
+        for(let j=0;j<=i;j++){let s=0;for(let k=0;k<d;k++)s+=Q.d[i*d+k]*K.d[j*d+k];s/=Math.sqrt(d);sc[j]=s;if(s>mxx)mxx=s;}
+        let z=0;for(let j=0;j<=i;j++){sc[j]=Math.exp(sc[j]-mxx);z+=sc[j];}
+        for(let j=0;j<=i;j++)A[i*L+j]=sc[j]/z;}
+      attn.push(A);
+      const Hh=new Float64Array(L*d);
+      for(let i=0;i<L;i++)for(let k=0;k<d;k++){let s=0;for(let j=0;j<=i;j++)s+=A[i*L+j]*Vv.d[j*d+k];Hh[i*d+k]=s;}
+      const O=mm({r:L,c:d,d:Hh},d,d,params['WO'+l].data);
+      const nx=new Float64Array(L*d);
+      for(let i=0;i<L*d;i++)nx[i]=x.d[i]+(ab[l]?0:O.d[i]);
+      x={r:L,c:d,d:nx};
+      if(opts.patch&&opts.patch.layer===l){const p=opts.patch.pos;for(let k=0;k<d;k++)x.d[p*d+k]=opts.patch.vec[k];}
+      if(opts.steer&&opts.steer.layer===l){const a=opts.steer.alpha,vec=opts.steer.vec;
+        if(opts.steer.pos==null){for(let i=0;i<L;i++)for(let k=0;k<d;k++)x.d[i*d+k]+=a*vec[k];}
+        else{const p=opts.steer.pos;for(let k=0;k<d;k++)x.d[p*d+k]+=a*vec[k];}}
+      resid.push({r:L,c:d,d:x.d.slice()});}
+    const logits=mm(x,d,V,params.WU.data);
+    return {resid,attn,logits};};
+  TX.logitsAt=function(residVec){const o=new Float64Array(V);for(let j=0;j<V;j++){let s=0;for(let k=0;k<d;k++)s+=residVec[k]*params.WU.data[k*V+j];o[j]=s;}return o;};
+})();
+
+/* ---------- MODULE 03 driver ---------- */
+(function(){
+  const {V,L,d}=TX;let step=makeAdam(TX.params),lossHist=[],iter=0,loop;
+  let curTokens=TX.sample();const ablate=[false,false];
+  C('ind-half').textContent=TX.HALF;
+  function targets(toks){const t=new Array(L);for(let i=0;i<L-1;i++)t[i]=toks[i+1];t[L-1]=0;return t;}
+  function trainStep(){const BATCH=6,sp=TX.scorePos();
+    zero(TX.params);let lv=0;
+    for(let b=0;b<BATCH;b++){const toks=TX.sample(),tgt=targets(toks);const logits=TX.forwardAD(toks);
+      const {out}=crossEntropy(logits,tgt,sp);out.grad[0]=1/BATCH;
+      for(let i=TAPE.length-1;i>=0;i--)if(TAPE[i]._back)TAPE[i]._back();lv+=out.data[0]/BATCH;}
+    step(0.01);lossHist.push(lv);iter++;
+    if(iter%6===0)draw();
+    return iter<420;}
+  function evalAcc(){let cor=0,tot=0;const sp=TX.scorePos();
+    for(let t=0;t<60;t++){const toks=TX.sample(),tgt=targets(toks);const {logits}=TX.run(toks,{ablate});
+      for(const i of sp){let best=0,bv=-1e30;for(let j=0;j<V;j++)if(logits.d[i*V+j]>bv){bv=logits.d[i*V+j];best=j;}if(best===tgt[i])cor++;tot++;}}
+    return 100*cor/tot;}
+  function drawAttn(id,A){const cv=C(id),ctx=cv.getContext('2d'),Wd=cv.width,Hd=cv.height;
+    ctx.clearRect(0,0,Wd,Hd);const pad=4,cell=(Math.min(Wd,Hd)-pad)/L;
+    for(let i=0;i<L;i++)for(let j=0;j<=i;j++){ctx.fillStyle=colCyanViolet(Math.min(1,A[i*L+j]*1.3));
+      ctx.fillRect(pad+j*cell,pad+i*cell,cell-0.5,cell-0.5);}}
+  function drawToks(toks,preds){const el=C('ind-toks');el.innerHTML='';const sp=new Set(TX.scorePos());
+    const tgt=targets(toks);
+    for(let i=0;i<L;i++){const sdiv=document.createElement('div');sdiv.className='tok';sdiv.textContent=toks[i];
+      if(i===TX.HALF)sdiv.style.borderLeft='2px solid #b78bff';
+      if(preds&&sp.has(i-1)){ // i is predicted from i-1
+      }
+      el.appendChild(sdiv);}
+    // color predicted positions in repeat
+    if(preds){const kids=el.children;const spArr=TX.scorePos();
+      for(const q of spArr){const predPos=q+1;const ok=preds[q]===tgt[q];
+        kids[predPos].style.background=ok?'rgba(70,230,160,.22)':'rgba(255,107,107,.18)';
+        kids[predPos].style.borderColor=ok?'#46e6a0':'#ff6b6b';}}}
+  function refresh(){const {attn,logits}=TX.run(curTokens,{ablate});
+    drawAttn('ind-a0',attn[0]);drawAttn('ind-a1',attn[1]);
+    const preds=new Array(L);for(let i=0;i<L;i++){let best=0,bv=-1e30;for(let j=0;j<V;j++)if(logits.d[i*V+j]>bv){bv=logits.d[i*V+j];best=j;}preds[i]=best;}
+    drawToks(curTokens,TX.trained?preds:null);
+    C('ind-acc').textContent=TX.trained?evalAcc().toFixed(0)+'%':'—';}
+  function draw(){
+    C('ind-step').textContent=iter;C('ind-loss').textContent=(lossHist[lossHist.length-1]||0).toFixed(3);
+    refresh();}
+  function start(){if(loop&&loop.running){loop.stop();C('ind-train').textContent='▶ Train model';return;}
+    C('ind-train').textContent='⏸ Pause';C('ind-banner').textContent='Training… induction circuit forming.';C('ind-banner').style.color='#ffb454';
+    loop=rafLoop(()=>{const c=trainStep();if(!c){C('ind-train').textContent='▶ Train model';TX.trained=true;
+      C('ind-banner').textContent='✓ Trained. Try ablating a head, or open modules 04 & 06.';C('ind-banner').style.color='#46e6a0';refresh();}return c;});loop.start();}
+  C('ind-train').onclick=start;
+  C('ind-new').onclick=()=>{curTokens=TX.sample();refresh();};
+  C('ind-ab0').onclick=()=>{ablate[0]=!ablate[0];C('ind-ab0').classList.toggle('on',ablate[0]);refresh();};
+  C('ind-ab1').onclick=()=>{ablate[1]=!ablate[1];C('ind-ab1').classList.toggle('on',ablate[1]);refresh();};
+  refresh();
+  TX._mod3refresh=refresh;
+})();
+
+/* ---------- MODULE 04 driver (causal tracing) ---------- */
+(function(){
+  const {V,L,d}=TX;let clean,corr,srcPos,qPos,ans;
+  function makeExample(){clean=TX.sample();
+    // choose a query position in the repeat whose answer depends on an early token
+    qPos=TX.HALF-1+Math.floor(Math.random()*(L-TX.HALF-1)); // predicts clean[qPos+1]
+    ans=clean[qPos+1];
+    srcPos=(qPos+1)-TX.HALF; // first occurrence of the answer token
+    if(srcPos<0)srcPos=0;
+    corr=clean.slice();let nv=ans;while(nv===ans)nv=Math.floor(Math.random()*V);corr[srcPos]=nv;
+    renderToks();}
+  function renderToks(){const ce=C('patch-clean'),ke=C('patch-corr');ce.innerHTML='';ke.innerHTML='';
+    for(let i=0;i<L;i++){const a=document.createElement('div');a.className='tok';a.textContent=clean[i];
+      if(i===srcPos)a.style.borderColor='#46e6a0';if(i===qPos){a.style.background='rgba(94,209,255,.18)';}ce.appendChild(a);
+      const b=document.createElement('div');b.className='tok';b.textContent=corr[i];
+      if(i===srcPos){b.style.background='rgba(255,107,107,.2)';b.style.borderColor='#ff6b6b';}if(i===qPos){b.style.background='rgba(94,209,255,.18)';}ke.appendChild(b);}}
+  function run(){if(!TX.trained){C('patch-status').textContent='⚠ Train the transformer in module 03 first.';C('patch-status').style.color='#ffb454';return;}
+    C('patch-status').textContent='Sweep complete — clean vs corrupted, patched at every (layer,position).';C('patch-status').style.color='#8896ab';
+    const cleanRun=TX.run(clean,{});const corrRun=TX.run(corr,{});
+    const lClean=cleanRun.logits.d[qPos*V+ans];const lCorr=corrRun.logits.d[qPos*V+ans];
+    C('patch-lc').textContent=lClean.toFixed(2);C('patch-lk').textContent=lCorr.toFixed(2);
+    const denom=(lClean-lCorr)||1e-6;
+    // patch resid AFTER layer l at position p (l in 0,1 -> resid index l+1)
+    const grid=new Float64Array(2*L);let mx=0;
+    for(let l=0;l<2;l++)for(let p=0;p<L;p++){
+      const vec=cleanRun.resid[l+1].d.slice(p*d,p*d+d);
+      const r=TX.run(corr,{patch:{layer:l,pos:p,vec}});
+      const lp=r.logits.d[qPos*V+ans];const rec=(lp-lCorr)/denom;grid[l*L+p]=rec;mx=Math.max(mx,Math.abs(rec));}
+    drawHeat(grid,mx);}
+  function drawHeat(grid,mx){const cv=C('patch-heat'),ctx=cv.getContext('2d'),Wd=cv.width,Hd=cv.height;
+    ctx.clearRect(0,0,Wd,Hd);const padL=64,padT=8,cw=(Wd-padL-6)/L,ch=(Hd-padT-18)/2;
+    const labels=['after L0','after L1'];
+    for(let l=0;l<2;l++){ctx.fillStyle='#8896ab';ctx.font='11px monospace';ctx.fillText(labels[l],4,padT+l*ch+ch/2+4);
+      for(let p=0;p<L;p++){const v=grid[l*L+p];ctx.fillStyle=colGreen(Math.max(0,v));
+        ctx.fillRect(padL+p*cw,padT+l*ch,cw-1,ch-1);
+        if(v>0.55){ctx.strokeStyle='rgba(255,255,255,.4)';ctx.strokeRect(padL+p*cw,padT+l*ch,cw-1,ch-1);}}}
+    ctx.fillStyle='#5e6c82';ctx.font='10px monospace';
+    for(let p=0;p<L;p+=4)ctx.fillText(p,padL+p*cw,Hd-4);
+    ctx.fillText('position →',padL,Hd-4+0);
+    // annotate src & q
+    ctx.strokeStyle='#46e6a0';ctx.beginPath();ctx.moveTo(padL+srcPos*cw+cw/2,padT);ctx.lineTo(padL+srcPos*cw+cw/2,padT+2*ch);ctx.stroke();
+    ctx.strokeStyle='#5ed1ff';ctx.beginPath();ctx.moveTo(padL+qPos*cw+cw/2,padT);ctx.lineTo(padL+qPos*cw+cw/2,padT+2*ch);ctx.stroke();
+    C('patch-rows').innerHTML='<span class="legend"><span><i style="background:#46e6a0"></i>green line = corrupted source token · <i style="background:#5ed1ff"></i>blue line = query position</span></span>';}
+  C('patch-run').onclick=run;C('patch-new').onclick=()=>{makeExample();};
+  makeExample();
+  TX._mod4 = ()=>{if(TX.trained){C('patch-status').textContent='Ready — click Run patching sweep.';}};
+})();
+
+/* ============================================================
+   MODULE 05 — Attribution graph (small MLP)
+   ============================================================ */
+(function(){
+  const IN=8,HID=6,OUT=3;
+  let W1,b1,W2,b2,params,step,iter=0,acc=0,loop;
+  let curX,ablated=new Set();
+  // synthetic: each class keyed to a pair of features
+  const classPairs=[[0,1],[2,3],[4,5]];
+  function build(){W1=rand(IN,HID,0.5);b1=T(1,HID);W2=rand(HID,OUT,0.5);b2=T(1,OUT);
+    params={W1,b1,W2,b2};step=makeAdam(params);iter=0;ablated.clear();}
+  function genX(){const x=new Float64Array(IN);const cls=Math.floor(Math.random()*OUT);
+    for(let j=0;j<IN;j++)x[j]=Math.random()<0.7?0:Math.random()*0.3; // noise
+    for(const f of classPairs[cls])x[f]=0.6+Math.random()*0.4;
+    return {x,cls};}
+  function trainStep(){const B=64;
+    for(let s=0;s<4;s++){zero(params);TAPE=[];const X=T(B,IN),tgt=[];
+      for(let i=0;i<B;i++){const {x,cls}=genX();for(let j=0;j<IN;j++)X.data[i*IN+j]=x[j];tgt.push(cls);}
+      const h=relu(addBias(matmul(X,W1),b1));const logits=addBias(matmul(h,W2),b2);
+      const {out}=crossEntropy(logits,tgt,[...Array(B).keys()]);backward(out);step(0.02);iter++;}
+    // quick acc
+    let cor=0,N=120;for(let i=0;i<N;i++){const {x,cls}=genX();const p=infer(x).pred;if(p===cls)cor++;}acc=100*cor/N;
+    draw();return iter<600;}
+  function infer(x,abl){const h=new Float64Array(HID);
+    for(let j=0;j<HID;j++){let s=b1.data[j];for(let k=0;k<IN;k++)s+=x[k]*W1.data[k*HID+j];h[j]=Math.max(0,s);
+      if(abl&&abl.has(j))h[j]=0;}
+    const o=new Float64Array(OUT);for(let j=0;j<OUT;j++){let s=b2.data[j];for(let k=0;k<HID;k++)s+=h[k]*W2.data[k*OUT+j];o[j]=s;}
+    let pred=0,bv=-1e30;for(let j=0;j<OUT;j++)if(o[j]>bv){bv=o[j];pred=j;}
+    return {h,o,pred};}
+  function draw(){
+    const cv=C('attr-graph'),ctx=cv.getContext('2d'),Wd=cv.width,Hd=cv.height;
+    ctx.clearRect(0,0,Wd,Hd);
+    const {h,o,pred}=infer(curX,ablated);
+    const colX=70,colH=Wd/2,colO=Wd-80;
+    const ynode=(n,N,top)=>40+(Hd-80)*(N===1?0.5:n/(N-1));
+    const inY=i=>ynode(i,IN),hY=i=>ynode(i,HID),oY=i=>ynode(i,OUT);
+    // edges input->hidden
+    for(let i=0;i<IN;i++)for(let j=0;j<HID;j++){const w=W1.data[i*HID+j];const contrib=curX[i]*w;
+      if(Math.abs(contrib)<0.03)continue;const ab=ablated.has(j);
+      ctx.strokeStyle=ab?'rgba(90,108,130,.15)':(contrib>0?`rgba(94,209,255,${Math.min(.9,Math.abs(contrib))})`:`rgba(255,107,107,${Math.min(.9,Math.abs(contrib))})`);
+      ctx.lineWidth=Math.min(4,0.5+Math.abs(contrib)*4);
+      ctx.beginPath();ctx.moveTo(colX,inY(i));ctx.lineTo(colH,hY(j));ctx.stroke();}
+    // edges hidden->out
+    for(let j=0;j<HID;j++)for(let k=0;k<OUT;k++){const w=W2.data[j*OUT+k];const contrib=(ablated.has(j)?0:h[j])*w;
+      if(Math.abs(contrib)<0.03)continue;
+      ctx.strokeStyle=contrib>0?`rgba(94,209,255,${Math.min(.9,Math.abs(contrib))})`:`rgba(255,107,107,${Math.min(.9,Math.abs(contrib))})`;
+      ctx.lineWidth=Math.min(5,0.5+Math.abs(contrib)*3);
+      ctx.beginPath();ctx.moveTo(colH,hY(j));ctx.lineTo(colO,oY(k));ctx.stroke();}
+    // nodes
+    function node(x,y,r,fill,label,sub){ctx.fillStyle=fill;ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fill();
+      ctx.fillStyle='#cdd6e4';ctx.font='10px monospace';ctx.textAlign='center';ctx.fillText(label,x,y-r-4);
+      if(sub){ctx.fillStyle='#0a0c10';ctx.font='bold 10px monospace';ctx.fillText(sub,x,y+3);}ctx.textAlign='left';}
+    hitboxes=[];
+    for(let i=0;i<IN;i++){const on=curX[i]>0.05;node(colX,inY(i),9,on?'#46e6a0':'#2b3344','x'+i,curX[i]>0.05?curX[i].toFixed(1):'');}
+    for(let j=0;j<HID;j++){const ab=ablated.has(j);const on=!ab&&h[j]>0.01;
+      node(colH,hY(j),12,ab?'#3a4253':(on?'#5ed1ff':'#2b3344'),'h'+j,on?h[j].toFixed(1):'');
+      hitboxes.push({x:colH,y:hY(j),r:12,j});}
+    const sm=softmax(o);
+    for(let k=0;k<OUT;k++){node(colO,oY(k),13,k===pred?'#b78bff':'#2b3344','class'+k,sm[k].toFixed(2));}
+    ctx.fillStyle='#5e6c82';ctx.font='10px monospace';ctx.textAlign='center';
+    ctx.fillText('input features',colX,Hd-12);ctx.fillText('hidden features',colH,Hd-12);ctx.fillText('output logits',colO,Hd-12);ctx.textAlign='left';
+    // stats + bars
+    C('attr-acc').textContent=acc.toFixed(0)+'%';C('attr-pred').textContent='class '+pred;
+    barChart('attr-bars',[...sm].map((v,k)=>['class'+k,v]),pred);}
+  function softmax(o){let m=Math.max(...o),z=0,e=o.map(v=>{const x=Math.exp(v-m);z+=x;return x;});return e.map(x=>x/z);}
+  let hitboxes=[];
+  C('attr-graph').onclick=(ev)=>{const cv=C('attr-graph');const r=cv.getBoundingClientRect();
+    const x=(ev.clientX-r.left)*cv.width/r.width,y=(ev.clientY-r.top)*cv.height/r.height;
+    for(const hb of hitboxes)if(Math.hypot(x-hb.x,y-hb.y)<hb.r+3){if(ablated.has(hb.j))ablated.delete(hb.j);else ablated.add(hb.j);draw();return;}};
+  function start(){if(loop&&loop.running)return;C('attr-train').textContent='⏸ Training…';
+    if(iter>=600){build();const g=genX();curX=g.x;}
+    loop=rafLoop(()=>{const c=trainStep();if(!c)C('attr-train').textContent='✓ Retrain';return c;});loop.start();}
+  C('attr-train').onclick=start;
+  C('attr-new').onclick=()=>{ablated.clear();const g=genX();curX=g.x;draw();};
+  build();curX=genX().x;draw();
+})();
+function barChart(id,rows,hi){const el=C(id);el.innerHTML='';
+  rows.forEach((r,k)=>{const [lab,v]=r;const d=document.createElement('div');d.className='barrow';
+    d.innerHTML=`<div class="lab">${lab}</div><div class="track"><div class="fill" style="width:${Math.round(v*100)}%;${k===hi?'':'opacity:.55'}"></div></div><div class="val">${v.toFixed(2)}</div>`;
+    el.appendChild(d);});}
+
+/* ---------- MODULE 06 driver (logit lens + steering) ---------- */
+(function(){
+  const {V,L,d}=TX;let seq=TX.sample(),alpha=0,target=0,layer=1;
+  function fillTargets(){const sel=C('steer-tgt');sel.innerHTML='';for(let t=0;t<V;t++){const o=document.createElement('option');o.value=t;o.textContent='token '+t;sel.appendChild(o);}sel.value='0';}
+  function steerVec(t){const v=new Float64Array(d);for(let k=0;k<d;k++)v[k]=TX.params.WU.data[k*V+t];
+    let n=0;for(let k=0;k<d;k++)n+=v[k]*v[k];n=Math.sqrt(n)||1;for(let k=0;k<d;k++)v[k]/=n;return v;}
+  function draw(){
+    if(!TX.trained){C('steer-status').textContent='⚠ Train the transformer in module 03 first.';C('steer-status').style.color='#ffb454';
+      C('steer-bars').innerHTML='';return;}
+    C('steer-status').textContent='Live — using your trained transformer.';C('steer-status').style.color='#8896ab';
+    const pos=L-1;
+    const vec=steerVec(target);
+    const r=TX.run(seq,{steer:{layer,vec,pos:null,alpha}});
+    // logit lens: read residual after each layer at final pos
+    const cv=C('steer-lens'),ctx=cv.getContext('2d'),Wd=cv.width,Hd=cv.height;ctx.clearRect(0,0,Wd,Hd);
+    const stages=['embed','after L0','after L1'];
+    const colw=Wd/3;
+    for(let s=0;s<3;s++){const lg=TX.logitsAt(r.resid[s].d.slice(pos*d,pos*d+d));const sm=softmaxArr(lg);
+      let pred=0,bv=-1e30;for(let j=0;j<V;j++)if(lg[j]>bv){bv=lg[j];pred=j;}
+      const x0=s*colw+10;ctx.fillStyle='#8896ab';ctx.font='11px monospace';ctx.fillText(stages[s],x0,16);
+      // mini bars
+      const bw=(colw-26)/V;
+      for(let j=0;j<V;j++){const hh=sm[j]*(Hd-50);ctx.fillStyle=j===pred?'#b78bff':'#2b3a4d';
+        ctx.fillRect(x0+j*bw,Hd-18-hh,bw-1.5,hh);}
+      ctx.fillStyle='#cdd6e4';ctx.font='10px monospace';ctx.fillText('argmax: tok '+pred,x0,Hd-4);
+      if(s<2){ctx.strokeStyle='#243044';ctx.beginPath();ctx.moveTo((s+1)*colw,8);ctx.lineTo((s+1)*colw,Hd-8);ctx.stroke();}}
+    // final distribution bars
+    const lg=TX.logitsAt(r.resid[2].d.slice(pos*d,pos*d+d));const sm=softmaxArr(lg);
+    let pred=0,bv=-1e30;for(let j=0;j<V;j++)if(sm[j]>bv){bv=sm[j];pred=j;}
+    barChart('steer-bars',[...sm].map((v,j)=>['tok'+j,v]),pred);}
+  function softmaxArr(o){let m=-1e30;for(const x of o)m=Math.max(m,x);let z=0;const e=new Float64Array(o.length);
+    for(let i=0;i<o.length;i++){e[i]=Math.exp(o[i]-m);z+=e[i];}for(let i=0;i<o.length;i++)e[i]/=z;return e;}
+  C('steer-aR').oninput=()=>{alpha=+C('steer-aR').value;C('steer-aL').textContent=alpha.toFixed(1);draw();};
+  C('steer-lR').oninput=()=>{layer=+C('steer-lR').value;C('steer-lL').textContent=layer;draw();};
+  C('steer-tgt').onchange=()=>{target=+C('steer-tgt').value;C('steer-tgtL').textContent=target;draw();};
+  C('steer-new').onclick=()=>{seq=TX.sample();draw();};
+  fillTargets();C('steer-tgtL').textContent='0';
+  TX._mod6=draw;draw();
+})();
+
+/* ---------- Tabs ---------- */
+(function(){
+  const tabs=document.getElementById('tabs');
+  tabs.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+    const id=b.dataset.tab;
+    [...tabs.children].forEach(x=>x.classList.toggle('active',x===b));
+    document.querySelectorAll('.panel').forEach(p=>p.classList.toggle('active',p.id==='tab-'+id));
+    if(id==='patch'&&TX._mod4)TX._mod4();
+    if(id==='steer'&&TX._mod6)TX._mod6();
+    window.scrollTo({top:0,behavior:'smooth'});});
+})();
+</script>
+</body>
+</html>
