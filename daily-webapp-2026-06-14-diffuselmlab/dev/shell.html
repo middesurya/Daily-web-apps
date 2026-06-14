@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>DiffuseLM Lab — Discrete Diffusion Language Models, live in your browser</title>
+<meta name="description" content="An interactive laboratory for discrete (masked) diffusion language models. Train a tiny denoiser live, watch text crystallize out of [MASK] tokens in parallel, and race it against autoregression. Zero dependencies." />
+<style>
+  :root{
+    --bg:#0a0e17; --panel:#101525; --panel2:#0d1220; --bd:#222a3e; --bd2:#2c3550;
+    --tx:#cbd4e6; --mut:#768298; --mut2:#535c75;
+    --violet:#7c5cff; --teal:#2dd4bf; --pink:#f472b6; --amber:#f59e0b; --green:#34d399; --red:#f87171;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{background:radial-gradient(1200px 600px at 70% -10%,#161d33 0%,var(--bg) 55%);color:var(--tx);
+    font:14px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased}
+  a{color:var(--teal)}
+  code,.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+  .wrap{max-width:1080px;margin:0 auto;padding:0 20px 90px}
+  header.top{padding:34px 0 14px}
+  .kicker{font:600 11px/1 ui-monospace,monospace;letter-spacing:.22em;text-transform:uppercase;color:var(--violet)}
+  h1{font-size:30px;margin:12px 0 6px;letter-spacing:-.02em}
+  h1 .g{background:linear-gradient(90deg,var(--violet),var(--teal));-webkit-background-clip:text;background-clip:text;color:transparent}
+  .sub{color:var(--mut);max-width:720px;font-size:15px}
+  .mstat{display:inline-block;margin-top:12px;font:600 11px ui-monospace,monospace;padding:4px 10px;border:1px solid var(--bd2);border-radius:999px;color:var(--mut)}
+  .mstat.ok{color:var(--green);border-color:#1f5240;background:#0e1f1a}
+  nav.tabs{position:sticky;top:0;z-index:30;display:flex;gap:4px;flex-wrap:wrap;padding:10px 0;margin:14px 0 6px;
+    background:linear-gradient(var(--bg),rgba(10,14,23,.86));backdrop-filter:blur(8px);border-bottom:1px solid var(--bd)}
+  .tab{cursor:pointer;border:1px solid transparent;border-radius:8px;padding:7px 12px;font:600 12.5px/1 -apple-system,sans-serif;color:var(--mut);white-space:nowrap}
+  .tab .n{font:700 10px ui-monospace,monospace;color:var(--mut2);margin-right:6px}
+  .tab:hover{color:var(--tx);background:#141a2c}
+  .tab.active{color:#fff;background:linear-gradient(180deg,#1c2236,#161c2e);border-color:var(--bd2)}
+  .tab.active .n{color:var(--violet)}
+  .module{display:none;animation:fade .35s ease}
+  .module.active{display:block}
+  @keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+  .panel{background:linear-gradient(180deg,var(--panel),var(--panel2));border:1px solid var(--bd);border-radius:14px;padding:20px;margin:16px 0}
+  .panel h2{margin:0 0 4px;font-size:19px;letter-spacing:-.01em}
+  .panel h2 .num{color:var(--violet);font:700 13px ui-monospace,monospace;margin-right:8px}
+  .lead{color:var(--mut);margin:0 0 14px;max-width:760px}
+  .row{display:flex;gap:18px;flex-wrap:wrap;align-items:flex-start}
+  .col{flex:1 1 320px;min-width:280px}
+  .ctl{display:flex;gap:14px;flex-wrap:wrap;align-items:center;margin:10px 0}
+  .ctl label{font:600 11px ui-monospace,monospace;color:var(--mut);text-transform:uppercase;letter-spacing:.08em}
+  input[type=range]{accent-color:var(--violet);width:150px;vertical-align:middle}
+  .val{font:700 12px ui-monospace,monospace;color:var(--teal);min-width:34px;display:inline-block}
+  button{cursor:pointer;border:1px solid var(--bd2);background:#161d31;color:var(--tx);border-radius:9px;
+    padding:9px 15px;font:600 13px -apple-system,sans-serif;transition:.15s}
+  button:hover{background:#1d2540;border-color:#3a456a}
+  button.primary{background:linear-gradient(180deg,#6d52f0,#5a40d6);border-color:#4d39bd;color:#fff}
+  button.primary:hover{filter:brightness(1.08)}
+  button.teal{background:linear-gradient(180deg,#1aa893,#148b7a);border-color:#0f6f62;color:#eafffb}
+  select.wsel{background:#0e1322;color:var(--tx);border:1px solid var(--bd2);border-radius:6px;padding:3px 4px;font:11px ui-monospace,monospace;margin-top:4px}
+  .radio{display:inline-flex;gap:6px;align-items:center;color:var(--mut);font-size:12.5px}
+  canvas{display:block;width:100%;background:#0b1020;border:1px solid var(--bd);border-radius:10px}
+  /* token chips */
+  .seqline{display:flex;gap:7px;flex-wrap:wrap;align-items:center;margin:12px 0}
+  .seqline.big .chip{font-size:15px;padding:8px 12px}
+  .chip{font-family:ui-monospace,monospace;font-size:13px;padding:6px 10px;border-radius:8px;
+    background:#121829;border:1px solid var(--bd2);border-left:3px solid var(--cc,#5b6577);color:#dfe6f5;transition:.18s}
+  .chip-mask{color:var(--amber);border-style:dashed;border-color:#6b4d12;background:#1a1406;letter-spacing:2px}
+  .chip.flash{box-shadow:0 0 0 2px rgba(124,92,255,.5);transform:translateY(-2px)}
+  .chip.clamp{outline:2px solid var(--teal);outline-offset:1px}
+  .slot{display:flex;flex-direction:column;align-items:center;gap:2px}
+  .slot .chip{cursor:pointer}
+  .slottag{font:600 9px ui-monospace,monospace;color:var(--mut2);text-transform:uppercase}
+  .ordwrap{position:relative;display:flex;flex-direction:column;align-items:center}
+  .ordbadge{font:700 10px ui-monospace,monospace;color:#0a0e17;background:var(--teal);border-radius:999px;
+    width:18px;height:18px;display:flex;align-items:center;justify-content:center;margin-bottom:3px}
+  /* distributions */
+  .distrow{display:flex;gap:12px;align-items:flex-end;margin:8px 0;padding:8px;background:#0c1120;border-radius:8px}
+  .distlab{font:600 11px ui-monospace,monospace;color:var(--mut);width:42px}
+  .bars{display:flex;gap:10px;align-items:flex-end}
+  .bar{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;width:46px}
+  .barfill{width:22px;border-radius:3px 3px 0 0;transition:height .25s}
+  .barlab{font:10px ui-monospace,monospace;color:var(--mut);margin-top:3px;white-space:nowrap}
+  /* stats */
+  .stats{display:flex;gap:22px;flex-wrap:wrap;margin:8px 0}
+  .stat{background:#0c1120;border:1px solid var(--bd);border-radius:9px;padding:8px 14px;min-width:90px}
+  .stat .k{font:600 10px ui-monospace,monospace;color:var(--mut);text-transform:uppercase;letter-spacing:.06em}
+  .stat .v{font:700 19px ui-monospace,monospace;color:var(--tx)}
+  .verdict{margin-top:10px;font:600 13px ui-monospace,monospace;padding:8px 12px;border-radius:8px;display:inline-block}
+  .verdict.good{color:var(--green);background:#0e1f1a;border:1px solid #1f5240}
+  .verdict.bad{color:var(--red);background:#241114;border:1px solid #5a2228}
+  .tbl{border-collapse:collapse;width:100%;font:12.5px ui-monospace,monospace;margin-top:8px}
+  .tbl th,.tbl td{border:1px solid var(--bd);padding:7px 10px;text-align:left}
+  .tbl th{background:#0c1120;color:var(--mut);font-weight:600}
+  .tbl tr.ar td{background:#1a0f17}
+  .note{font-size:12.5px;color:var(--mut2);margin-top:10px}
+  .legend{display:flex;gap:14px;flex-wrap:wrap;font:11px ui-monospace,monospace;color:var(--mut);margin-top:8px}
+  .legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:middle}
+  .race{background:#0c1120;border:1px solid var(--bd);border-radius:10px;padding:12px;margin:8px 0;min-height:64px}
+  .racelabel{font:600 11px ui-monospace,monospace;color:var(--mut);margin-bottom:8px}
+  ul.facts{margin:6px 0 0;padding-left:18px;color:var(--mut)}
+  ul.facts li{margin:5px 0}
+  .toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%) translateY(20px);opacity:0;pointer-events:none;
+    background:#1c1330;border:1px solid var(--violet);color:#e8e2ff;padding:11px 18px;border-radius:10px;font-size:13px;transition:.25s;z-index:60;max-width:90vw}
+  .toast.show{opacity:1;transform:translateX(-50%)}
+  footer{color:var(--mut2);font-size:12.5px;border-top:1px solid var(--bd);margin-top:30px;padding-top:18px}
+  .pill{display:inline-block;font:600 10px ui-monospace,monospace;color:var(--amber);border:1px solid #5a440f;background:#1a1406;border-radius:999px;padding:2px 8px;margin-left:6px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="kicker">Daily Web-App · 2026-06-14 · Discrete Diffusion</div>
+    <h1>DiffuseLM&nbsp;<span class="g">Lab</span></h1>
+    <p class="sub">Autoregressive models write left-to-right, one token at a time. <b>Diffusion language models</b> write the whole sequence <i>at once</i>, refining a field of <code>[MASK]</code> tokens over a few parallel steps — the paradigm behind Mercury, Gemini Diffusion, and LLaDA. This lab trains a real masked-diffusion transformer <b>live in your browser</b> on a hand-written autodiff engine, then lets you watch text crystallize out of noise. No frameworks. No network. <span id="model-status" class="mstat">not trained</span></p>
+  </header>
+
+  <nav class="tabs">
+    <div class="tab" data-tab="intro"><span class="n">00</span>Intro</div>
+    <div class="tab" data-tab="m1"><span class="n">01</span>Corruption</div>
+    <div class="tab" data-tab="m2"><span class="n">02</span>Train Denoiser</div>
+    <div class="tab" data-tab="m3"><span class="n">03</span>Parallel Sampling</div>
+    <div class="tab" data-tab="m4"><span class="n">04</span>Confidence Remasking</div>
+    <div class="tab" data-tab="m5"><span class="n">05</span>AR vs Diffusion</div>
+    <div class="tab" data-tab="m6"><span class="n">06</span>Infilling</div>
+  </nav>
+
+  <!-- INTRO -->
+  <section class="module" id="mod-intro">
+    <div class="panel">
+      <h2>Why diffusion for language?</h2>
+      <p class="lead">An autoregressive LM factorizes text as <code>p(x) = Πᵢ p(xᵢ | x&lt;ᵢ)</code> — every token waits for the one before it, so generating <i>N</i> tokens costs <i>N</i> sequential forward passes. A <b>discrete diffusion</b> LM instead learns to <i>denoise</i>: corrupt text by replacing tokens with an absorbing <code>[MASK]</code> symbol, then train a bidirectional transformer to recover the originals at <i>every</i> corruption level. Generation runs the process in reverse — start from all-<code>[MASK]</code> and unmask tokens <b>in parallel</b>, decoupling latency from sequence length.</p>
+      <div class="row">
+        <div class="col">
+          <ul class="facts">
+            <li><b>Parallel by construction.</b> A length-7 sentence can be drawn in 1–4 forward passes instead of 7.</li>
+            <li><b>Bidirectional context.</b> Each prediction sees tokens on <i>both</i> sides — native infilling and editing.</li>
+            <li><b>A real tradeoff.</b> Fewer steps = faster but less coherent, because tokens revealed together are sampled independently. You'll measure this exact curve in Module 5.</li>
+          </ul>
+        </div>
+        <div class="col">
+          <div class="panel" style="margin:0;background:#0c1120">
+            <div class="kicker" style="color:var(--teal)">The toy universe</div>
+            <p class="note" style="margin-top:8px">Every model here learns one tiny grammar:</p>
+            <div class="seqline"><span class="chip chip-det" style="--cc:#5b6577">the</span><span class="chip" style="--cc:#7c5cff">ADJ</span><span class="chip" style="--cc:#2dd4bf">NOUN</span><span class="chip" style="--cc:#f472b6">VERB</span><span class="chip chip-det" style="--cc:#5b6577">the</span><span class="chip" style="--cc:#7c5cff">ADJ</span><span class="chip" style="--cc:#2dd4bf">NOUN</span></div>
+            <p class="note">…plus a hidden rule the network must <i>discover</i>: an <b>animal</b> subject (cat/dog) takes <code>chases/eats</code>; a <b>robot/star</b> subject takes <code>sees/holds</code>. This long-range subject→verb dependency is what makes few-step parallel decoding hard — and what makes the science visible.</p>
+            <div class="legend">
+              <span><i style="background:#5b6577"></i>determiner</span><span><i style="background:#7c5cff"></i>adjective</span><span><i style="background:#2dd4bf"></i>noun</span><span><i style="background:#f472b6"></i>verb</span><span><i style="background:#f59e0b"></i>[MASK]</span>
+            </div>
+          </div>
+        </div>
+      </div>
+      <p class="note">Suggested path: <b>01</b> see corruption → <b>02</b> train the denoiser (watch the loss fall) → <b>03–06</b> sample, decode, race, and infill. Everything downstream of 02 reuses the one model you train.</p>
+    </div>
+  </section>
+
+  <!-- M1 -->
+  <section class="module" id="mod-m1">
+    <div class="panel">
+      <h2><span class="num">01</span>The Corruption Process <span class="pill">forward diffusion</span></h2>
+      <p class="lead">Diffusion needs a <i>noising</i> process to reverse. For text, the state-of-the-art choice is <b>absorbing-state</b> diffusion: as time <code>t</code> goes 0→1, each token is independently replaced by <code>[MASK]</code> with growing probability. The survival probability <code>α(t)</code> sets the schedule. Drag <code>t</code> and watch the sentence dissolve.</p>
+      <div class="row">
+        <div class="col">
+          <div class="ctl">
+            <label>time t</label><input id="m1-t" type="range" min="0" max="1" step="0.01" value="0.4"><span class="val" id="m1-tval">0.40</span>
+            <button id="m1-new">↻ new sentence</button>
+          </div>
+          <div class="ctl">
+            <span class="radio"><input type="radio" name="m1noise" value="absorbing" checked> absorbing (→[MASK])</span>
+            <span class="radio"><input type="radio" name="m1noise" value="uniform"> uniform (→random word)</span>
+          </div>
+          <div class="ctl">
+            <span class="radio"><input type="radio" name="m1sched" value="linear" checked> linear α=1−t</span>
+            <span class="radio"><input type="radio" name="m1sched" value="cosine"> cosine α=cos(πt/2)</span>
+          </div>
+          <div class="seqline big" id="m1-seq"></div>
+          <div class="stats">
+            <div class="stat"><div class="k">survival α(t)</div><div class="v" id="m1-alpha">—</div></div>
+            <div class="stat"><div class="k">masked</div><div class="v" id="m1-nmask">—</div></div>
+            <div class="stat"><div class="k">kept</div><div class="v" id="m1-keep">—</div></div>
+          </div>
+        </div>
+        <div class="col">
+          <canvas id="m1-canvas" width="440" height="240"></canvas>
+          <p class="note"><b>Absorbing vs uniform.</b> Absorbing masking is information-preserving in a useful way: a position is either known or explicitly unknown (<code>[MASK]</code>), never silently corrupted. That's why the denoiser can trust every non-mask token — the basis of the modern MDLM / LLaDA objective.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- M2 -->
+  <section class="module" id="mod-m2">
+    <div class="panel">
+      <h2><span class="num">02</span>Train the Denoiser <span class="pill">live autodiff</span></h2>
+      <p class="lead">The model is a 2-layer, 3-head bidirectional transformer (~58k params) built on a from-scratch reverse-mode autodiff engine. Each step: sample a sentence, pick a random mask ratio <code>t∼U(0.15,0.95)</code>, mask, and minimize cross-entropy on the masked positions only. Training across <i>all</i> noise levels is exactly the masked-diffusion ELBO surrogate. Press Train and watch it learn the grammar — and the hidden subject→verb rule — in seconds.</p>
+      <div class="row">
+        <div class="col">
+          <div class="ctl">
+            <button id="m2-train" class="primary">▶ Train</button>
+            <button id="m2-reset">⟲ Reset weights</button>
+          </div>
+          <div class="stats">
+            <div class="stat"><div class="k">step</div><div class="v" id="m2-step">0</div></div>
+            <div class="stat"><div class="k">CE loss</div><div class="v" id="m2-loss">—</div></div>
+            <div class="stat"><div class="k">params</div><div class="v">58k</div></div>
+          </div>
+          <canvas id="m2-canvas" width="440" height="220"></canvas>
+          <p class="note">Loss plateaus near <b>~0.8</b> — that's the <i>irreducible</i> entropy of the choices (4 adjectives, 4 nouns, 2 valid verbs…), not underfitting. A perfect model still can't predict which valid word you meant.</p>
+        </div>
+        <div class="col">
+          <div class="kicker" style="color:var(--teal)">Live denoising probe</div>
+          <p class="note" style="margin:6px 0 10px">Subject, verb and the 2nd adjective are masked. Watch the predicted distributions sharpen — and the verb's distribution come to <i>depend</i> on the sampled subject.</p>
+          <div id="m2-probe"></div>
+          <div class="ctl"><button id="m2-newprobe">↻ new probe</button></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- M3 -->
+  <section class="module" id="mod-m3">
+    <div class="panel">
+      <h2><span class="num">03</span>Parallel Sampling <span class="pill">reverse diffusion</span></h2>
+      <p class="lead">Generation starts from a row of pure <code>[MASK]</code> and runs the learned reverse process. At each step the model predicts <i>every</i> masked position at once; the most-confident predictions are committed and the rest stay masked for the next step (a cosine reveal schedule). Fewer steps → more tokens committed in parallel. Hit Generate and watch the sentence condense.</p>
+      <div class="ctl">
+        <label>steps T</label><input id="m3-steps" type="range" min="1" max="7" step="1" value="4"><span class="val" id="m3-stepsval">4</span>
+        <label>temp</label><input id="m3-temp" type="range" min="0.4" max="1.3" step="0.05" value="0.85"><span class="val" id="m3-tempval">0.85</span>
+        <button id="m3-gen" class="teal">✦ Generate</button>
+      </div>
+      <div id="m3-grid" style="min-height:60px"></div>
+      <div class="stats">
+        <div class="stat"><div class="k">step</div><div class="v" id="m3-stepn">—</div></div>
+        <div class="stat"><div class="k">still masked</div><div class="v" id="m3-remaining">—</div></div>
+        <div class="stat"><div class="k">forward passes</div><div class="v" id="m3-nfe">—</div></div>
+      </div>
+      <div id="m3-verdict" class="verdict">—</div>
+      <p class="note">Try <b>T=1</b> (everything at once) versus <b>T=7</b> (one token per step). With T=1 the subject and verb are sampled independently, so the hidden rule breaks more often. More steps buy more conditioning — the core quality/compute tradeoff, quantified in Module 5.</p>
+    </div>
+  </section>
+
+  <!-- M4 -->
+  <section class="module" id="mod-m4">
+    <div class="panel">
+      <h2><span class="num">04</span>Confidence-Based Remasking <span class="pill">any-order decoding</span></h2>
+      <p class="lead">Which positions should you commit first? The trick that makes few-step diffusion work is <b>confidence ordering</b> (MaskGIT / LLaDA low-confidence remasking): reveal the tokens the model is <i>surest</i> about, keep the uncertain ones masked so later steps can condition on what's now known. Compare it head-to-head against revealing in random order — same model, same step budget.</p>
+      <div class="ctl">
+        <label>steps T</label><input id="m4-steps" type="range" min="4" max="6" step="1" value="4"><span class="val" id="m4-stepsval">4</span>
+        <button id="m4-run" class="teal">Run 400 samples each</button>
+      </div>
+      <div class="row">
+        <div class="col">
+          <canvas id="m4-canvas" width="440" height="220"></canvas>
+          <div class="stats">
+            <div class="stat"><div class="k">confidence-order</div><div class="v" id="m4-conf" style="color:var(--teal)">—</div></div>
+            <div class="stat"><div class="k">random-order</div><div class="v" id="m4-rand" style="color:var(--pink)">—</div></div>
+          </div>
+        </div>
+        <div class="col">
+          <div class="kicker" style="color:var(--teal)">A confidence-ordered run</div>
+          <p class="note" style="margin:6px 0">Badges show the step each token was committed. Notice it commits the <i>determiners</i> first (easy) and resolves the coupled subject↔verb later.</p>
+          <div id="m4-order"></div>
+          <p class="note">Confidence ordering lets the model defer hard, entangled decisions until it has enough context — that's why it beats random order at the same compute.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- M5 -->
+  <section class="module" id="mod-m5">
+    <div class="panel">
+      <h2><span class="num">05</span>AR vs Diffusion Arena <span class="pill">compute ↔ quality</span></h2>
+      <p class="lead">Now the showdown. We train a same-size <b>autoregressive</b> transformer (causal mask, next-token loss) and pit it against the diffusion model. AR always pays 7 forward passes for 7 tokens but conditions perfectly left-to-right. Diffusion can finish in 1–7 — but parallelism costs coherence. Plot the whole frontier.</p>
+      <div class="ctl">
+        <button id="m5-traina" class="primary">▶ Train AR baseline</button>
+        <span class="stat"><span class="k">AR step</span> <b class="mono" id="m5-arstep">0</b></span>
+        <span class="stat"><span class="k">AR loss</span> <b class="mono" id="m5-arloss">—</b></span>
+      </div>
+      <canvas id="m5-canvas" width="440" height="150" style="max-width:460px"></canvas>
+      <div class="row" style="margin-top:8px">
+        <div class="col">
+          <div class="ctl">
+            <button id="m5-arena" class="teal">Benchmark all methods</button>
+            <button id="m5-race">▶ Animate a race</button>
+          </div>
+          <div id="m5-table"></div>
+        </div>
+        <div class="col">
+          <canvas id="m5-arena-cv" width="440" height="240"></canvas>
+        </div>
+      </div>
+      <div class="race" id="m5-race-diff"><div class="racelabel">diffusion — press “Animate a race”</div></div>
+      <div class="race" id="m5-race-ar"><div class="racelabel">autoregressive</div></div>
+      <p class="note">The payoff: diffusion at <b>T≈3–4</b> reaches AR-level validity at <b>roughly half the forward passes</b>, while T=1 trades accuracy for a single-shot draw. This is the same Pareto frontier that makes production diffusion LLMs fast.</p>
+    </div>
+  </section>
+
+  <!-- M6 -->
+  <section class="module" id="mod-m6">
+    <div class="panel">
+      <h2><span class="num">06</span>Infilling &amp; Editing <span class="pill">bidirectional</span></h2>
+      <p class="lead">Because the denoiser is bidirectional, you can <b>fix any subset of tokens</b> and have it fill the rest — conditioning on context from <i>both</i> directions. An autoregressive model can't natively do this (it only sees the left). Click a chip to toggle fixed/fill, or pick exact words. Then infill.</p>
+      <div class="ctl">
+        <button id="m6-reset">↻ random sentence</button>
+        <button id="m6-clear">mask all</button>
+        <button id="m6-robot">demo: fix subject = robot</button>
+        <label>temp</label><input id="m6-temp" type="range" min="0.4" max="1.2" step="0.05" value="0.8"><span class="val" id="m6-tempval">0.80</span>
+        <button id="m6-infill" class="teal">✦ Infill masked</button>
+      </div>
+      <div class="seqline" id="m6-seq"></div>
+      <div class="kicker" style="color:var(--teal);margin-top:14px">Result</div>
+      <div id="m6-out" style="min-height:40px"></div>
+      <div id="m6-verdict" class="verdict">—</div>
+      <p class="note">Try the <b>fix subject = robot</b> demo: every infill must end in <code>sees/holds</code>, never <code>chases/eats</code> — the model honors the long-range rule from a <i>downstream</i> constraint. That's bidirectional conditioning AR can't replicate.</p>
+    </div>
+  </section>
+
+  <footer>
+    <b>DiffuseLM Lab</b> — a from-scratch discrete (masked) diffusion language model, trained live on a ~120-line tensor-autodiff engine. Single <code>index.html</code>, vanilla JS + Canvas, zero dependencies, zero network calls. Part of a daily web-app series · 2026-06-14 · MIT License.<br>
+    <span style="color:var(--mut)">Further reading: Austin et al. <i>Structured Denoising Diffusion (D3PM)</i> · Sahoo et al. <i>Simple &amp; Effective Masked Diffusion (MDLM)</i> · Nie et al. <i>LLaDA</i> · Chang et al. <i>MaskGIT</i> · Inception Labs <i>Mercury</i>.</span>
+  </footer>
+</div>
+<div class="toast" id="toast"></div>
+
+<!-- ENGINE -->
+<script>/*__ENGINE__*/</script>
+<!-- LANGUAGE -->
+<script>/*__LANG__*/</script>
+<!-- APP -->
+<script>/*__APP__*/</script>
+</body>
+</html>

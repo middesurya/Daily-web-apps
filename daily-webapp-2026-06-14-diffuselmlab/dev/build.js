@@ -1,0 +1,13 @@
+const fs = require('fs');
+const path = require('path');
+const dir = __dirname;
+const out = path.join(dir, '..', 'index.html');
+const engine = fs.readFileSync(path.join(dir, 'engine.js'), 'utf8');
+const lang = fs.readFileSync(path.join(dir, 'lang.js'), 'utf8');
+const app = fs.readFileSync(path.join(dir, 'app.js'), 'utf8');
+let shell = fs.readFileSync(path.join(dir, 'shell.html'), 'utf8');
+shell = shell.replace('/*__ENGINE__*/', () => '\n' + engine + '\n');
+shell = shell.replace('/*__LANG__*/', () => '\n' + lang + '\n');
+shell = shell.replace('/*__APP__*/', () => '\n' + app + '\n');
+fs.writeFileSync(out, shell);
+console.log('wrote', out, (shell.length / 1024).toFixed(1) + 'KB');
