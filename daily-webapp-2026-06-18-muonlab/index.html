@@ -1,0 +1,847 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>MuonLab — The Geometry of Modern Optimization</title>
+<meta name="description" content="An interactive, zero-dependency laboratory for the geometry of neural-net optimization: race SGD, Adam, Lion and Muon on live loss landscapes, watch the Newton–Schulz orthogonalizer that powers Muon, and train real networks in your browser." />
+<style>
+  :root{
+    --bg:#0a0c10; --panel:#11151c; --panel2:#161b24; --line:#222a35;
+    --ink:#e8edf4; --dim:#8b97a8; --faint:#5c6776;
+    --accent:#5ad1ff; --accent2:#b78bff;
+    --sgd:#ff6b6b; --mom:#ffa94d; --nest:#ffe066; --rms:#63e6be;
+    --adam:#74c0fc; --lion:#da77f2; --muon:#69db7c; --mono:'SFMono-Regular',ui-monospace,Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%}
+  body{background:var(--bg);color:var(--ink);font:14px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased}
+  a{color:var(--accent)}
+  .app{display:grid;grid-template-columns:248px 1fr;height:100vh;overflow:hidden}
+  /* ---- sidebar ---- */
+  .side{background:linear-gradient(180deg,#0c0f15,#0a0c10);border-right:1px solid var(--line);display:flex;flex-direction:column;overflow:hidden}
+  .brand{padding:18px 18px 14px;border-bottom:1px solid var(--line)}
+  .brand h1{margin:0;font-size:17px;letter-spacing:.3px}
+  .brand h1 b{color:var(--muon)}
+  .brand p{margin:4px 0 0;color:var(--dim);font-size:11.5px}
+  .nav{padding:10px;overflow:auto;flex:1}
+  .nav button{display:block;width:100%;text-align:left;background:transparent;border:1px solid transparent;color:var(--dim);
+    padding:9px 11px;border-radius:9px;cursor:pointer;margin-bottom:4px;font-size:13px;transition:.12s}
+  .nav button:hover{background:var(--panel);color:var(--ink)}
+  .nav button.on{background:var(--panel2);color:var(--ink);border-color:var(--line)}
+  .nav button .n{display:inline-block;width:20px;color:var(--faint);font-variant-numeric:tabular-nums}
+  .nav button.on .n{color:var(--accent)}
+  .nav .sub{font-size:10.5px;color:var(--faint);margin-left:20px;display:block}
+  .side .foot{padding:12px 16px;border-top:1px solid var(--line);color:var(--faint);font-size:10.5px}
+  /* ---- main ---- */
+  .main{overflow:auto;position:relative}
+  .view{display:none;padding:22px 26px 60px;max-width:1180px}
+  .view.on{display:block}
+  .head{margin:0 0 4px;font-size:21px}
+  .kicker{color:var(--accent2);font-size:11px;letter-spacing:1.4px;text-transform:uppercase;font-weight:600;margin-bottom:6px}
+  .lede{color:var(--dim);margin:0 0 18px;max-width:760px}
+  .grid{display:grid;gap:16px}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:13px;padding:15px}
+  .panel h3{margin:0 0 10px;font-size:13px;color:var(--ink);letter-spacing:.2px}
+  canvas{display:block;width:100%;border-radius:9px;background:#070a0e}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  .ctrl{display:flex;flex-direction:column;gap:4px;font-size:11.5px;color:var(--dim);min-width:120px}
+  .ctrl label{display:flex;justify-content:space-between;gap:8px}
+  .ctrl label b{color:var(--ink);font-variant-numeric:tabular-nums;font-weight:600}
+  input[type=range]{width:100%;accent-color:var(--muon);height:4px}
+  select,button.btn{background:var(--panel2);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:7px 11px;font-size:12.5px;cursor:pointer}
+  button.btn:hover{border-color:var(--accent)}
+  button.btn.go{background:var(--muon);color:#062012;border-color:var(--muon);font-weight:700}
+  button.btn.go:hover{filter:brightness(1.08)}
+  .chips{display:flex;gap:7px;flex-wrap:wrap}
+  .chip{display:inline-flex;align-items:center;gap:6px;background:var(--panel2);border:1px solid var(--line);border-radius:20px;padding:4px 10px;font-size:11.5px;cursor:pointer;color:var(--dim);user-select:none}
+  .chip .dot{width:9px;height:9px;border-radius:50%}
+  .chip.off{opacity:.4}
+  .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:11.5px;color:var(--dim)}
+  .legend i{display:inline-block;width:11px;height:3px;border-radius:2px;vertical-align:middle;margin-right:5px}
+  .stat{font-family:var(--mono);font-size:11.5px;color:var(--dim)}
+  .stat b{color:var(--ink)}
+  table.lb{width:100%;border-collapse:collapse;font-size:12px}
+  table.lb th,table.lb td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}
+  table.lb th{color:var(--faint);font-weight:600;font-size:10.5px;text-transform:uppercase;letter-spacing:.5px}
+  table.lb td.num{font-family:var(--mono);text-align:right;font-variant-numeric:tabular-nums}
+  .note{color:var(--faint);font-size:11.5px;margin-top:8px}
+  .pill{display:inline-block;padding:1px 7px;border-radius:6px;background:var(--panel2);border:1px solid var(--line);font-family:var(--mono);font-size:11px;color:var(--accent)}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  .three{display:grid;grid-template-columns:1.3fr 1fr;gap:16px}
+  @media(max-width:900px){.app{grid-template-columns:1fr}.side{display:none}.two,.three{grid-template-columns:1fr}}
+  .eq{font-family:var(--mono);font-size:12px;background:#0b0e13;border:1px solid var(--line);border-radius:8px;padding:9px 11px;color:#c9d4e2;overflow:auto}
+  .tag{font-size:10px;color:var(--faint);text-transform:uppercase;letter-spacing:1px}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="side">
+    <div class="brand">
+      <h1><b>Muon</b>Lab</h1>
+      <p>The geometry of modern optimization</p>
+    </div>
+    <nav class="nav" id="nav">
+      <button data-v="0" class="on"><span class="n">01</span>Descent Arena<span class="sub">race optimizers on live landscapes</span></button>
+      <button data-v="1"><span class="n">02</span>Newton–Schulz Engine<span class="sub">the orthogonalizer inside Muon</span></button>
+      <button data-v="2"><span class="n">03</span>Anisotropy &amp; Conditioning<span class="sub">why ill-conditioning hurts</span></button>
+      <button data-v="3"><span class="n">04</span>Live Training Race<span class="sub">a real net, trained in-browser</span></button>
+      <button data-v="4"><span class="n">05</span>Spectral Update Geometry<span class="sub">the budget each step spends</span></button>
+      <button data-v="5"><span class="n">06</span>Hyperparameter Arena<span class="sub">learning-rate robustness</span></button>
+    </nav>
+    <div class="foot">Zero dependencies · all math runs live in your browser · daily-webapp · 2026-06-18</div>
+  </aside>
+
+  <main class="main" id="main">
+    <!-- ============ MODULE 1 ============ -->
+    <section class="view on" data-view="0">
+      <div class="kicker">Module 01 · steepest descent, made visible</div>
+      <h2 class="head">Descent Arena</h2>
+      <p class="lede">Drop seven optimizers onto the same loss landscape and watch them race. The trajectory <em>is</em> the algorithm: momentum overshoots and rings, Adam crawls along axes, Lion takes signed unit steps, and <b style="color:var(--muon)">Muon</b> — orthogonalized momentum — cuts the straightest path a spectral-norm budget allows. Click the landscape to reseed the start.</p>
+      <div class="three">
+        <div class="panel">
+          <h3>Loss landscape <span class="tag" id="m1fname">rosenbrock</span></h3>
+          <canvas id="m1c" height="460"></canvas>
+          <div class="legend" id="m1leg" style="margin-top:10px"></div>
+        </div>
+        <div class="grid">
+          <div class="panel">
+            <h3>Controls</h3>
+            <div class="row" style="margin-bottom:10px">
+              <select id="m1func">
+                <option value="rosenbrock">Rosenbrock valley</option>
+                <option value="quad">Ill-conditioned bowl</option>
+                <option value="beale">Beale</option>
+                <option value="rastrigin">Rastrigin (multimodal)</option>
+                <option value="saddle">Saddle</option>
+              </select>
+              <button class="btn go" id="m1run">⏸ pause</button>
+              <button class="btn" id="m1reset">reset</button>
+            </div>
+            <div class="row">
+              <div class="ctrl"><label>log&#8322; learning rate <b id="m1lrv">-2.0</b></label><input id="m1lr" type="range" min="-4" max="0.5" step="0.05" value="-2.0"></div>
+              <div class="ctrl"><label>momentum β <b id="m1mov">0.90</b></label><input id="m1mo" type="range" min="0" max="0.99" step="0.01" value="0.90"></div>
+            </div>
+            <div class="chips" id="m1chips" style="margin-top:12px"></div>
+          </div>
+          <div class="panel">
+            <h3>Convergence (loss, log scale)</h3>
+            <canvas id="m1loss" height="190"></canvas>
+            <div class="note">Each optimizer steps <span class="pill">4×</span> per frame. Loss is <span class="pill">log₁₀ f</span> relative to the known minimum.</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ MODULE 2 ============ -->
+    <section class="view" data-view="1">
+      <div class="kicker">Module 02 · the engine</div>
+      <h2 class="head">The Newton–Schulz Orthogonalizer</h2>
+      <p class="lede">Muon's one trick: take the momentum matrix <span class="pill">M</span> and replace it with an approximately <em>semi-orthogonal</em> matrix — same singular vectors, but every singular value pulled toward 1. The exact answer is the polar factor U Vᵀ (an SVD away); Muon instead runs five steps of a hand-tuned quintic iteration that needs only matrix multiplies, so it runs fast on a GPU in <span class="pill">bfloat16</span>. Crucially the coefficients are tuned for <em>speed, not precision</em>: they drive the spectrum into a tight band around 1 (≈0.7–1.3) in five steps rather than converging exactly — and that's all the geometry the update needs. Watch the spectrum collapse into that band.</p>
+      <div class="three">
+        <div class="panel">
+          <h3>Matrix, step <span id="m2step" class="pill">0</span></h3>
+          <div class="two" style="gap:10px">
+            <div><div class="tag">M (current iterate)</div><canvas id="m2mat" height="180"></canvas></div>
+            <div><div class="tag">MᵀM (should → I)</div><canvas id="m2gram" height="180"></canvas></div>
+          </div>
+          <canvas id="m2spec" height="170" style="margin-top:12px"></canvas>
+          <div class="legend" style="margin-top:8px"><span><i style="background:var(--accent)"></i>singular values σᵢ</span><span><i style="background:var(--muon)"></i>target σ=1</span></div>
+        </div>
+        <div class="grid">
+          <div class="panel">
+            <h3>Controls</h3>
+            <div class="row">
+              <button class="btn" id="m2new">new random M</button>
+              <button class="btn" id="m2one">+1 step</button>
+              <button class="btn go" id="m2five">run 5 steps</button>
+            </div>
+            <div class="row" style="margin-top:12px">
+              <div class="ctrl"><label>rows m <b id="m2mv">12</b></label><input id="m2m" type="range" min="3" max="20" step="1" value="12"></div>
+              <div class="ctrl"><label>cols n <b id="m2nv">8</b></label><input id="m2n" type="range" min="3" max="20" step="1" value="8"></div>
+            </div>
+            <div class="row" style="margin-top:8px">
+              <div class="ctrl"><label>condition spread <b id="m2cv">8</b>×</label><input id="m2cond" type="range" min="1" max="40" step="1" value="8"></div>
+            </div>
+            <div class="stat" id="m2stat" style="margin-top:12px"></div>
+          </div>
+          <div class="panel">
+            <h3>The iteration</h3>
+            <div class="eq">a, b, c = 3.4445, −4.7750, 2.0315<br>X ← M / ‖M‖_F<br>repeat 5×:<br>&nbsp;&nbsp;A ← X Xᵀ<br>&nbsp;&nbsp;B ← b·A + c·A²<br>&nbsp;&nbsp;X ← a·X + B·X</div>
+            <div class="note">Each step applies the odd polynomial p(σ)=aσ+bσ³+cσ⁵ to every singular value. The coefficients are chosen so p is steep near 0 — tiny singular values get lifted fast — at the cost of overshooting slightly above 1. Iterated, every σ is corralled into ≈[0.7, 1.3] within five steps. More steps don't tighten it further (watch the RMS-deviation stat); the band <em>is</em> the fixed behavior, and it's enough.</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ MODULE 3 ============ -->
+    <section class="view" data-view="2">
+      <div class="kicker">Module 03 · the disease optimizers fight</div>
+      <h2 class="head">Anisotropy &amp; Conditioning</h2>
+      <p class="lede">A loss surface that is steep in one direction and flat in another has a high <em>condition number</em> κ. Plain gradient descent must crawl: its safe step size is set by the steepest direction, so the flat direction barely moves. Diagonal preconditioners (Adam) rescale per-axis; spectral methods (Muon) flatten the whole spectrum at once. Turn up κ and watch the gap explode.</p>
+      <div class="three">
+        <div class="panel">
+          <h3>Quadratic bowl · κ = <span id="m3kv" class="pill">20</span></h3>
+          <canvas id="m3c" height="380"></canvas>
+          <div class="legend" id="m3leg" style="margin-top:10px"></div>
+        </div>
+        <div class="grid">
+          <div class="panel">
+            <h3>Controls</h3>
+            <div class="ctrl"><label>condition number κ <b id="m3kvv">20</b></label><input id="m3k" type="range" min="1" max="200" step="1" value="20"></div>
+            <div class="ctrl" style="margin-top:10px"><label>log&#8322; learning rate <b id="m3lrv">-1.5</b></label><input id="m3lr" type="range" min="-4" max="0.5" step="0.05" value="-1.5"></div>
+            <div class="row" style="margin-top:10px"><button class="btn go" id="m3run">⏸ pause</button><button class="btn" id="m3reset">reset</button></div>
+            <div class="note">The bowl is rotated 30° so no optimizer gets a free axis-aligned ride.</div>
+          </div>
+          <div class="panel">
+            <h3>Steps to reach f &lt; 10⁻³ vs κ</h3>
+            <canvas id="m3sweep" height="200"></canvas>
+            <div class="note">Computed live across κ ∈ [1, 200] at the current learning rate. SGD scales ~linearly with κ; Muon stays nearly flat.</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ MODULE 4 ============ -->
+    <section class="view" data-view="3">
+      <div class="kicker">Module 04 · real computation</div>
+      <h2 class="head">Live Training Race</h2>
+      <p class="lede">A genuine multilayer perceptron — <span class="pill">2 → 24 → 24 → 2</span> — trained from scratch in your browser on a two-spirals classification task, with hand-written forward and backward passes (gradient-checked offline). Muon orthogonalizes the hidden weight <em>matrices</em>; biases use Adam, exactly as in real Muon training runs. Watch loss curves and decision boundaries form in real time.</p>
+      <div class="three">
+        <div class="panel">
+          <h3>Decision boundaries</h3>
+          <canvas id="m4c" height="340"></canvas>
+          <div class="legend" id="m4leg" style="margin-top:10px"></div>
+        </div>
+        <div class="grid">
+          <div class="panel">
+            <h3>Controls</h3>
+            <div class="row"><button class="btn go" id="m4run">▶ train</button><button class="btn" id="m4reset">re-init</button>
+              <select id="m4data"><option value="spiral">two spirals</option><option value="moons">two moons</option><option value="circles">concentric circles</option></select></div>
+            <div class="row" style="margin-top:10px">
+              <div class="ctrl"><label>log&#8322; learning rate <b id="m4lrv">-1.5</b></label><input id="m4lr" type="range" min="-4" max="0" step="0.05" value="-1.5"></div>
+            </div>
+            <div class="chips" id="m4chips" style="margin-top:12px"></div>
+            <div class="note">The displayed boundary is the currently selected optimizer (click a chip).</div>
+          </div>
+          <div class="panel">
+            <h3>Training loss · epoch <span id="m4ep" class="pill">0</span></h3>
+            <canvas id="m4loss" height="180"></canvas>
+            <table class="lb" id="m4tab" style="margin-top:10px"></table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ MODULE 5 ============ -->
+    <section class="view" data-view="4">
+      <div class="kicker">Module 05 · where the budget goes</div>
+      <h2 class="head">Spectral Update Geometry</h2>
+      <p class="lede">Two updates with the same Frobenius norm can be wildly different geometrically. A raw gradient (or Adam step) is usually <em>low effective rank</em> — most of its energy sits in a few singular directions, so it grows a handful of features fast and starves the rest. Muon's orthogonalized update spreads its budget evenly across all directions: a flat spectrum, maximal effective rank. Below, the same momentum matrix is turned into an SGD step, an Adam step, and a Muon step — compare their spectra.</p>
+      <div class="grid">
+        <div class="panel">
+          <h3>Singular-value spectrum of the update</h3>
+          <canvas id="m5spec" height="260"></canvas>
+          <div class="legend" style="margin-top:10px">
+            <span><i style="background:var(--sgd)"></i>SGD / raw gradient</span>
+            <span><i style="background:var(--adam)"></i>Adam (sign-normalized)</span>
+            <span><i style="background:var(--muon)"></i>Muon (orthogonalized)</span>
+          </div>
+        </div>
+        <div class="two">
+          <div class="panel">
+            <h3>Controls</h3>
+            <div class="ctrl"><label>gradient spectral decay <b id="m5dv">1.6</b></label><input id="m5d" type="range" min="0" max="3" step="0.05" value="1.6"></div>
+            <div class="row" style="margin-top:10px"><button class="btn" id="m5new">new gradient</button></div>
+            <div class="note" style="margin-top:8px">Higher decay → the raw gradient concentrates into fewer directions (lower effective rank). Notice Muon's spectrum stays flat regardless.</div>
+          </div>
+          <div class="panel">
+            <h3>Effective rank (Shannon)</h3>
+            <table class="lb" id="m5tab"></table>
+            <div class="note" style="margin-top:8px">Effective rank = exp(entropy of normalized singular values). It measures how many directions the update <em>actually</em> uses. Muon maximizes it.</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ MODULE 6 ============ -->
+    <section class="view" data-view="5">
+      <div class="kicker">Module 06 · robustness</div>
+      <h2 class="head">Hyperparameter Arena</h2>
+      <p class="lede">A practical reason labs love Muon: a wider learning-rate window where it just works, so you tune less. This sweeps every optimizer across a range of learning rates on the Rosenbrock valley and plots final loss after a fixed budget. The flat bottom of each curve is its "safe zone" — the wider and lower, the more forgiving the optimizer.</p>
+      <div class="three">
+        <div class="panel">
+          <h3>Final loss after <span id="m6bud" class="pill">400</span> steps vs learning rate</h3>
+          <canvas id="m6c" height="380"></canvas>
+          <div class="legend" id="m6leg" style="margin-top:10px"></div>
+        </div>
+        <div class="grid">
+          <div class="panel">
+            <h3>Controls</h3>
+            <div class="ctrl"><label>step budget <b id="m6budv">400</b></label><input id="m6budget" type="range" min="50" max="1200" step="50" value="400"></div>
+            <div class="ctrl" style="margin-top:10px"><label>momentum β <b id="m6mov">0.90</b></label><input id="m6mo" type="range" min="0" max="0.99" step="0.01" value="0.90"></div>
+            <div class="row" style="margin-top:10px"><button class="btn go" id="m6run">recompute sweep</button></div>
+          </div>
+          <div class="panel">
+            <h3>Safe learning-rate window</h3>
+            <table class="lb" id="m6tab"></table>
+            <div class="note" style="margin-top:8px">"Window" = width of the log₂ learning-rate band that stays within 10× of each optimizer's own best final loss.</div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script>
+"use strict";
+/* =========================================================================
+   MuonLab — single-file, zero-dependency optimization laboratory.
+   All linear algebra, optimizers and the MLP are implemented from scratch.
+   ========================================================================= */
+
+/* ---------------- tiny linear algebra (dense, row-major arrays) ---------- */
+const rnd = (()=>{ let s=1234567; return ()=> (s=(s*1103515245+12345)&0x7fffffff)/0x7fffffff; })();
+function randn(){ let u=0,v=0; while(u===0)u=rnd(); while(v===0)v=rnd(); return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v); }
+function zeros(r,c){ const A=[]; for(let i=0;i<r;i++){A.push(new Float64Array(c));} return A; }
+function matmul(A,B){ const r=A.length,k=B.length,c=B[0].length,C=zeros(r,c);
+  for(let i=0;i<r;i++){ const Ai=A[i],Ci=C[i]; for(let t=0;t<k;t++){ const a=Ai[t],Bt=B[t]; for(let j=0;j<c;j++) Ci[j]+=a*Bt[j]; } } return C; }
+function transpose(A){ const r=A.length,c=A[0].length,T=zeros(c,r); for(let i=0;i<r;i++)for(let j=0;j<c;j++)T[j][i]=A[i][j]; return T; }
+function scaleM(A,s){ return A.map(row=>{const o=new Float64Array(row.length); for(let j=0;j<row.length;j++)o[j]=row[j]*s; return o;}); }
+function addM(A,B){ return A.map((row,i)=>{const o=new Float64Array(row.length); for(let j=0;j<row.length;j++)o[j]=row[j]+B[i][j]; return o;}); }
+function froNorm(A){ let s=0; for(const row of A)for(const v of row)s+=v*v; return Math.sqrt(s); }
+function copyM(A){ return A.map(r=>Float64Array.from(r)); }
+
+/* Newton–Schulz orthogonalization — the core of Muon. Returns the iterate
+   after `steps` iterations (5 in practice). Operates on the orientation with
+   more rows than columns for stability, then transposes back. */
+const NS_A=3.4445, NS_B=-4.7750, NS_C=2.0315;
+function nsStep(X){
+  const A=matmul(X,transpose(X));            // m×m
+  const A2=matmul(A,A);
+  const B=addM(scaleM(A,NS_B),scaleM(A2,NS_C));
+  return addM(scaleM(X,NS_A),matmul(B,X));
+}
+function newtonSchulz(M,steps){
+  let flip=false, X=copyM(M);
+  if(X.length<X[0].length){ X=transpose(X); flip=true; }   // ensure tall
+  const f=froNorm(X)+1e-12; X=scaleM(X,1/f);
+  for(let s=0;s<steps;s++) X=nsStep(X);
+  return flip?transpose(X):X;
+}
+
+/* symmetric Jacobi eigenvalues (small matrices) -> singular values via MᵀM */
+function jacobiEig(Sin){
+  const n=Sin.length, S=Sin.map(r=>Float64Array.from(r));
+  for(let sweep=0;sweep<60;sweep++){
+    let off=0; for(let p=0;p<n;p++)for(let q=p+1;q<n;q++)off+=S[p][q]*S[p][q];
+    if(off<1e-18) break;
+    for(let p=0;p<n;p++)for(let q=p+1;q<n;q++){
+      if(Math.abs(S[p][q])<1e-15) continue;
+      const theta=(S[q][q]-S[p][p])/(2*S[p][q]);
+      const t=Math.sign(theta)/(Math.abs(theta)+Math.sqrt(theta*theta+1));
+      const cs=1/Math.sqrt(t*t+1), sn=t*cs;
+      for(let i=0;i<n;i++){ const sip=S[i][p],siq=S[i][q]; S[i][p]=cs*sip-sn*siq; S[i][q]=sn*sip+cs*siq; }
+      for(let i=0;i<n;i++){ const spi=S[p][i],sqi=S[q][i]; S[p][i]=cs*spi-sn*sqi; S[q][i]=sn*spi+cs*sqi; }
+    }
+  }
+  const ev=[]; for(let i=0;i<n;i++)ev.push(S[i][i]); return ev;
+}
+function singularValues(M){
+  const r=M.length,c=M[0].length, small=Math.min(r,c);
+  const G = (r>=c)? matmul(transpose(M),M) : matmul(M,transpose(M)); // small×small
+  const ev=jacobiEig(G).map(v=>Math.sqrt(Math.max(0,v)));
+  ev.sort((a,b)=>b-a); return ev.slice(0,small);
+}
+function effectiveRank(sv){
+  const s=sv.map(v=>v*v); const tot=s.reduce((a,b)=>a+b,0)+1e-12;
+  let H=0; for(const v of s){ const p=v/tot; if(p>1e-12) H-=p*Math.log(p); }
+  return Math.exp(H);
+}
+
+/* =========================================================================
+   OPTIMIZERS — elementwise versions for the 2-D landscapes (params = [x,y]).
+   Each has init(dim)->state and step(state,p,g,{lr,beta})->new p (in place).
+   ========================================================================= */
+function makeVecOpt(kind){
+  return {
+    kind,
+    init(d){ return {m:new Float64Array(d),v:new Float64Array(d),t:0}; },
+    step(st,p,g,o){
+      const lr=o.lr, b=o.beta, eps=1e-8; st.t++;
+      for(let i=0;i<p.length;i++){
+        let u=0;
+        if(kind==='sgd'){ u=g[i]; }
+        else if(kind==='mom'){ st.m[i]=b*st.m[i]+g[i]; u=st.m[i]; }
+        else if(kind==='nest'){ st.m[i]=b*st.m[i]+g[i]; u=g[i]+b*st.m[i]; }
+        else if(kind==='rms'){ st.v[i]=0.9*st.v[i]+0.1*g[i]*g[i]; u=g[i]/(Math.sqrt(st.v[i])+eps); }
+        else if(kind==='adam'){ st.m[i]=0.9*st.m[i]+0.1*g[i]; st.v[i]=0.999*st.v[i]+0.001*g[i]*g[i];
+          const mh=st.m[i]/(1-Math.pow(0.9,st.t)), vh=st.v[i]/(1-Math.pow(0.999,st.t)); u=mh/(Math.sqrt(vh)+eps); }
+        else if(kind==='lion'){ const upd=Math.sign(0.9*st.m[i]+0.1*g[i]); st.m[i]=0.99*st.m[i]+0.01*g[i]; u=upd; }
+        else if(kind==='muon'){ st.m[i]=b*st.m[i]+g[i]; } // handled below (needs full vector norm)
+        if(kind!=='muon') p[i]-=lr*u;
+      }
+      if(kind==='muon'){ // orthogonalize the momentum vector = normalize (vector case of NS)
+        let nrm=0; for(let i=0;i<p.length;i++)nrm+=st.m[i]*st.m[i]; nrm=Math.sqrt(nrm)+1e-12;
+        for(let i=0;i<p.length;i++) p[i]-=lr*st.m[i]/nrm;
+      }
+      return p;
+    }
+  };
+}
+const OPTS=[
+  {k:'sgd', name:'SGD', col:getCSS('--sgd')},
+  {k:'mom', name:'Momentum', col:getCSS('--mom')},
+  {k:'nest',name:'Nesterov', col:getCSS('--nest')},
+  {k:'rms', name:'RMSprop', col:getCSS('--rms')},
+  {k:'adam',name:'Adam', col:getCSS('--adam')},
+  {k:'lion',name:'Lion', col:getCSS('--lion')},
+  {k:'muon',name:'Muon', col:getCSS('--muon')},
+];
+function getCSS(v){ return getComputedStyle(document.documentElement).getPropertyValue(v).trim(); }
+
+/* =========================================================================
+   TEST FUNCTIONS for landscapes. value(x,y) + analytic/finite-diff gradient.
+   ========================================================================= */
+const FUNCS={
+  rosenbrock:{ min:[1,1], range:[-2,2,-1,3], f:(x,y)=>Math.pow(1-x,2)+100*Math.pow(y-x*x,2),
+    g:(x,y)=>[-2*(1-x)-400*x*(y-x*x), 200*(y-x*x)] },
+  quad:{ min:[0,0], range:[-3,3,-3,3], k:25, f(x,y){return 0.5*(this.k*x*x+y*y);}, g(x,y){return [this.k*x,y];} },
+  beale:{ min:[3,0.5], range:[-1,4,-1,2],
+    f:(x,y)=>Math.pow(1.5-x+x*y,2)+Math.pow(2.25-x+x*y*y,2)+Math.pow(2.625-x+x*y*y*y,2) },
+  rastrigin:{ min:[0,0], range:[-3,3,-3,3],
+    f:(x,y)=>20+x*x-10*Math.cos(2*Math.PI*x)+y*y-10*Math.cos(2*Math.PI*y) },
+  saddle:{ min:[0,0], range:[-2,2,-2,2], f:(x,y)=>x*x-y*y, g:(x,y)=>[2*x,-2*y] },
+};
+function gradOf(fn,x,y){
+  if(fn.g) return fn.g(x,y);
+  const h=1e-4;
+  return [ (fn.f(x+h,y)-fn.f(x-h,y))/(2*h), (fn.f(x,y+h)-fn.f(x,y-h))/(2*h) ];
+}
+
+/* =========================================================================
+   Canvas helpers
+   ========================================================================= */
+function fit(cv){ const dpr=Math.min(2,window.devicePixelRatio||1); const w=cv.clientWidth; const h=cv.height;
+  cv.width=w*dpr; cv.height=h*dpr; const ctx=cv.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0); return {ctx,w,h}; }
+function heat(t){ // 0..1 -> dark teal->amber colormap for loss surfaces
+  t=Math.max(0,Math.min(1,t));
+  const r=Math.round(20+t*t*235), g=Math.round(30+t*150), b=Math.round(60+ (1-t)*120);
+  return `rgb(${r},${g},${b})`;
+}
+
+/* =========================================================================
+   MODULE 1 — Descent Arena
+   ========================================================================= */
+const M1={running:true, runners:[], start:[-1.5,2.0], active:new Set(['sgd','mom','adam','muon'])};
+function m1build(){
+  const chips=document.getElementById('m1chips'), leg=document.getElementById('m1leg');
+  chips.innerHTML=''; leg.innerHTML='';
+  OPTS.forEach(o=>{
+    const c=document.createElement('div'); c.className='chip'+(M1.active.has(o.k)?'':' off');
+    c.innerHTML=`<span class="dot" style="background:${o.col}"></span>${o.name}`;
+    c.onclick=()=>{ M1.active.has(o.k)?M1.active.delete(o.k):M1.active.add(o.k); m1build(); m1initRunners(); };
+    chips.appendChild(c);
+    if(M1.active.has(o.k)){ const s=document.createElement('span'); s.innerHTML=`<i style="background:${o.col}"></i>${o.name}`; leg.appendChild(s); }
+  });
+}
+function m1initRunners(){
+  M1.runners=[];
+  OPTS.forEach(o=>{ if(!M1.active.has(o.k)){return;}
+    const opt=makeVecOpt(o.k); M1.runners.push({o,opt,st:opt.init(2),p:Float64Array.from(M1.start),hist:[],path:[M1.start.slice()]});
+  });
+}
+function m1fnName(){ return document.getElementById('m1func').value; }
+function m1draw(){
+  const cv=document.getElementById('m1c'); const {ctx,w,h}=fit(cv);
+  const fn=FUNCS[m1fnName()]; const [x0,x1,y0,y1]=fn.range;
+  const W2P=(x)=>(x-x0)/(x1-x0)*w, H2P=(y)=>h-(y-y0)/(y1-y0)*h;
+  // surface
+  const N=70, cw=w/N, ch=h/N; let lo=Infinity,hi=-Infinity; const grid=[];
+  for(let i=0;i<N;i++){ grid.push([]); for(let j=0;j<N;j++){ const x=x0+(i+.5)/N*(x1-x0), y=y0+(j+.5)/N*(y1-y0);
+    let v=Math.log(1+fn.f(x,y)); grid[i].push(v); lo=Math.min(lo,v); hi=Math.max(hi,v); } }
+  for(let i=0;i<N;i++)for(let j=0;j<N;j++){ ctx.fillStyle=heat((grid[i][j]-lo)/(hi-lo+1e-9)); ctx.fillRect(i*cw,h-(j+1)*ch,cw+1,ch+1); }
+  // min marker
+  ctx.fillStyle='#fff'; ctx.beginPath(); const mx=W2P(fn.min[0]),my=H2P(fn.min[1]);
+  for(let a=0;a<5;a++){ const ang=-Math.PI/2+a*2*Math.PI/5; ctx.lineTo(mx+6*Math.cos(ang),my+6*Math.sin(ang)); ctx.lineTo(mx+2.6*Math.cos(ang+Math.PI/5),my+2.6*Math.sin(ang+Math.PI/5)); }
+  ctx.closePath(); ctx.fill();
+  // trajectories
+  M1.runners.forEach(r=>{ ctx.strokeStyle=r.o.col; ctx.lineWidth=2; ctx.beginPath();
+    r.path.forEach((p,i)=>{ const px=W2P(p[0]),py=H2P(p[1]); i?ctx.lineTo(px,py):ctx.moveTo(px,py); }); ctx.stroke();
+    const last=r.path[r.path.length-1]; ctx.fillStyle=r.o.col; ctx.beginPath(); ctx.arc(W2P(last[0]),H2P(last[1]),4,0,7); ctx.fill();
+  });
+  document.getElementById('m1fname').textContent=m1fnName();
+}
+function m1lossDraw(){
+  const cv=document.getElementById('m1loss'); const {ctx,w,h}=fit(cv); ctx.clearRect(0,0,w,h);
+  let maxlen=1,lo=Infinity,hi=-Infinity; M1.runners.forEach(r=>{ maxlen=Math.max(maxlen,r.hist.length); r.hist.forEach(v=>{lo=Math.min(lo,v);hi=Math.max(hi,v);}); });
+  if(!isFinite(lo)){lo=-3;hi=3;} if(hi-lo<0.5)hi=lo+0.5;
+  ctx.strokeStyle='#1b2330'; ctx.lineWidth=1; for(let i=0;i<=4;i++){ const y=h*i/4; ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(w,y); ctx.stroke(); }
+  M1.runners.forEach(r=>{ ctx.strokeStyle=r.o.col; ctx.lineWidth=1.8; ctx.beginPath();
+    r.hist.forEach((v,i)=>{ const x=i/(maxlen-1||1)*w, y=h-(v-lo)/(hi-lo)*h; i?ctx.lineTo(x,y):ctx.moveTo(x,y); }); ctx.stroke(); });
+  ctx.fillStyle=getCSS('--faint'); ctx.font='10px monospace'; ctx.fillText('log₁₀ f',4,12); ctx.fillText(hi.toFixed(1),4,22); ctx.fillText(lo.toFixed(1),4,h-4);
+}
+function m1stepSim(){
+  if(!M1.running) return;
+  const fn=FUNCS[m1fnName()]; const lr=Math.pow(10,parseFloat(document.getElementById('m1lr').value));
+  const beta=parseFloat(document.getElementById('m1mo').value); const fmin=fn.f(fn.min[0],fn.min[1]);
+  M1.runners.forEach(r=>{ for(let s=0;s<4;s++){
+    const g=gradOf(fn,r.p[0],r.p[1]);
+    r.opt.step(r.st,r.p,Float64Array.from(g),{lr,beta});
+    if(!isFinite(r.p[0])||Math.abs(r.p[0])>1e4){ r.p[0]=fn.range[0]-99; r.p[1]=0; } // diverged: park off-canvas
+  }
+    if(isFinite(r.p[0])&&Math.abs(r.p[0])<1e4){ r.path.push([r.p[0],r.p[1]]); if(r.path.length>600)r.path.shift();
+      r.hist.push(Math.log10(Math.max(1e-9,fn.f(r.p[0],r.p[1])-fmin+1e-9))); if(r.hist.length>400)r.hist.shift(); }
+  });
+}
+
+/* =========================================================================
+   MODULE 2 — Newton–Schulz engine
+   ========================================================================= */
+const M2={M:null, X:null, step:0};
+function m2randMatrix(m,n,cond){
+  // build with controlled singular spectrum: U diag(s) V^T, s geometric in [1,cond]
+  const k=Math.min(m,n); const U=qr(randMat(m,m)), V=qr(randMat(n,n));
+  const D=zeros(m,n); for(let i=0;i<k;i++){ D[i][i]=Math.pow(cond,(k-1-i)/(Math.max(1,k-1))); }
+  return matmul(matmul(U,D),transpose(V));
+}
+function randMat(r,c){ const A=zeros(r,c); for(let i=0;i<r;i++)for(let j=0;j<c;j++)A[i][j]=randn(); return A; }
+function qr(A){ // Gram–Schmidt orthonormal columns
+  const r=A.length,c=A[0].length, Q=zeros(r,c);
+  for(let j=0;j<c;j++){ const v=new Float64Array(r); for(let i=0;i<r;i++)v[i]=A[i][j];
+    for(let p=0;p<j;p++){ let d=0; for(let i=0;i<r;i++)d+=Q[i][p]*v[i]; for(let i=0;i<r;i++)v[i]-=d*Q[i][p]; }
+    let nrm=0; for(let i=0;i<r;i++)nrm+=v[i]*v[i]; nrm=Math.sqrt(nrm)+1e-12; for(let i=0;i<r;i++)Q[i][j]=v[i]/nrm; }
+  return Q;
+}
+function m2new(){
+  const m=+document.getElementById('m2m').value, n=+document.getElementById('m2n').value, cond=+document.getElementById('m2cond').value;
+  M2.M=m2randMatrix(m,n,cond); const f=froNorm(M2.M)+1e-12; M2.X=scaleM(M2.M,1/f); M2.step=0; m2draw();
+}
+function m2advance(k){ for(let i=0;i<k;i++){ M2.X=nsStep(M2.X); M2.step++; } m2draw(); }
+function matToCanvas(cv,M,absScale){
+  const {ctx,w,h}=fit(cv); const r=M.length,c=M[0].length; const cw=w/c,ch=h/r;
+  let mx=0; for(const row of M)for(const v of row)mx=Math.max(mx,Math.abs(v)); mx=absScale||mx||1;
+  for(let i=0;i<r;i++)for(let j=0;j<c;j++){ const v=M[i][j]/mx; // diverging blue/white/red
+    const t=(v+1)/2; const R=Math.round(60+t*195), G=Math.round(70+(1-Math.abs(v))*150), B=Math.round(60+(1-t)*195);
+    ctx.fillStyle=`rgb(${R},${G},${B})`; ctx.fillRect(j*cw,i*ch,cw+1,ch+1); }
+}
+function m2draw(){
+  matToCanvas(document.getElementById('m2mat'),M2.X);
+  const g=matmul(transpose(M2.X),M2.X); matToCanvas(document.getElementById('m2gram'),g,1);
+  // spectrum
+  const sv=singularValues(M2.X); const cv=document.getElementById('m2spec'); const {ctx,w,h}=fit(cv); ctx.clearRect(0,0,w,h);
+  const pad=24, bw=(w-2*pad)/sv.length;
+  ctx.strokeStyle=getCSS('--muon'); ctx.setLineDash([5,4]); const y1=h-pad-(1)*(h-2*pad)/1.4;
+  ctx.beginPath(); ctx.moveTo(pad,y1); ctx.lineTo(w-pad,y1); ctx.stroke(); ctx.setLineDash([]);
+  sv.forEach((s,i)=>{ const bh=Math.min(1.4,s)*(h-2*pad)/1.4; ctx.fillStyle=getCSS('--accent');
+    ctx.fillRect(pad+i*bw+1, h-pad-bh, bw-2, bh); });
+  ctx.fillStyle=getCSS('--faint'); ctx.font='10px monospace'; ctx.fillText('σ=1.4',2,pad); ctx.fillText('σ=0',2,h-pad+4); ctx.fillText('σ=1.0',2,y1+3);
+  document.getElementById('m2step').textContent=M2.step;
+  const spread=(sv[0]/ (sv[sv.length-1]+1e-9)); const dev=Math.sqrt(sv.reduce((a,s)=>a+(s-1)*(s-1),0)/sv.length);
+  document.getElementById('m2stat').innerHTML=`σ range: <b>${sv[sv.length-1].toFixed(3)} … ${sv[0].toFixed(3)}</b> · condition κ=<b>${spread.toFixed(2)}</b> · RMS deviation from 1: <b>${dev.toFixed(4)}</b> · effective rank <b>${effectiveRank(sv).toFixed(2)}</b> / ${sv.length}`;
+}
+
+/* =========================================================================
+   MODULE 3 — Anisotropy & conditioning
+   ========================================================================= */
+const M3={running:true,runners:[],active:['sgd','adam','muon']};
+function m3rotQuad(k){ const c=Math.cos(Math.PI/6),s=Math.sin(Math.PI/6);
+  return { min:[0,0], range:[-3,3,-3,3], k,
+    f(x,y){ const u=c*x-s*y, v=s*x+c*y; return 0.5*(this.k*u*u+v*v); },
+    g(x,y){ const u=c*x-s*y, v=s*x+c*y; const gu=this.k*u, gv=v; return [c*gu+s*gv, -s*gu+c*gv]; } }; }
+function m3init(){
+  M3.runners=[]; const start=[2.4,2.4];
+  ['sgd','adam','muon'].forEach(k=>{ const o=OPTS.find(x=>x.k===k); const opt=makeVecOpt(k);
+    M3.runners.push({o,opt,st:opt.init(2),p:Float64Array.from(start),path:[start.slice()]}); });
+}
+function m3draw(){
+  const k=+document.getElementById('m3k').value; const fn=m3rotQuad(k);
+  const cv=document.getElementById('m3c'); const {ctx,w,h}=fit(cv); const [x0,x1,y0,y1]=fn.range;
+  const W2P=x=>(x-x0)/(x1-x0)*w, H2P=y=>h-(y-y0)/(y1-y0)*h;
+  const N=70,cw=w/N,ch=h/N; let lo=Infinity,hi=-Infinity; const grid=[];
+  for(let i=0;i<N;i++){grid.push([]);for(let j=0;j<N;j++){const x=x0+(i+.5)/N*(x1-x0),y=y0+(j+.5)/N*(y1-y0);const v=Math.log(1+fn.f(x,y));grid[i].push(v);lo=Math.min(lo,v);hi=Math.max(hi,v);}}
+  for(let i=0;i<N;i++)for(let j=0;j<N;j++){ctx.fillStyle=heat((grid[i][j]-lo)/(hi-lo+1e-9));ctx.fillRect(i*cw,h-(j+1)*ch,cw+1,ch+1);}
+  ctx.fillStyle='#fff'; ctx.beginPath(); ctx.arc(W2P(0),H2P(0),4,0,7); ctx.fill();
+  M3.runners.forEach(r=>{ctx.strokeStyle=r.o.col;ctx.lineWidth=2;ctx.beginPath();r.path.forEach((p,i)=>{const px=W2P(p[0]),py=H2P(p[1]);i?ctx.lineTo(px,py):ctx.moveTo(px,py);});ctx.stroke();
+    const l=r.path[r.path.length-1];ctx.fillStyle=r.o.col;ctx.beginPath();ctx.arc(W2P(l[0]),H2P(l[1]),4,0,7);ctx.fill();});
+  document.getElementById('m3kv').textContent=k; document.getElementById('m3kvv').textContent=k;
+  const leg=document.getElementById('m3leg'); leg.innerHTML=''; M3.runners.forEach(r=>{const s=document.createElement('span');s.innerHTML=`<i style="background:${r.o.col}"></i>${r.o.name}`;leg.appendChild(s);});
+}
+function m3step(){ if(!M3.running)return; const k=+document.getElementById('m3k').value; const fn=m3rotQuad(k);
+  const lr=Math.pow(10,parseFloat(document.getElementById('m3lr').value));
+  M3.runners.forEach(r=>{ for(let s=0;s<3;s++){ const g=fn.g(r.p[0],r.p[1]); r.opt.step(r.st,r.p,Float64Array.from(g),{lr,beta:0.9});
+    if(!isFinite(r.p[0])||Math.abs(r.p[0])>1e4){r.p[0]=1e5;} }
+    if(Math.abs(r.p[0])<1e4)r.path.push([r.p[0],r.p[1]]); if(r.path.length>500)r.path.shift(); });
+}
+function m3sweep(){
+  const cv=document.getElementById('m3sweep'); const {ctx,w,h}=fit(cv); ctx.clearRect(0,0,w,h);
+  const lr=Math.pow(10,parseFloat(document.getElementById('m3lr').value)); const ks=[]; for(let k=1;k<=200;k+=4)ks.push(k);
+  const series={}; ['sgd','adam','muon'].forEach(kk=>series[kk]=[]);
+  ks.forEach(k=>{ const fn=m3rotQuad(k); ['sgd','adam','muon'].forEach(kk=>{
+    const opt=makeVecOpt(kk); const st=opt.init(2); const p=new Float64Array([2.4,2.4]); let steps=2000;
+    for(let i=0;i<2000;i++){ const g=fn.g(p[0],p[1]); opt.step(st,p,Float64Array.from(g),{lr,beta:0.9});
+      if(!isFinite(p[0])||Math.abs(p[0])>1e4){steps=2000;break;} if(fn.f(p[0],p[1])<1e-3){steps=i+1;break;} }
+    series[kk].push(steps); }); });
+  const pad=28; const maxY=Math.log10(2000), W2P=i=>pad+i/(ks.length-1)*(w-pad-6), H2P=v=>h-pad-(Math.log10(Math.max(1,v)))/maxY*(h-2*pad);
+  ctx.strokeStyle='#1b2330'; for(let g=0;g<=3;g++){const y=H2P(Math.pow(10,g));ctx.beginPath();ctx.moveTo(pad,y);ctx.lineTo(w-6,y);ctx.stroke();
+    ctx.fillStyle=getCSS('--faint');ctx.font='9px monospace';ctx.fillText('10^'+g,2,y+3);}
+  ['sgd','adam','muon'].forEach(kk=>{ const o=OPTS.find(x=>x.k===kk); ctx.strokeStyle=o.col;ctx.lineWidth=2;ctx.beginPath();
+    series[kk].forEach((v,i)=>{const x=W2P(i),y=H2P(v);i?ctx.lineTo(x,y):ctx.moveTo(x,y);});ctx.stroke();});
+  ctx.fillStyle=getCSS('--faint');ctx.font='10px monospace';ctx.fillText('κ→',w-22,h-8);ctx.fillText('steps',4,12);
+}
+
+/* =========================================================================
+   MODULE 4 — Live training race (real MLP, manual backprop)
+   ========================================================================= */
+function genData(kind){
+  const X=[],Y=[],n=180;
+  for(let i=0;i<n;i++){
+    const c=i%2; let x,y;
+    if(kind==='spiral'){ const t=i/n*4*Math.PI+ c*Math.PI; const r=i/n*0.9; x=r*Math.cos(t)+randn()*0.03; y=r*Math.sin(t)+randn()*0.03; }
+    else if(kind==='moons'){ const t=rnd()*Math.PI; if(c===0){x=Math.cos(t)*0.8-0.4;y=Math.sin(t)*0.8-0.2;} else {x=Math.cos(t)*0.8+0.4;y=-Math.sin(t)*0.8+0.2;} x+=randn()*0.05;y+=randn()*0.05; }
+    else { const t=rnd()*2*Math.PI; const r=c?0.75:0.32; x=r*Math.cos(t)+randn()*0.04; y=r*Math.sin(t)+randn()*0.04; }
+    X.push([x,y]); Y.push(c);
+  }
+  return {X,Y};
+}
+function newMLP(){ // 2-24-24-2
+  const he=(fi)=>Math.sqrt(2/fi);
+  const W1=randMat(2,24).map(r=>r.map(v=>v*he(2))), b1=new Float64Array(24);
+  const W2=randMat(24,24).map(r=>r.map(v=>v*he(24))), b2=new Float64Array(24);
+  const W3=randMat(24,2).map(r=>r.map(v=>v*he(24))), b3=new Float64Array(2);
+  return {W1,b1,W2,b2,W3,b3};
+}
+function relu(A){ return A.map(r=>r.map(v=>v>0?v:0)); }
+function fwd(net,Xrows){ // returns logits + caches
+  const X=Xrows.map(r=>Float64Array.from(r));
+  const z1=addRowBias(matmul(X,net.W1),net.b1); const a1=relu(z1);
+  const z2=addRowBias(matmul(a1,net.W2),net.b2); const a2=relu(z2);
+  const z3=addRowBias(matmul(a2,net.W3),net.b3);
+  return {X,z1,a1,z2,a2,z3};
+}
+function addRowBias(A,b){ return A.map(r=>{const o=new Float64Array(r.length);for(let j=0;j<r.length;j++)o[j]=r[j]+b[j];return o;}); }
+function softmaxRows(Z){ return Z.map(r=>{ let m=Math.max(...r); let s=0; const e=r.map(v=>{const x=Math.exp(v-m);s+=x;return x;}); return e.map(v=>v/s); }); }
+function lossGrad(net,data){ // cross-entropy; returns {loss, grads}
+  const c=fwd(net,data.X); const P=softmaxRows(c.z3); const n=data.X.length;
+  let loss=0; const dZ3=zeros(n,2);
+  for(let i=0;i<n;i++){ loss-=Math.log(Math.max(1e-9,P[i][data.Y[i]])); for(let j=0;j<2;j++)dZ3[i][j]=(P[i][j]-(data.Y[i]===j?1:0))/n; }
+  loss/=n;
+  const gW3=matmul(transpose(c.a2),dZ3), gb3=colSum(dZ3);
+  const dA2=matmul(dZ3,transpose(net.W3)); const dZ2=reluBack(dA2,c.z2);
+  const gW2=matmul(transpose(c.a1),dZ2), gb2=colSum(dZ2);
+  const dA1=matmul(dZ2,transpose(net.W2)); const dZ1=reluBack(dA1,c.z1);
+  const gW1=matmul(transpose(c.X),dZ1), gb1=colSum(dZ1);
+  return {loss,g:{W1:gW1,b1:gb1,W2:gW2,b2:gb2,W3:gW3,b3:gb3}, acc:accuracy(P,data.Y)};
+}
+function reluBack(dA,z){ return dA.map((r,i)=>r.map((v,j)=>z[i][j]>0?v:0)); }
+function colSum(A){ const c=A[0].length,o=new Float64Array(c); for(const r of A)for(let j=0;j<c;j++)o[j]+=r[j]; return o; }
+function accuracy(P,Y){ let ok=0; for(let i=0;i<Y.length;i++){ const pred=P[i][0]>P[i][1]?0:1; if(pred===Y[i])ok++; } return ok/Y.length; }
+
+/* matrix-aware optimizer state for the MLP. Muon: NS on weight matrices, Adam on biases. */
+function makeNetOpt(kind){
+  const st={}; ['W1','b1','W2','b2','W3','b3'].forEach(k=>st[k]={m:null,v:null,t:0});
+  return { kind, st,
+    apply(net,g,lr){
+      for(const key of ['W1','b1','W2','b2','W3','b3']){
+        const isMat=key[0]==='W'; const s=this.st[key]; s.t++;
+        const G=isMat?g[key]:[Float64Array.from(g[key])]; const Wref=isMat?net[key]:[net[key]];
+        if(s.m===null){ s.m=zeros(G.length,G[0].length); s.v=zeros(G.length,G[0].length); }
+        if(kind==='muon' && isMat){
+          s.m=addM(scaleM(s.m,0.95),G);                 // momentum
+          const O=newtonSchulz(s.m,5);                  // orthogonalize
+          const scale=Math.sqrt(Math.max(G.length,G[0].length)); // match update RMS
+          for(let i=0;i<G.length;i++)for(let j=0;j<G[0].length;j++) net[key][i][j]-=lr*scale*O[i][j];
+        } else { // Adam (used for all of SGD-row? no: separate) — here Adam everywhere except muon-matrices
+          adamUpdate(s,Wref,G,kind,lr);
+        }
+      }
+    }
+  };
+}
+function adamUpdate(s,Wrows,G,kind,lr){
+  for(let i=0;i<G.length;i++)for(let j=0;j<G[0].length;j++){
+    const g=G[i][j]; let u;
+    if(kind==='sgd'){ s.m[i][j]=0.9*s.m[i][j]+g; u=s.m[i][j]; }            // SGD = heavy-ball momentum
+    else if(kind==='lion'){ const up=Math.sign(0.9*s.m[i][j]+0.1*g); s.m[i][j]=0.99*s.m[i][j]+0.01*g; u=up; }
+    else { s.m[i][j]=0.9*s.m[i][j]+0.1*g; s.v[i][j]=0.999*s.v[i][j]+0.001*g*g;
+      const mh=s.m[i][j]/(1-Math.pow(0.9,s.t)), vh=s.v[i][j]/(1-Math.pow(0.999,s.t)); u=mh/(Math.sqrt(vh)+1e-8); }
+    Wrows[i][j]-=lr*u;
+  }
+}
+const M4={running:false, data:null, racers:[], show:'muon', active:['adam','muon','lion'], epoch:0};
+function m4init(){
+  M4.data=genData(document.getElementById('m4data').value); M4.epoch=0; M4.racers=[];
+  M4.active.forEach(k=>{ const o=OPTS.find(x=>x.k===k)||{k,name:k.toUpperCase(),col:getCSS('--adam')};
+    M4.racers.push({o,net:newMLP(),opt:makeNetOpt(k),hist:[],acc:0}); });
+  m4chips(); m4draw(); m4lossDraw(); m4tab();
+}
+function m4chips(){ const c=document.getElementById('m4chips'); c.innerHTML='';
+  ['sgd','adam','lion','muon'].forEach(k=>{ const o=OPTS.find(x=>x.k===k);
+    const on=M4.active.includes(k); const el=document.createElement('div'); el.className='chip'+(on?'':' off')+(M4.show===k?'':'');
+    el.style.outline=M4.show===k?`2px solid ${o.col}`:'none';
+    el.innerHTML=`<span class="dot" style="background:${o.col}"></span>${o.name}`;
+    el.onclick=()=>{ if(M4.show===k && on){ /*keep*/ } if(!on){ M4.active.push(k);} M4.show=k; m4init(); };
+    c.appendChild(el); });
+}
+function m4step(){ if(!M4.running)return; const lr=Math.pow(10,parseFloat(document.getElementById('m4lr').value));
+  for(let e=0;e<3;e++){ M4.racers.forEach(r=>{ const lg=lossGrad(r.net,M4.data); r.opt.apply(r.net,lg.g,lr); r.hist.push(lg.loss); r.acc=lg.acc; if(r.hist.length>500)r.hist.shift(); }); M4.epoch++; }
+}
+function m4draw(){
+  const cv=document.getElementById('m4c'); const {ctx,w,h}=fit(cv); const R=1.1;
+  const racer=M4.racers.find(r=>r.o.k===M4.show)||M4.racers[0];
+  const N=58; const cw=w/N,ch=h/N; const pts=[];
+  for(let i=0;i<N;i++)for(let j=0;j<N;j++){ const x=-R+(i+.5)/N*2*R, y=R-(j+.5)/N*2*R; pts.push([x,y]); }
+  const P=softmaxRows(fwd(racer.net,pts).z3);
+  let idx=0; for(let i=0;i<N;i++)for(let j=0;j<N;j++){ const p=P[idx++][1];
+    const R0=Math.round(40+p*150), G0=Math.round(60+(0.5-Math.abs(p-0.5))*120), B0=Math.round(40+(1-p)*150);
+    ctx.fillStyle=`rgba(${R0},${G0},${B0},0.85)`; ctx.fillRect(i*cw,j*ch,cw+1,ch+1); }
+  M4.data.X.forEach((pt,i)=>{ const px=(pt[0]+R)/(2*R)*w, py=(R-pt[1])/(2*R)*h;
+    ctx.fillStyle=M4.data.Y[i]? '#74c0fc':'#ff8787'; ctx.strokeStyle='#0a0c10'; ctx.lineWidth=1.2;
+    ctx.beginPath(); ctx.arc(px,py,3.2,0,7); ctx.fill(); ctx.stroke(); });
+  const leg=document.getElementById('m4leg'); leg.innerHTML=`<span style="color:var(--ink)">showing: <b style="color:${racer.o.col}">${racer.o.name}</b></span> <span><i style="background:#ff8787"></i>class 0</span> <span><i style="background:#74c0fc"></i>class 1</span>`;
+}
+function m4lossDraw(){
+  const cv=document.getElementById('m4loss'); const {ctx,w,h}=fit(cv); ctx.clearRect(0,0,w,h);
+  let maxlen=1,hi=0.001; M4.racers.forEach(r=>{maxlen=Math.max(maxlen,r.hist.length);r.hist.forEach(v=>hi=Math.max(hi,v));}); hi=Math.max(hi,0.7);
+  ctx.strokeStyle='#1b2330'; for(let g=0;g<=4;g++){const y=h*g/4;ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(w,y);ctx.stroke();}
+  M4.racers.forEach(r=>{ ctx.strokeStyle=r.o.col;ctx.lineWidth=1.8;ctx.beginPath();
+    r.hist.forEach((v,i)=>{const x=i/(maxlen-1||1)*w,y=h-v/hi*h;i?ctx.lineTo(x,y):ctx.moveTo(x,y);});ctx.stroke(); });
+  ctx.fillStyle=getCSS('--faint');ctx.font='10px monospace';ctx.fillText('CE loss',4,12);ctx.fillText('0',4,h-3);
+  document.getElementById('m4ep').textContent=M4.epoch;
+}
+function m4tab(){ const t=document.getElementById('m4tab'); let html='<tr><th>optimizer</th><th class="num">loss</th><th class="num">accuracy</th></tr>';
+  M4.racers.forEach(r=>{ const l=r.hist.length?r.hist[r.hist.length-1]:0;
+    html+=`<tr><td><span class="dot" style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${r.o.col};margin-right:6px"></span>${r.o.name}</td><td class="num">${l.toFixed(4)}</td><td class="num">${(r.acc*100).toFixed(1)}%</td></tr>`; });
+  t.innerHTML=html;
+}
+
+/* =========================================================================
+   MODULE 5 — Spectral update geometry
+   ========================================================================= */
+const M5={G:null};
+function m5new(){ const m=16,n=12; const decay=parseFloat(document.getElementById('m5d').value);
+  const U=qr(randMat(m,m)),V=qr(randMat(n,n)),k=Math.min(m,n),D=zeros(m,n);
+  for(let i=0;i<k;i++)D[i][i]=Math.exp(-decay*i/ k)+0.02; M5.G=matmul(matmul(U,D),transpose(V)); m5draw(); }
+function m5draw(){
+  const decay=parseFloat(document.getElementById('m5d').value); document.getElementById('m5dv').textContent=decay.toFixed(2);
+  if(!M5.G||M5.G.length) {} // keep
+  const G=M5.G;
+  // three updates, each normalized to unit Frobenius norm so comparison is fair
+  const sgd=normFro(G);
+  const adam=normFro(G.map(r=>r.map(v=>Math.sign(v)*Math.sqrt(Math.abs(v))))); // proxy for Adam's whitening: sign·sqrt
+  const muon=normFro(newtonSchulz(G,5));
+  const svs={sgd:singularValues(sgd),adam:singularValues(adam),muon:singularValues(muon)};
+  const cv=document.getElementById('m5spec'); const {ctx,w,h}=fit(cv); ctx.clearRect(0,0,w,h);
+  const pad=30; const k=svs.sgd.length; const grp=(w-2*pad)/k; const maxv=Math.max(...svs.sgd,...svs.adam,...svs.muon,0.4);
+  ctx.strokeStyle='#1b2330'; for(let g=0;g<=4;g++){const y=pad+(h-2*pad)*g/4;ctx.beginPath();ctx.moveTo(pad,y);ctx.lineTo(w-6,y);ctx.stroke();}
+  const cols={sgd:getCSS('--sgd'),adam:getCSS('--adam'),muon:getCSS('--muon')};
+  ['sgd','adam','muon'].forEach((kk,ki)=>{ const bw=grp/3.4; svs[kk].forEach((s,i)=>{ const bh=s/maxv*(h-2*pad);
+    ctx.fillStyle=cols[kk]; ctx.fillRect(pad+i*grp+ki*bw+2, h-pad-bh, bw-1, bh); }); });
+  ctx.fillStyle=getCSS('--faint');ctx.font='10px monospace';ctx.fillText('σᵢ (update normalized to ‖·‖_F=1)',pad,16);ctx.fillText('singular-value index →',pad,h-8);
+  const tab=document.getElementById('m5tab'); let html='<tr><th>update</th><th class="num">eff. rank</th><th class="num">σ_max/σ_min</th></tr>';
+  ['sgd','adam','muon'].forEach(kk=>{ const sv=svs[kk]; const er=effectiveRank(sv); const cond=sv[0]/(sv[sv.length-1]+1e-9);
+    const nm={sgd:'SGD / raw grad',adam:'Adam',muon:'Muon'}[kk];
+    html+=`<tr><td><span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${cols[kk]};margin-right:6px"></span>${nm}</td><td class="num">${er.toFixed(2)} / ${sv.length}</td><td class="num">${cond.toFixed(1)}</td></tr>`; });
+  tab.innerHTML=html;
+}
+function normFro(A){ const f=froNorm(A)+1e-12; return scaleM(A,1/f); }
+
+/* =========================================================================
+   MODULE 6 — Hyperparameter arena (LR robustness on Rosenbrock)
+   ========================================================================= */
+function m6run(){
+  const cv=document.getElementById('m6c'); const {ctx,w,h}=fit(cv); ctx.clearRect(0,0,w,h);
+  const budget=+document.getElementById('m6budget').value, beta=parseFloat(document.getElementById('m6mo').value);
+  document.getElementById('m6bud').textContent=budget; document.getElementById('m6budv').textContent=budget; document.getElementById('m6mov').textContent=beta.toFixed(2);
+  const fn=FUNCS.rosenbrock; const lrs=[]; for(let e=-4;e<=0.5;e+=0.12)lrs.push(e);
+  const series={}, windows={};
+  OPTS.forEach(o=>{ series[o.k]=lrs.map(le=>{ const lr=Math.pow(10,le); const opt=makeVecOpt(o.k); const st=opt.init(2); const p=new Float64Array([-1.5,2.0]);
+    for(let i=0;i<budget;i++){ const g=gradOf(fn,p[0],p[1]); opt.step(st,p,Float64Array.from(g),{lr,beta});
+      if(!isFinite(p[0])||Math.abs(p[0])>1e5){return 4;} }
+    const fv=fn.f(p[0],p[1]); return Math.log10(Math.max(1e-9,fv)); }); });
+  // safe window
+  OPTS.forEach(o=>{ const s=series[o.k]; const best=Math.min(...s); let lo=null,hi=null;
+    s.forEach((v,i)=>{ if(v<=best+1){ if(lo===null)lo=lrs[i]; hi=lrs[i]; } }); windows[o.k]= (lo===null)?0:(hi-lo); });
+  const pad=32; const W2P=le=>pad+(le+4)/4.5*(w-pad-8), miny=-9,maxy=4, H2P=v=>pad+(maxy-v)/(maxy-miny)*(h-2*pad);
+  ctx.strokeStyle='#1b2330';ctx.font='9px monospace';ctx.fillStyle=getCSS('--faint');
+  for(let g=-8;g<=4;g+=2){const y=H2P(g);ctx.beginPath();ctx.moveTo(pad,y);ctx.lineTo(w-8,y);ctx.stroke();ctx.fillText('10^'+g,2,y+3);}
+  for(let le=-4;le<=0;le++){const x=W2P(le);ctx.fillText('10^'+le,x-8,h-6);}
+  OPTS.forEach(o=>{ ctx.strokeStyle=o.col;ctx.lineWidth=2;ctx.beginPath(); series[o.k].forEach((v,i)=>{const x=W2P(lrs[i]),y=H2P(Math.max(miny,Math.min(maxy,v)));i?ctx.lineTo(x,y):ctx.moveTo(x,y);});ctx.stroke(); });
+  ctx.fillStyle=getCSS('--faint');ctx.fillText('final log₁₀ f',pad,16);ctx.fillText('learning rate →',w-90,h-6);
+  const leg=document.getElementById('m6leg');leg.innerHTML='';OPTS.forEach(o=>{const s=document.createElement('span');s.innerHTML=`<i style="background:${o.col}"></i>${o.name}`;leg.appendChild(s);});
+  const tab=document.getElementById('m6tab'); let html='<tr><th>optimizer</th><th class="num">best log f</th><th class="num">safe window (dec)</th></tr>';
+  OPTS.slice().sort((a,b)=>windows[b.k]-windows[a.k]).forEach(o=>{ const best=Math.min(...series[o.k]);
+    html+=`<tr><td><span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${o.col};margin-right:6px"></span>${o.name}</td><td class="num">${best.toFixed(2)}</td><td class="num">${windows[o.k].toFixed(2)}</td></tr>`; });
+  tab.innerHTML=html;
+}
+
+/* =========================================================================
+   Navigation + master loop
+   ========================================================================= */
+const views=[...document.querySelectorAll('.view')];
+document.getElementById('nav').addEventListener('click',e=>{ const b=e.target.closest('button'); if(!b)return;
+  document.querySelectorAll('#nav button').forEach(x=>x.classList.remove('on')); b.classList.add('on');
+  const v=+b.dataset.v; views.forEach(x=>x.classList.toggle('on', +x.dataset.view===v)); CURVIEW=v; sizeAll(); });
+let CURVIEW=0;
+
+function sizeAll(){ /* trigger redraws sized to current layout */
+  if(CURVIEW===0){m1draw();m1lossDraw();}
+  if(CURVIEW===1)m2draw();
+  if(CURVIEW===2){m3draw();m3sweep();}
+  if(CURVIEW===3){m4draw();m4lossDraw();}
+  if(CURVIEW===4)m5draw();
+  if(CURVIEW===5)m6run();
+}
+window.addEventListener('resize',()=>{clearTimeout(window._rz);window._rz=setTimeout(sizeAll,150);});
+
+/* ---- module 1 wiring ---- */
+document.getElementById('m1run').onclick=function(){M1.running=!M1.running;this.textContent=M1.running?'⏸ pause':'▶ run';};
+document.getElementById('m1reset').onclick=()=>{m1initRunners();};
+document.getElementById('m1func').onchange=()=>{M1.start=[-1.5,2.0];m1initRunners();m1draw();};
+document.getElementById('m1lr').oninput=function(){document.getElementById('m1lrv').textContent=parseFloat(this.value).toFixed(1);};
+document.getElementById('m1mo').oninput=function(){document.getElementById('m1mov').textContent=parseFloat(this.value).toFixed(2);};
+document.getElementById('m1c').onclick=function(e){ const fn=FUNCS[m1fnName()]; const r=this.getBoundingClientRect(); const [x0,x1,y0,y1]=fn.range;
+  M1.start=[x0+(e.clientX-r.left)/r.width*(x1-x0), y1-(e.clientY-r.top)/r.height*(y1-y0)]; m1initRunners(); };
+
+/* ---- module 2 wiring ---- */
+document.getElementById('m2new').onclick=m2new;
+document.getElementById('m2one').onclick=()=>m2advance(1);
+document.getElementById('m2five').onclick=()=>m2advance(5);
+['m2m','m2n','m2cond'].forEach(id=>document.getElementById(id).oninput=function(){
+  document.getElementById(id+'v')?.replaceChildren(this.value);
+  ({m2m:'m2mv',m2n:'m2nv',m2cond:'m2cv'}); document.getElementById({m2m:'m2mv',m2n:'m2nv',m2cond:'m2cv'}[id]).textContent=this.value; m2new(); });
+
+/* ---- module 3 wiring ---- */
+document.getElementById('m3run').onclick=function(){M3.running=!M3.running;this.textContent=M3.running?'⏸ pause':'▶ run';};
+document.getElementById('m3reset').onclick=()=>m3init();
+document.getElementById('m3k').oninput=function(){m3sweep();};
+document.getElementById('m3lr').oninput=function(){document.getElementById('m3lrv').textContent=parseFloat(this.value).toFixed(2);m3sweep();};
+
+/* ---- module 4 wiring ---- */
+document.getElementById('m4run').onclick=function(){M4.running=!M4.running;this.textContent=M4.running?'⏸ pause':'▶ train';};
+document.getElementById('m4reset').onclick=()=>m4init();
+document.getElementById('m4data').onchange=()=>m4init();
+document.getElementById('m4lr').oninput=function(){document.getElementById('m4lrv').textContent=parseFloat(this.value).toFixed(2);};
+
+/* ---- module 5 wiring ---- */
+document.getElementById('m5new').onclick=m5new;
+document.getElementById('m5d').oninput=m5new;
+
+/* ---- module 6 wiring ---- */
+document.getElementById('m6run').onclick=m6run;
+document.getElementById('m6budget').oninput=function(){document.getElementById('m6budv').textContent=this.value;};
+document.getElementById('m6mo').oninput=function(){document.getElementById('m6mov').textContent=parseFloat(this.value).toFixed(2);};
+
+/* ---- init everything ---- */
+m1build(); m1initRunners(); m2new(); m3init(); m4init(); m5new(); m6run();
+function loop(){
+  if(CURVIEW===0){ m1stepSim(); m1draw(); m1lossDraw(); }
+  else if(CURVIEW===2){ m3step(); m3draw(); }
+  else if(CURVIEW===3){ if(M4.running){ m4step(); m4draw(); m4lossDraw(); m4tab(); } }
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+sizeAll();
+</script>
+</body>
+</html>
