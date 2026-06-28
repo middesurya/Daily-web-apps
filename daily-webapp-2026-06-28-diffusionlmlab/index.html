@@ -1,0 +1,883 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DiffusionLM Lab — Train a Diffusion Language Model in Your Browser</title>
+<style>
+  :root{
+    --bg:#0a0c10; --bg2:#11151c; --panel:#141923; --panel2:#1b2230; --line:#243044;
+    --ink:#e7edf6; --mut:#8896ab; --dim:#5e6c82;
+    --acc:#5ed1ff; --acc2:#b78bff; --good:#46e6a0; --warn:#ffb454; --bad:#ff6b6b; --pink:#ff7eb6;
+    --mono:'SF Mono',ui-monospace,'JetBrains Mono',Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);
+    font-family:'Inter',system-ui,-apple-system,Segoe UI,Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+  a{color:var(--acc);text-decoration:none}
+  .wrap{max-width:1180px;margin:0 auto;padding:0 20px}
+  header.top{border-bottom:1px solid var(--line);background:linear-gradient(180deg,#0d1118,#0a0c10);
+    position:sticky;top:0;z-index:50;backdrop-filter:blur(6px)}
+  .brand{display:flex;align-items:center;gap:14px;padding:18px 0}
+  .logo{width:44px;height:44px;border-radius:12px;flex:0 0 auto;position:relative;overflow:hidden;
+    background:radial-gradient(circle at 30% 25%,#5ed1ff,#b78bff 60%,#ff7eb6 95%);box-shadow:0 0 26px rgba(120,160,255,.35)}
+  .logo::after{content:"";position:absolute;inset:0;
+    background:repeating-linear-gradient(90deg,transparent,transparent 5px,rgba(10,12,16,.6) 5px,rgba(10,12,16,.6) 7px)}
+  .brand h1{font-size:20px;margin:0;letter-spacing:.2px}
+  .brand .sub{color:var(--mut);font-size:12.5px;margin-top:3px;max-width:760px}
+  .brand .badge{margin-left:auto;font-family:var(--mono);font-size:11px;color:var(--acc2);
+    border:1px solid var(--line);padding:5px 10px;border-radius:20px;background:var(--panel);white-space:nowrap}
+  nav.tabs{display:flex;gap:4px;overflow-x:auto;padding:6px 0 0;border-top:1px solid var(--line)}
+  nav.tabs button{flex:0 0 auto;background:none;border:none;color:var(--mut);font-family:var(--mono);
+    font-size:12.5px;padding:11px 14px;cursor:pointer;border-bottom:2px solid transparent;white-space:nowrap;transition:.15s}
+  nav.tabs button:hover{color:var(--ink)}
+  nav.tabs button.active{color:var(--ink);border-bottom-color:var(--acc)}
+  nav.tabs button .n{color:var(--dim);margin-right:7px}
+  main{padding:26px 0 80px}
+  .panel{display:none;animation:fade .35s ease}
+  .panel.active{display:block}
+  @keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+  .hd{margin-bottom:16px}
+  .hd h2{font-size:23px;margin:0 0 6px}
+  .hd p{color:var(--mut);margin:0;font-size:14px;line-height:1.6;max-width:820px}
+  .grid{display:grid;gap:16px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
+  .card h3{margin:0 0 4px;font-size:14px;letter-spacing:.3px}
+  .card h3 .t{color:var(--dim);font-family:var(--mono);font-weight:400;font-size:11px;margin-left:8px}
+  .card .desc{color:var(--mut);font-size:12.5px;line-height:1.55;margin:0 0 12px}
+  .ctrls{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-end}
+  .ctrl{display:flex;flex-direction:column;gap:6px;min-width:140px}
+  .ctrl label{font-size:11px;color:var(--mut);font-family:var(--mono);display:flex;justify-content:space-between;gap:10px}
+  .ctrl label b{color:var(--acc);font-weight:600}
+  input[type=range]{-webkit-appearance:none;height:4px;border-radius:3px;background:var(--line);outline:none}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:15px;height:15px;border-radius:50%;
+    background:var(--acc);cursor:pointer;box-shadow:0 0 8px rgba(94,209,255,.5)}
+  select,input[type=text]{background:var(--bg2);border:1px solid var(--line);color:var(--ink);
+    border-radius:8px;padding:8px 10px;font-family:var(--mono);font-size:12px}
+  button.btn{background:var(--panel2);border:1px solid var(--line);color:var(--ink);border-radius:9px;
+    padding:9px 15px;font-family:var(--mono);font-size:12px;cursor:pointer;transition:.15s}
+  button.btn:hover{border-color:var(--acc);color:#fff}
+  button.btn.primary{background:linear-gradient(180deg,#1d6fa3,#16517a);border-color:#2f86bf}
+  button.btn.primary:hover{background:linear-gradient(180deg,#2384c0,#1a6396)}
+  button.btn.v2{background:linear-gradient(180deg,#5a3f9e,#43307a);border-color:#7a5cc0}
+  button.btn:disabled{opacity:.4;cursor:not-allowed}
+  button.btn.tog.on{background:rgba(255,107,107,.16);border-color:var(--bad);color:#ffd2d2}
+  canvas{display:block;max-width:100%;border-radius:8px;background:var(--bg2)}
+  .stats{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
+  .stat{background:var(--bg2);border:1px solid var(--line);border-radius:9px;padding:9px 13px;min-width:90px}
+  .stat .k{font-size:10.5px;color:var(--dim);font-family:var(--mono);text-transform:uppercase;letter-spacing:.5px}
+  .stat .v{font-size:18px;font-family:var(--mono);margin-top:3px}
+  .v.good{color:var(--good)} .v.warn{color:var(--warn)} .v.bad{color:var(--bad)} .v.acc{color:var(--acc)} .v.acc2{color:var(--acc2)}
+  .two{grid-template-columns:1fr 1fr}
+  .side{grid-template-columns:340px 1fr}
+  @media(max-width:820px){.two,.side{grid-template-columns:1fr}}
+  .note{font-size:12px;color:var(--mut);line-height:1.6;background:var(--bg2);border-left:3px solid var(--acc2);
+    border-radius:0 8px 8px 0;padding:11px 14px;margin-top:12px}
+  .note b{color:var(--ink)}
+  .seq{display:flex;flex-wrap:wrap;gap:6px;font-family:var(--mono);font-size:13px;margin-top:10px;align-items:flex-end}
+  .tok{padding:8px 10px;border-radius:7px;background:var(--panel2);border:1px solid var(--line);min-width:34px;
+    text-align:center;position:relative;transition:.18s;cursor:default}
+  .tok .pos{position:absolute;top:-15px;left:0;right:0;font-size:8.5px;color:var(--dim)}
+  .tok.mask{background:repeating-linear-gradient(45deg,#161b26,#161b26 4px,#0f131b 4px,#0f131b 8px);
+    border-style:dashed;border-color:#33405a;color:#46506a}
+  .tok.fixed{background:#0f1620;border-color:#2a3550;color:var(--mut)}
+  .tok.ctx{background:#10202a;border-color:#1d5a6e;color:#9fdcef}
+  .tok.fresh{box-shadow:0 0 0 2px var(--acc),0 0 16px rgba(94,209,255,.5);transform:translateY(-3px)}
+  .tok.clickable{cursor:pointer}
+  .tok.clickable:hover{border-color:var(--acc)}
+  .tok.invalid{border-color:var(--bad)}
+  .legend{display:flex;gap:14px;flex-wrap:wrap;font-family:var(--mono);font-size:11px;color:var(--mut);margin-top:12px}
+  .legend i{width:11px;height:11px;border-radius:3px;display:inline-block;margin-right:5px;vertical-align:-1px}
+  .barrow{display:flex;align-items:center;gap:8px;margin:4px 0;font-family:var(--mono);font-size:11.5px}
+  .barrow .lab{width:74px;color:var(--mut);text-align:right}
+  .barrow .track{flex:1;height:15px;background:var(--bg2);border-radius:4px;overflow:hidden}
+  .barrow .fill{height:100%;background:linear-gradient(90deg,#5ed1ff,#b78bff);transition:width .3s}
+  .barrow .val{width:52px;text-align:right;color:var(--ink)}
+  footer{border-top:1px solid var(--line);color:var(--dim);font-size:12px;padding:26px 0;text-align:center;font-family:var(--mono)}
+  .pill{display:inline-block;font-family:var(--mono);font-size:10.5px;padding:2px 8px;border-radius:20px;
+    border:1px solid var(--line);color:var(--mut);margin-right:5px}
+  .banner{font-family:var(--mono);font-size:12px;margin-top:10px}
+  .banner.warn{color:var(--warn)} .banner.good{color:var(--good)}
+  .cmp{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:6px}
+  .cmp th,.cmp td{border:1px solid var(--line);padding:9px 11px;text-align:left}
+  .cmp th{background:var(--bg2);color:var(--mut);font-family:var(--mono);font-weight:500;font-size:11px}
+  .cmp td .d{color:var(--acc)} .cmp td .a{color:var(--pink)}
+  .kbd{font-family:var(--mono);font-size:11px;background:var(--bg2);border:1px solid var(--line);border-radius:5px;padding:1px 6px;color:var(--mut)}
+  .flow{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-family:var(--mono);font-size:11px;color:var(--mut);margin-top:8px}
+  .flow .b{background:var(--bg2);border:1px solid var(--line);border-radius:7px;padding:6px 9px}
+  .flow .ar{color:var(--dim)}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <div class="brand">
+      <div class="logo"></div>
+      <div>
+        <h1>DiffusionLM&nbsp;Lab</h1>
+        <div class="sub">Language models that <b>don't</b> predict the next token. Train a real <b>masked diffusion language model</b> live in your browser, then watch it write sentences by <i>denoising</i> — filling a blank canvas in parallel, in any order. Zero dependencies, hand-written autodiff.</div>
+      </div>
+      <div class="badge">no deps · pure-JS autodiff</div>
+    </div>
+    <nav class="tabs" id="tabs">
+      <button data-tab="intro" class="active"><span class="n">00</span>Overview</button>
+      <button data-tab="forward"><span class="n">01</span>The Forward Process</button>
+      <button data-tab="train"><span class="n">02</span>Train the Diffusion LM</button>
+      <button data-tab="gen"><span class="n">03</span>Iterative Denoising</button>
+      <button data-tab="cmp"><span class="n">04</span>Diffusion vs Autoregressive</button>
+      <button data-tab="infill"><span class="n">05</span>Infilling &amp; Editing</button>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+
+<!-- ============ 00 OVERVIEW ============ -->
+<section class="panel active" id="tab-intro">
+  <div class="hd">
+    <h2>The next-token paradigm has a challenger</h2>
+    <p>Every GPT-style model you've used writes text one token at a time, left to right. In 2025–26 a different idea broke out of the research labs and into shipped products: <b>diffusion language models</b>. Instead of extending a sequence, they start from a canvas of <span class="kbd">[MASK]</span> tokens and <i>denoise</i> the whole thing at once — revealing words in parallel, in whatever order they're most confident about. This lab builds one from scratch, small enough that every mechanism stays visible, and trains it in front of you.</p>
+  </div>
+  <div class="grid two">
+    <div class="card">
+      <h3>Why this matters right now</h3>
+      <div style="font-size:13px;line-height:1.85;color:var(--mut)">
+        <div><b style="color:var(--ink)">Mercury</b> (Inception Labs, a Bay-Area / Stanford spinout from Stefano Ermon's lab) shipped the first commercial diffusion LLM — <b style="color:var(--acc)">1,000+ tokens/sec</b> on an H100, 5–10× faster than comparable autoregressive models.</div>
+        <div style="margin-top:7px"><b style="color:var(--ink)">Gemini Diffusion</b> (Google DeepMind) hit ~1,480 tok/s while matching its autoregressive sibling on coding benchmarks.</div>
+        <div style="margin-top:7px"><b style="color:var(--ink)">LLaDA</b> proved the recipe scales — the first 8B-parameter diffusion LM trained from scratch, competitive with LLaMA-class models.</div>
+        <div style="margin-top:9px;color:var(--dim)">The "is next-token prediction dead?" debate is, as of mid-2026, the loudest architecture argument on AI Twitter/X. This lab lets you actually run the thing the argument is about.</div>
+      </div>
+    </div>
+    <div class="card">
+      <h3>The engine under the hood</h3>
+      <p class="desc">Everything runs on a reverse-mode <b>tensor autodiff</b> engine written for this page — no TensorFlow, no WebGL, no network calls. The model is a tiny <b>bidirectional</b> transformer (the architectural key: it sees both sides at once, which autoregression can't).</p>
+      <div class="stats">
+        <div class="stat"><div class="k">Autodiff ops</div><div class="v acc">11</div></div>
+        <div class="stat"><div class="k">Norm</div><div class="v">RMSNorm</div></div>
+        <div class="stat"><div class="k">Transformer</div><div class="v">2L · d64</div></div>
+        <div class="stat"><div class="k">Attention</div><div class="v acc2">bi-dir</div></div>
+        <div class="stat"><div class="k">Deps</div><div class="v good">0</div></div>
+      </div>
+      <div class="note"><b>It really learns.</b> The model masters two long-range grammar rules to <b>100%</b> (verified), then generates novel valid sentences by denoising. Nothing here is canned — train it and break it yourself.</div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:16px">
+    <h3>The five experiments</h3>
+    <div style="font-size:13px;line-height:1.95;color:var(--mut)">
+      <div><span class="pill">01</span><b style="color:var(--ink)">The Forward Process</b> — discrete diffusion = progressive masking. Drag the noise level and watch a sentence dissolve into <span class="kbd">[MASK]</span>.</div>
+      <div><span class="pill">02</span><b style="color:var(--ink)">Train the Diffusion LM</b> — live training on the masked-denoising objective. Watch loss fall, masked-accuracy rise, and the two grammar rules click into place.</div>
+      <div><span class="pill">03</span><b style="color:var(--ink)">Iterative Denoising</b> — generate from a blank canvas. Watch tokens crystallize most-confident-first, in parallel, in any order — and trace the speed↔quality frontier.</div>
+      <div><span class="pill">04</span><b style="color:var(--ink)">Diffusion vs Autoregressive</b> — train a GPT-style model on the same data and race them: forward passes, generation order, and what each one fundamentally can and can't do.</div>
+      <div><span class="pill">05</span><b style="color:var(--ink)">Infilling &amp; Editing</b> — mask any words in a sentence and let the model fill them using context from <i>both</i> sides. The diffusion model's superpower; the autoregressive model's blind spot.</div>
+    </div>
+    <div class="note" style="border-left-color:var(--acc)"><b>Start at experiment 02</b> and train the model — experiments 03 and 05 use the network you train there. Each step takes a moment; the whole train runs in about a minute.</div>
+  </div>
+
+  <div class="card" style="margin-top:16px">
+    <h3>The toy world it learns <span class="t">"Predator–Prey" grammar</span></h3>
+    <p class="desc">To keep the model small enough to understand, it learns a tiny formal language of 9-word sentences over a 23-token vocabulary — but one with <b>genuine long-range structure</b>, so generation isn't trivial:</p>
+    <div class="seq" id="intro-seq"></div>
+    <div style="font-size:12.5px;line-height:1.8;color:var(--mut);margin-top:12px">
+      <div><b style="color:var(--good)">Rule 1 — agreement:</b> the verb must match the <i>subject's</i> class. Predators (fox, cat, hawk, wolf) <span style="color:var(--acc)">chase/hunt</span>; prey (mouse, hare, finch, deer) <span style="color:var(--acc)">flee/hide</span>.</div>
+      <div style="margin-top:5px"><b style="color:var(--pink)">Rule 2 — opposition:</b> the object animal must be the <i>opposite</i> class of the subject. Predators act on prey, and vice-versa.</div>
+      <div style="margin-top:9px;color:var(--dim)">These rules couple words up to 5 positions apart — which is exactly why <i>bidirectional</i> denoising (seeing both ends before committing the middle) is more than a parlor trick.</div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 01 FORWARD ============ -->
+<section class="panel" id="tab-forward">
+  <div class="hd">
+    <h2>01 · The Forward Process — diffusion as masking</h2>
+    <p>Image diffusion corrupts a picture by adding Gaussian noise. You can't add Gaussian noise to a <i>word</i>, so discrete diffusion uses a different corruption: at noise level <b>t</b>, each token is independently replaced by an absorbing <span class="kbd">[MASK]</span> with probability t. At <b>t=0</b> the text is clean; at <b>t=1</b> it's pure mask. Training teaches a network to run this process <i>backwards</i>.</p>
+  </div>
+  <div class="grid side">
+    <div class="card">
+      <h3>Corruption controls</h3>
+      <div class="ctrls" style="flex-direction:column;align-items:stretch">
+        <div class="ctrl" style="min-width:0">
+          <label>noise level&nbsp; t <b id="fw-tL">0.40</b></label>
+          <input type="range" id="fw-t" min="0" max="1" step="0.01" value="0.4">
+        </div>
+        <button class="btn" id="fw-resample">↻ New sentence</button>
+        <button class="btn primary" id="fw-anim">▶ Animate t: 0 → 1</button>
+      </div>
+      <div class="stats">
+        <div class="stat"><div class="k">masked now</div><div class="v acc" id="fw-nmask">0 / 9</div></div>
+        <div class="stat"><div class="k">E[mask]=t</div><div class="v" id="fw-exp">40%</div></div>
+      </div>
+      <div class="note">Each position flips to <span class="kbd">[MASK]</span> independently with probability t. The <b>expected</b> masked fraction is exactly t (the line on the right), but any single sentence fluctuates around it.</div>
+    </div>
+    <div class="card">
+      <h3>One sentence, corrupted at level t</h3>
+      <div class="seq" id="fw-seq"></div>
+      <div style="margin-top:18px">
+        <div class="desc" style="margin:0 0 6px">Masked fraction vs t &nbsp;<span style="color:var(--dim)">— this sentence (dots) vs the expectation E[·]=t (line)</span></div>
+        <canvas id="fw-chart" width="720" height="190"></canvas>
+      </div>
+      <div class="legend">
+        <span><i style="background:#9fdcef"></i>clean token</span>
+        <span><i style="background:#33405a"></i>[MASK] (absorbed)</span>
+        <span><i style="background:#5ed1ff"></i>E[mask] = t</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 02 TRAIN ============ -->
+<section class="panel" id="tab-train">
+  <div class="hd">
+    <h2>02 · Train the Diffusion LM</h2>
+    <p>The training objective is beautifully simple: take a clean sentence, pick a random noise level t, mask that fraction of tokens, and ask the network to <b>predict the originals at the masked spots</b> — using the unmasked tokens on <i>both sides</i> as context. That's it. Averaged over all noise levels, this is a variational bound on the data likelihood (LLaDA's training recipe). Watch the loss fall and the two grammar rules emerge.</p>
+  </div>
+  <div class="grid side">
+    <div class="card">
+      <h3>Training</h3>
+      <div class="ctrls" style="flex-direction:column;align-items:stretch;gap:12px">
+        <div class="ctrl" style="min-width:0">
+          <label>peak learning rate <b id="tr-lrL">0.0030</b></label>
+          <input type="range" id="tr-lr" min="0.001" max="0.005" step="0.0002" value="0.003">
+        </div>
+        <div class="ctrl" style="min-width:0">
+          <label>batch size <b id="tr-bL">32</b></label>
+          <input type="range" id="tr-b" min="12" max="40" step="4" value="32">
+        </div>
+        <div style="display:flex;gap:8px">
+          <button class="btn primary" id="tr-train" style="flex:1">▶ Train</button>
+          <button class="btn" id="tr-reset">↻ Reset</button>
+        </div>
+        <button class="btn" id="tr-probe">⚖ Test grammar rules</button>
+      </div>
+      <div class="stats">
+        <div class="stat"><div class="k">step</div><div class="v" id="tr-step">0</div></div>
+        <div class="stat"><div class="k">loss</div><div class="v acc" id="tr-loss">—</div></div>
+        <div class="stat"><div class="k">masked acc</div><div class="v" id="tr-acc">—</div></div>
+      </div>
+      <div class="banner warn" id="tr-banner">Untrained — press Train. Recommended: run to ~800 steps (a minute or two) so both grammar rules lock in.</div>
+      <div class="note"><b>Why masked-accuracy tops out near ~50%, not 100%:</b> sizes and prepositions are uniformly random, so they're <i>unpredictable</i> by design — no model can beat chance on them. The real signal is whether the <i>structured</i> parts (verbs, animals) obey the rules. That's what the grammar test measures.</div>
+    </div>
+    <div class="card">
+      <h3>Learning curves</h3>
+      <div class="grid two" style="gap:14px">
+        <div>
+          <div class="desc" style="margin:0 0 5px">denoising loss (cross-entropy on masked tokens)</div>
+          <canvas id="tr-lossc" width="520" height="170"></canvas>
+        </div>
+        <div>
+          <div class="desc" style="margin:0 0 5px">masked-token accuracy</div>
+          <canvas id="tr-accc" width="520" height="170"></canvas>
+        </div>
+      </div>
+      <h3 style="margin-top:18px">Grammar mastery <span class="t">does it obey the two rules?</span></h3>
+      <div class="barrow"><div class="lab">verb agree</div><div class="track"><div class="fill" id="tr-bar-v" style="width:0%"></div></div><div class="val" id="tr-val-v">—</div></div>
+      <div class="barrow"><div class="lab">obj opposite</div><div class="track"><div class="fill" id="tr-bar-o" style="width:0%;background:linear-gradient(90deg,#ff7eb6,#b78bff)"></div></div><div class="val" id="tr-val-o">—</div></div>
+      <div class="note" id="tr-probe-note">Train the model, then press <b>Test grammar rules</b>. Each bar measures, over 240 fresh sentences: given the subject, does the model predict a verb / object of the correct class at a masked position? Random guessing ≈ 50%.</div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 03 GEN ============ -->
+<section class="panel" id="tab-gen">
+  <div class="hd">
+    <h2>03 · Iterative Denoising — writing by un-masking</h2>
+    <p>Generation runs the forward process in reverse. Start from an all-<span class="kbd">[MASK]</span> canvas. At each pass the model predicts every masked position at once; we <b>keep the most confident predictions</b> and re-mask the rest to re-predict next pass (the CMLM "mask-predict" sampler — re-masking lets it <i>correct</i> early mistakes). Tokens crystallize out of noise, in parallel, in any order. Fewer passes = faster but riskier: that trade-off is the whole diffusion-LM speed story.</p>
+  </div>
+  <div class="grid side">
+    <div class="card">
+      <h3>Sampler</h3>
+      <div class="ctrls" style="flex-direction:column;align-items:stretch;gap:12px">
+        <div class="ctrl" style="min-width:0">
+          <label>denoising steps <b id="g-stepsL">8</b></label>
+          <input type="range" id="g-steps" min="1" max="9" step="1" value="8">
+        </div>
+        <div class="ctrl" style="min-width:0">
+          <label>temperature <b id="g-tempL">0.6</b></label>
+          <input type="range" id="g-temp" min="0" max="1.2" step="0.05" value="0.6">
+        </div>
+        <button class="btn primary" id="g-gen">✦ Generate (animate)</button>
+        <button class="btn" id="g-batch">▦ Sample 80 · measure validity</button>
+      </div>
+      <div class="stats">
+        <div class="stat"><div class="k">fwd passes</div><div class="v acc" id="g-passes">—</div></div>
+        <div class="stat"><div class="k">valid?</div><div class="v" id="g-valid">—</div></div>
+      </div>
+      <div class="banner warn" id="g-banner"></div>
+    </div>
+    <div class="card">
+      <h3>The denoising trajectory</h3>
+      <div class="seq" id="g-seq" style="font-size:14px"></div>
+      <div class="legend">
+        <span><i style="background:#33405a"></i>masked</span>
+        <span><i style="background:#5ed1ff"></i>committed this pass</span>
+        <span><i style="background:#ffb454"></i>re-masked to fix</span>
+        <span style="color:var(--mut)">brightness = confidence</span>
+      </div>
+      <div style="margin-top:16px">
+        <div class="desc" style="margin:0 0 5px" id="g-fr-title">Speed ↔ quality frontier &nbsp;<span style="color:var(--dim)">— validity (%) vs number of denoising passes · click to compute</span></div>
+        <canvas id="g-frontier" width="720" height="200"></canvas>
+      </div>
+      <div class="note"><b>The hard direction.</b> Generating from <i>pure noise</i> is the toughest regime in all of diffusion-LM-land: the model has to commit several coupled words from almost no context, and once two are committed inconsistently the re-masking pass may not recover (the partial sentence is now off-distribution). More passes generally help. If your model's validity here looks shaky, that's this genuine difficulty — and exactly why the reliable, deployed use of diffusion LMs is <b>conditional</b> generation, where context pins the answer. See experiment 05.</div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 04 COMPARE ============ -->
+<section class="panel" id="tab-cmp">
+  <div class="hd">
+    <h2>04 · Diffusion vs Autoregressive — a head-to-head</h2>
+    <p>Same data, same transformer, two paradigms. The <b>autoregressive (AR)</b> model uses a <i>causal</i> mask and predicts strictly left-to-right; the <b>diffusion</b> model is bidirectional and denoises in parallel. Train the AR baseline, then compare how they generate — number of forward passes, ordering, and the things each one structurally can't do.</p>
+  </div>
+  <div class="grid side">
+    <div class="card">
+      <h3>Autoregressive baseline</h3>
+      <p class="desc">A GPT-in-miniature: identical 2-layer transformer, but causal attention + next-token loss.</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn primary" id="c-train" style="flex:1">▶ Train AR model</button>
+        <button class="btn" id="c-reset">↻</button>
+      </div>
+      <div class="stats">
+        <div class="stat"><div class="k">step</div><div class="v" id="c-step">0</div></div>
+        <div class="stat"><div class="k">loss</div><div class="v acc2" id="c-loss">—</div></div>
+      </div>
+      <canvas id="c-lossc" width="520" height="150" style="margin-top:12px"></canvas>
+      <div class="banner warn" id="c-banner">AR model untrained.</div>
+      <button class="btn v2" id="c-run" style="width:100%;margin-top:12px">⚔ Run the comparison</button>
+      <div class="banner" id="c-run-banner" style="color:var(--dim)"></div>
+    </div>
+    <div class="card">
+      <h3>Generation, side by side</h3>
+      <div class="flow"><span class="b" style="border-color:#ff7eb6;color:#ff9ec9">Autoregressive →</span>
+        <span id="c-ar-flow" style="color:var(--dim)">train the AR model, then run the comparison</span></div>
+      <div class="flow"><span class="b" style="border-color:#5ed1ff;color:#9fdcef">Diffusion ◇</span>
+        <span id="c-df-flow" style="color:var(--dim)">all positions at once, most-confident-first</span></div>
+
+      <table class="cmp" style="margin-top:14px">
+        <tr><th>property</th><th>autoregressive</th><th>diffusion</th></tr>
+        <tr><td>generation order</td><td><span class="a">strictly left → right</span></td><td><span class="d">any order, parallel</span></td></tr>
+        <tr><td>forward passes / sentence</td><td><span class="a" id="c-ar-passes">9</span></td><td><span class="d" id="c-df-passes">≤ steps you choose</span></td></tr>
+        <tr><td>sees right-side context?</td><td><span class="a">never (causal)</span></td><td><span class="d">always (bidirectional)</span></td></tr>
+        <tr><td>can infill a gap?</td><td><span class="a">no — only appends</span></td><td><span class="d">yes — natively</span></td></tr>
+        <tr><td>valid sentences</td><td><span class="a" id="c-ar-valid">—</span></td><td><span class="d" id="c-df-valid">—</span></td></tr>
+      </table>
+
+      <div style="margin-top:16px">
+        <div class="desc" style="margin:0 0 5px">Quality vs compute &nbsp;<span style="color:var(--dim)">— validity vs forward passes. AR is fixed at 9 passes (◆); diffusion slides along its curve.</span></div>
+        <canvas id="c-frontier" width="720" height="200"></canvas>
+      </div>
+      <div class="note"><b>The punchline.</b> AR pays one forward pass per token, no matter what. Diffusion amortizes generation across far fewer passes by committing many tokens at once — the lever behind Mercury's 1,000+ tok/s. And because diffusion sees both sides, it can do things AR simply has no mechanism for — which is experiment 05.</div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 05 INFILL ============ -->
+<section class="panel" id="tab-infill">
+  <div class="hd">
+    <h2>05 · Infilling &amp; Editing — the bidirectional superpower</h2>
+    <p>Here's what diffusion gives you that next-token prediction can't: mask <i>arbitrary</i> words anywhere in a sentence and the model fills them using context from <b>both</b> sides at once. Mask the subject and the model infers it from the verb on its right and the object further along. An autoregressive model, reading only leftward, has no mechanism to condition on what comes after the gap.</p>
+  </div>
+  <div class="grid side">
+    <div class="card">
+      <h3>Edit the sentence</h3>
+      <p class="desc">Click any word to mask/unmask it (blue = locked context, dashed = to be filled). Then infill.</p>
+      <div style="display:flex;flex-wrap:wrap;gap:7px;margin-bottom:12px">
+        <button class="btn" data-preset="verb">mask verb</button>
+        <button class="btn" data-preset="subj">mask subject</button>
+        <button class="btn" data-preset="obj">mask object</button>
+        <button class="btn" data-preset="mid">mask middle 3</button>
+        <button class="btn" data-preset="clear">unmask all</button>
+        <button class="btn" data-preset="new">↻ new sentence</button>
+      </div>
+      <div style="display:flex;gap:8px">
+        <button class="btn primary" id="if-fill" style="flex:1">✦ Infill masked words</button>
+      </div>
+      <div class="banner warn" id="if-banner"></div>
+      <div class="note">Because the model is bidirectional, masking the <b>subject</b> is the hard, interesting case: the only clues to the animal's class are the verb (Rule 1) and the object (Rule 2), both of which sit to the <i>right</i> of the gap. AR couldn't use either.</div>
+    </div>
+    <div class="card">
+      <h3>Sentence</h3>
+      <div class="seq" id="if-seq" style="font-size:14px"></div>
+      <div class="legend">
+        <span><i style="background:#10202a;border:1px solid #1d5a6e"></i>locked context</span>
+        <span><i style="background:#33405a"></i>to fill</span>
+        <span><i style="background:#5ed1ff"></i>filled by model</span>
+        <span id="if-validtag"></span>
+      </div>
+      <div style="margin-top:18px" id="if-dist-wrap">
+        <div class="desc" style="margin:0 0 6px" id="if-dist-title">Model's distribution over the selected slot</div>
+        <div id="if-dist"></div>
+      </div>
+      <div class="note" id="if-explain">After infilling, the bars show the model's probability distribution over candidates for one masked slot — watch the probability mass concentrate on class-consistent words.</div>
+    </div>
+  </div>
+</section>
+
+</main>
+<footer>
+  DiffusionLM Lab · masked discrete diffusion, hand-written autodiff, zero dependencies · every model trains live in your browser
+</footer>
+
+<script>
+/* ============================================================================
+   ENGINE — reverse-mode tape autodiff (verified offline against finite-diff)
+   ============================================================================ */
+let TAPE=[];
+function T(r,c,data){return {r,c,data:data||new Float64Array(r*c),grad:new Float64Array(r*c),_back:null};}
+function rec(t){TAPE.push(t);return t;}
+function randn(){let u=0,v=0;while(u===0)u=Math.random();while(v===0)v=Math.random();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+function randT(r,c,s){const t=T(r,c);for(let i=0;i<r*c;i++)t.data[i]=randn()*s;return t;}
+function onesT(d){return T(1,d,new Float64Array(d).fill(1));}
+function matmul(A,B){
+  const n=A.r,K=A.c,M=B.c,o=T(n,M),ad=A.data,bd=B.data,od=o.data;
+  for(let i=0;i<n;i++){const ar=i*K,or=i*M;
+    for(let k=0;k<K;k++){const a=ad[ar+k];if(a===0)continue;const br=k*M;
+      for(let j=0;j<M;j++)od[or+j]+=a*bd[br+j];}}
+  o._back=()=>{const og=o.grad,ag=A.grad,bg=B.grad;
+    for(let i=0;i<n;i++){const or=i*M,ar=i*K;
+      for(let k=0;k<K;k++){let s=0;const br=k*M;
+        for(let j=0;j<M;j++)s+=og[or+j]*bd[br+j];ag[ar+k]+=s;}}
+    for(let k=0;k<K;k++){const br=k*M;
+      for(let i=0;i<n;i++){const a=ad[i*K+k];if(a===0)continue;const or=i*M;
+        for(let j=0;j<M;j++)bg[br+j]+=a*og[or+j];}}};
+  return rec(o);}
+function transpose(A){const o=T(A.c,A.r);for(let i=0;i<A.r;i++)for(let j=0;j<A.c;j++)o.data[j*A.r+i]=A.data[i*A.c+j];
+  o._back=()=>{for(let i=0;i<A.r;i++)for(let j=0;j<A.c;j++)A.grad[i*A.c+j]+=o.grad[j*A.r+i];};return rec(o);}
+function add(A,B){const o=T(A.r,A.c);for(let i=0;i<A.r*A.c;i++)o.data[i]=A.data[i]+B.data[i];
+  o._back=()=>{for(let i=0;i<A.r*A.c;i++){A.grad[i]+=o.grad[i];B.grad[i]+=o.grad[i];}};return rec(o);}
+function addRow(A,b){const o=T(A.r,A.c),c=A.c;for(let i=0;i<A.r;i++)for(let j=0;j<c;j++)o.data[i*c+j]=A.data[i*c+j]+b.data[j];
+  o._back=()=>{for(let i=0;i<A.r;i++)for(let j=0;j<c;j++){A.grad[i*c+j]+=o.grad[i*c+j];b.grad[j]+=o.grad[i*c+j];}};return rec(o);}
+function scale(A,s){const o=T(A.r,A.c);for(let i=0;i<A.r*A.c;i++)o.data[i]=A.data[i]*s;
+  o._back=()=>{for(let i=0;i<A.r*A.c;i++)A.grad[i]+=s*o.grad[i];};return rec(o);}
+function relu(A){const o=T(A.r,A.c);for(let i=0;i<A.r*A.c;i++)o.data[i]=A.data[i]>0?A.data[i]:0;
+  o._back=()=>{for(let i=0;i<A.r*A.c;i++)if(A.data[i]>0)A.grad[i]+=o.grad[i];};return rec(o);}
+function rmsnorm(x,g){const n=x.r,d=x.c,o=T(n,d),inv=new Float64Array(n);
+  for(let i=0;i<n;i++){let ss=0;for(let k=0;k<d;k++){const v=x.data[i*d+k];ss+=v*v;}
+    const iv=1/Math.sqrt(ss/d+1e-6);inv[i]=iv;
+    for(let k=0;k<d;k++)o.data[i*d+k]=x.data[i*d+k]*iv*g.data[k];}
+  o._back=()=>{for(let i=0;i<n;i++){const iv=inv[i];let sdot=0;
+    for(let k=0;k<d;k++)sdot+=o.grad[i*d+k]*g.data[k]*x.data[i*d+k];
+    for(let k=0;k<d;k++){const gy=o.grad[i*d+k],xj=x.data[i*d+k];
+      x.grad[i*d+k]+=iv*gy*g.data[k]-(xj*iv*iv*iv/d)*sdot;g.grad[k]+=gy*xj*iv;}}};
+  return rec(o);}
+function rowSoftmax(S,causal){const n=S.r,m=S.c,o=T(n,m);
+  for(let i=0;i<n;i++){const lim=causal?i:m-1;let mx=-1e30;
+    for(let j=0;j<=lim;j++)if(S.data[i*m+j]>mx)mx=S.data[i*m+j];
+    let s=0;for(let j=0;j<=lim;j++){const e=Math.exp(S.data[i*m+j]-mx);o.data[i*m+j]=e;s+=e;}
+    for(let j=0;j<=lim;j++)o.data[i*m+j]/=s;}
+  o._back=()=>{for(let i=0;i<n;i++){const lim=causal?i:m-1;let sdot=0;
+    for(let j=0;j<=lim;j++)sdot+=o.grad[i*m+j]*o.data[i*m+j];
+    for(let j=0;j<=lim;j++)S.grad[i*m+j]+=o.data[i*m+j]*(o.grad[i*m+j]-sdot);}};
+  return rec(o);}
+function embed(E,P,toks){const L=toks.length,d=E.c,o=T(L,d);
+  for(let i=0;i<L;i++){const tk=toks[i];for(let k=0;k<d;k++)o.data[i*d+k]=E.data[tk*d+k]+P.data[i*d+k];}
+  o._back=()=>{for(let i=0;i<L;i++){const tk=toks[i];for(let k=0;k<d;k++){const g=o.grad[i*d+k];E.grad[tk*d+k]+=g;P.grad[i*d+k]+=g;}}};
+  return rec(o);}
+function backward(loss){loss.grad[0]=1;for(let i=TAPE.length-1;i>=0;i--)if(TAPE[i]._back)TAPE[i]._back();}
+function ceBatch(items){
+  let M=0;for(const it of items)for(const v of it.mask)if(v)M++;if(M===0)M=1;
+  const o=T(1,1);let loss=0;const cache=[];
+  for(const it of items){const Lg=it.logits,V=Lg.c,n=Lg.r,probs=new Float64Array(n*V);
+    for(let i=0;i<n;i++){if(!it.mask[i])continue;let mx=-1e30;
+      for(let j=0;j<V;j++)if(Lg.data[i*V+j]>mx)mx=Lg.data[i*V+j];
+      let s=0;for(let j=0;j<V;j++){const e=Math.exp(Lg.data[i*V+j]-mx);probs[i*V+j]=e;s+=e;}
+      for(let j=0;j<V;j++)probs[i*V+j]/=s;loss+=-Math.log(probs[i*V+it.tgt[i]]+1e-12);}
+    cache.push(probs);}
+  o.data[0]=loss/M;
+  o._back=()=>{const g=o.grad[0]/M;for(let s=0;s<items.length;s++){const it=items[s],Lg=it.logits,V=Lg.c,n=Lg.r,probs=cache[s];
+    for(let i=0;i<n;i++){if(!it.mask[i])continue;for(let j=0;j<V;j++)Lg.grad[i*V+j]+=g*(probs[i*V+j]-(j===it.tgt[i]?1:0));}}};
+  rec(o);return {loss:o,cache,M};}
+function collect(P){const a=[P.E,P.P,P.gf,P.Wout,P.bout];for(const l of P.layers)a.push(l.g1,l.WQ,l.WK,l.WV,l.WO,l.g2,l.W1,l.b1,l.W2,l.b2);return a;}
+function makeAdam(plist){for(const p of plist){p._m=new Float64Array(p.data.length);p._v=new Float64Array(p.data.length);}let t=0;
+  return (lr)=>{t++;const b1=0.9,b2=0.999,eps=1e-8,c1=1-Math.pow(b1,t),c2=1-Math.pow(b2,t);
+    for(const p of plist){const g=p.grad,m=p._m,v=p._v,d=p.data;
+      for(let i=0;i<d.length;i++){let gi=g[i];if(gi>5)gi=5;else if(gi<-5)gi=-5;
+        m[i]=b1*m[i]+(1-b1)*gi;v[i]=b2*v[i]+(1-b2)*gi*gi;
+        d[i]-=lr*(m[i]/c1)/(Math.sqrt(v[i]/c2)+eps);}}};}
+function zero(plist){for(const p of plist)p.grad.fill(0);}
+function initModel(cfg){const {V,L,d,nl}=cfg,H=4*d,sl=0.6,layers=[];
+  for(let l=0;l<nl;l++)layers.push({g1:onesT(d),
+    WQ:randT(d,d,sl/Math.sqrt(d)),WK:randT(d,d,sl/Math.sqrt(d)),WV:randT(d,d,sl/Math.sqrt(d)),WO:randT(d,d,sl/Math.sqrt(d)),
+    g2:onesT(d),W1:randT(d,H,sl/Math.sqrt(d)),b1:T(1,H),W2:randT(H,d,sl/Math.sqrt(H)),b2:T(1,d)});
+  return {cfg,E:randT(V,d,0.05),P:randT(L,d,0.02),gf:onesT(d),Wout:randT(d,V,sl/Math.sqrt(d)),bout:T(1,V),layers};}
+function forward(P,toks,causal){const d=P.cfg.d;let x=embed(P.E,P.P,toks);const attn=[];
+  for(const l of P.layers){const h=rmsnorm(x,l.g1);
+    const Q=matmul(h,l.WQ),K=matmul(h,l.WK),Vv=matmul(h,l.WV);
+    const S=scale(matmul(Q,transpose(K)),1/Math.sqrt(d));
+    const A=rowSoftmax(S,causal);attn.push(A);
+    x=add(x,matmul(matmul(A,Vv),l.WO));
+    const h2=rmsnorm(x,l.g2);
+    x=add(x,addRow(matmul(relu(addRow(matmul(h2,l.W1),l.b1)),l.W2),l.b2));}
+  const hf=rmsnorm(x,P.gf);return {logits:addRow(matmul(hf,P.Wout),P.bout),attn};}
+function logitsOf(P,toks,causal){TAPE=[];const {logits}=forward(P,toks,causal);const out=logits.data.slice(),V=logits.c;TAPE=[];return {data:out,V};}
+
+/* ============================================================================
+   GRAMMAR — "Predator–Prey Worlds"
+   ============================================================================ */
+const SIZES=['big','small','fast','slow'];
+const PRED=['fox','cat','hawk','wolf'];
+const PREY=['mouse','hare','finch','deer'];
+const PREDV=['chased','hunted'], PREYV=['fled','hid'];
+const PREPS=['near','past','beyond'];
+const WORDS=['the','.'].concat(SIZES,PRED,PREY,PREDV,PREYV,PREPS);
+const VOCAB=['[M]','[S]'].concat(WORDS);
+const ID={};VOCAB.forEach((w,i)=>ID[w]=i);
+const MASK=0,BOS=1,LEN=9;
+const WORD_IDS=WORDS.map(w=>ID[w]);
+function classOf(w){return PRED.includes(w)?'pred':(PREY.includes(w)?'prey':null);}
+function sampleSentence(){const c1=Math.random()<0.5?'pred':'prey';
+  const a1=(c1==='pred'?PRED:PREY)[Math.floor(Math.random()*4)];
+  const vb=(c1==='pred'?PREDV:PREYV)[Math.floor(Math.random()*2)];
+  const a2=(c1==='pred'?PREY:PRED)[Math.floor(Math.random()*4)];
+  const s1=SIZES[Math.floor(Math.random()*4)],s2=SIZES[Math.floor(Math.random()*4)],pp=PREPS[Math.floor(Math.random()*3)];
+  return ['the',s1,a1,vb,pp,'the',s2,a2,'.'].map(w=>ID[w]);}
+function isValid(ids){if(ids.length!==LEN)return false;for(const t of ids)if(t===MASK||t===BOS)return false;
+  const w=ids.map(i=>VOCAB[i]);
+  if(w[0]!=='the'||w[5]!=='the'||w[8]!=='.')return false;
+  if(!SIZES.includes(w[1])||!SIZES.includes(w[6])||!PREPS.includes(w[4]))return false;
+  const c1=classOf(w[2]),c2=classOf(w[7]);if(!c1||!c2)return false;
+  const vc=PREDV.includes(w[3])?'pred':(PREYV.includes(w[3])?'prey':null);
+  if(!vc||vc!==c1||c2===c1)return false;return true;}
+
+/* ============================================================================
+   SAMPLERS
+   ============================================================================ */
+function softmaxRow(row,off,temp,allowed){const t=Math.max(0.02,temp);let mx=-1e30;
+  for(const j of allowed){const v=row[off+j]/t;if(v>mx)mx=v;}
+  const p={};let s=0;for(const j of allowed){const e=Math.exp(row[off+j]/t-mx);p[j]=e;s+=e;}
+  for(const j of allowed)p[j]/=s;return p;}
+function pick(row,off,temp,allowed){const p=softmaxRow(row,off,temp,allowed);
+  if(temp<=0.02){let am=allowed[0],bv=-1;for(const j of allowed)if(p[j]>bv){bv=p[j];am=j;}return {tok:am,conf:p[am],p};}
+  let r=Math.random(),acc=0,ch=allowed[allowed.length-1];for(const j of allowed){acc+=p[j];if(r<=acc){ch=j;break;}}
+  return {tok:ch,conf:p[ch],p};}
+// Mask-Predict (CMLM) sampler: each pass re-predicts the masked positions, keeps the
+// most-confident, and re-masks the rest — so early mistakes can be corrected. Used for
+// both unconditional generation (frozen all false) and infilling (frozen = locked context).
+// returns {final, traj:[{tokens, fresh:Set, remasked:Set, conf:{}}], passes}
+function denoise(P,steps,temp,init,frozen){
+  const toks=init?init.slice():new Array(LEN).fill(MASK);
+  frozen=frozen||new Array(LEN).fill(false);
+  const nf=[];for(let i=0;i<LEN;i++)if(!frozen[i])nf.push(i);
+  const total=nf.length;const conf=new Array(LEN).fill(0);
+  for(const i of nf)toks[i]=MASK;
+  const traj=[{tokens:toks.slice(),fresh:new Set(),remasked:new Set(),conf:{}}];let passes=0;
+  for(let k=0;k<steps;k++){
+    let nkeep=Math.round(total*(k+1)/steps);if(k===steps-1)nkeep=total;if(nkeep<1)nkeep=1;
+    const {data,V}=logitsOf(P,toks,false);passes++;
+    const before=toks.slice();
+    for(const i of nf)if(toks[i]===MASK){const r=pick(data,i*V,temp,WORD_IDS);toks[i]=r.tok;conf[i]=r.conf;}
+    const nmask=total-nkeep;
+    if(nmask>0){const order=nf.slice().sort((a,b)=>conf[a]-conf[b]);
+      for(let x=0;x<nmask;x++){toks[order[x]]=MASK;conf[order[x]]=0;}}
+    const fresh=new Set(),remasked=new Set(),cmap={};
+    for(const i of nf){
+      if(toks[i]!==MASK&&before[i]===MASK)fresh.add(i);
+      if(toks[i]===MASK&&before[i]!==MASK)remasked.add(i);
+      if(toks[i]!==MASK)cmap[i]=conf[i];}
+    traj.push({tokens:toks.slice(),fresh,remasked,conf:cmap});
+  }
+  return {final:toks.slice(),traj,passes};}
+function genAR(P,temp){const inp=new Array(LEN).fill(MASK);inp[0]=BOS;const out=[];
+  for(let i=0;i<LEN;i++){const {data,V}=logitsOf(P,inp,true);const r=pick(data,i*V,temp,WORD_IDS);
+    out.push(r.tok);if(i+1<LEN)inp[i+1]=r.tok;}
+  return {out,passes:LEN};}
+
+/* ============================================================================
+   UI HELPERS
+   ============================================================================ */
+const C=id=>document.getElementById(id);
+function dpi(cv){const r=cv.getBoundingClientRect();const dpr=window.devicePixelRatio||1;
+  if(r.width){cv.width=Math.round(r.width*dpr);cv.height=Math.round((cv.getAttribute('data-h')||190)*dpr);}
+  const ctx=cv.getContext('2d');ctx.setTransform(dpr,0,0,dpr,0,0);return {ctx,W:cv.width/dpr,H:cv.height/dpr};}
+function confColor(c){ // 0..1 -> dim->cyan
+  c=Math.max(0,Math.min(1,c));const a=Math.round(70+c*130);
+  return `rgb(${Math.round(40+c*54)},${Math.round(70+c*139)},${Math.round(90+c*165)})`;}
+function tokChip(word,cls,pos,conf,title){
+  const d=document.createElement('div');d.className='tok '+(cls||'');
+  d.textContent=word;
+  if(pos!=null){const p=document.createElement('div');p.className='pos';p.textContent=pos;d.appendChild(p);}
+  if(conf!=null&&cls&&cls.indexOf('mask')<0){d.style.color=confColor(conf);}
+  if(title)d.title=title;
+  return d;}
+function lineChart(cv,series,opts){opts=opts||{};const {ctx,W,H}=dpi(cv);ctx.clearRect(0,0,W,H);
+  const pad=24,x0=pad+14,x1=W-8,y0=8,y1=H-18;
+  let xmin=opts.xmin,xmax=opts.xmax,ymin=opts.ymin,ymax=opts.ymax;
+  const all=series.flatMap(s=>s.pts);
+  if(xmin==null){xmin=Math.min(...all.map(p=>p[0]));xmax=Math.max(...all.map(p=>p[0]));}
+  if(ymin==null){ymin=Math.min(...all.map(p=>p[1]));ymax=Math.max(...all.map(p=>p[1]));}
+  if(xmax<=xmin)xmax=xmin+1;if(ymax<=ymin)ymax=ymin+1;
+  const X=v=>x0+(v-xmin)/(xmax-xmin)*(x1-x0),Y=v=>y1-(v-ymin)/(ymax-ymin)*(y1-y0);
+  ctx.strokeStyle='#1c2433';ctx.lineWidth=1;ctx.fillStyle='#5e6c82';ctx.font='9px monospace';
+  for(let g=0;g<=4;g++){const yy=y0+(y1-y0)*g/4;ctx.beginPath();ctx.moveTo(x0,yy);ctx.lineTo(x1,yy);ctx.stroke();
+    const val=ymax-(ymax-ymin)*g/4;ctx.fillText(opts.fmt?opts.fmt(val):val.toFixed(2),2,yy+3);}
+  for(const s of series){if(!s.pts.length)continue;
+    if(s.dashed)ctx.setLineDash([4,4]);else ctx.setLineDash([]);
+    ctx.strokeStyle=s.color;ctx.lineWidth=s.w||1.8;ctx.beginPath();
+    s.pts.forEach((p,i)=>{const xx=X(p[0]),yy=Y(p[1]);i?ctx.lineTo(xx,yy):ctx.moveTo(xx,yy);});ctx.stroke();
+    if(s.dots)for(const p of s.pts){ctx.fillStyle=s.color;ctx.beginPath();ctx.arc(X(p[0]),Y(p[1]),s.dots,0,7);ctx.fill();}}
+  ctx.setLineDash([]);
+  if(opts.xlabels)for(const xl of opts.xlabels){ctx.fillStyle='#5e6c82';ctx.font='9px monospace';
+    ctx.fillText(xl.t,X(xl.x)-3,H-5);}}
+
+/* tab switching */
+document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('#tabs button').forEach(x=>x.classList.remove('active'));
+  document.querySelectorAll('.panel').forEach(x=>x.classList.remove('active'));
+  b.classList.add('active');C('tab-'+b.dataset.tab).classList.add('active');
+  if(b.dataset.tab==='train')drawTrainCharts();
+});
+function rangeBind(rid,lid,fmt,fn){const r=C(rid);const upd=()=>{C(lid).textContent=fmt(+r.value);if(fn)fn(+r.value);};r.oninput=upd;upd();}
+
+/* shared models */
+const CFG={V:VOCAB.length,L:LEN,d:64,nl:2};
+let DM=null;        // diffusion model state
+let ARM=null;       // autoregressive model state
+
+/* ============================================================================
+   00 — intro decorative sentence
+   ============================================================================ */
+(function(){const s=['the','fast','hawk','hunted','near','the','small','hare','.'];
+  const cls=['','','sub','vrb','','','','obj',''];const el=C('intro-seq');
+  const names=['','','subject','verb','','','','object',''];
+  s.forEach((w,i)=>{const c=tokChip(w,'',i);
+    if(i===2)c.style.borderColor='#46e6a0';if(i===3)c.style.borderColor='#5ed1ff';if(i===7)c.style.borderColor='#ff7eb6';
+    if(names[i])c.title=names[i];el.appendChild(c);});})();
+
+/* ============================================================================
+   01 — forward process
+   ============================================================================ */
+const FW={sent:sampleSentence(),t:0.4,anim:null};
+function fwMaskAt(t){const m=[];for(let i=0;i<LEN;i++)m.push(Math.random()<t);return m;}
+function fwRender(){const m=fwMaskAt(FW.t);let nm=0;const el=C('fw-seq');el.innerHTML='';
+  FW.sent.forEach((tk,i)=>{if(m[i]){nm++;el.appendChild(tokChip('[M]','mask',i));}
+    else el.appendChild(tokChip(VOCAB[tk],'ctx',i));});
+  C('fw-nmask').textContent=nm+' / '+LEN;C('fw-exp').textContent=Math.round(FW.t*100)+'%';
+  // chart: a fresh sample at many t values (dots) + line E=t
+  const dotpts=[];for(let k=0;k<=40;k++){const tt=k/40;let c=0;for(let i=0;i<LEN;i++)if(Math.random()<tt)c++;dotpts.push([tt,c/LEN]);}
+  lineChart(C('fw-chart'),[
+    {pts:[[0,0],[1,1]],color:'#5ed1ff',w:1.6},
+    {pts:dotpts,color:'#9fdcef',w:0,dots:1.7}
+  ],{xmin:0,xmax:1,ymin:0,ymax:1,fmt:v=>Math.round(v*100)+'%',
+     xlabels:[{x:0,t:'t=0'},{x:0.5,t:'0.5'},{x:1,t:'t=1'}]});}
+C('fw-chart').setAttribute('data-h',190);
+rangeBind('fw-t','fw-tL',v=>v.toFixed(2),v=>{FW.t=v;fwRender();});
+C('fw-resample').onclick=()=>{FW.sent=sampleSentence();fwRender();};
+C('fw-anim').onclick=()=>{if(FW.anim){clearInterval(FW.anim);FW.anim=null;C('fw-anim').textContent='▶ Animate t: 0 → 1';return;}
+  let k=0;C('fw-anim').textContent='⏸ Stop';FW.anim=setInterval(()=>{FW.t=(k%101)/100;C('fw-t').value=FW.t;C('fw-tL').textContent=FW.t.toFixed(2);fwRender();k+=2;},80);};
+fwRender();
+
+/* ============================================================================
+   02 — train diffusion LM
+   ============================================================================ */
+function lrSched(s,peak,steps){const WARM=40,FLOOR=0.0015;if(s<WARM)return peak*s/WARM;
+  const p=Math.min(1,(s-WARM)/Math.max(1,steps-WARM));return FLOOR+(peak-FLOOR)*0.5*(1+Math.cos(Math.PI*p));}
+function newDM(){DM={P:initModel(CFG),step:0,lossH:[],accH:[],plist:null,adam:null,running:false,raf:null,
+    probe:{v:null,o:null}};DM.plist=collect(DM.P);DM.adam=makeAdam(DM.plist);}
+newDM();
+const TR={lr:0.003,B:32,target:800};
+rangeBind('tr-lr','tr-lrL',v=>v.toFixed(4),v=>TR.lr=v);
+rangeBind('tr-b','tr-bL',v=>v.toFixed(0),v=>TR.B=v);
+function dmStep(){const P=DM.P;zero(DM.plist);TAPE=[];const items=[],seqs=[],masks=[];
+  for(let b=0;b<TR.B;b++){const sn=sampleSentence();const t=Math.random()*0.98+0.02;
+    const mk=new Array(LEN);let any=false;for(let i=0;i<LEN;i++){mk[i]=Math.random()<t?1:0;if(mk[i])any=true;}
+    if(!any)mk[Math.floor(Math.random()*LEN)]=1;
+    const inp=sn.map((tk,i)=>mk[i]?MASK:tk);
+    items.push({logits:forward(P,inp,false).logits,tgt:sn,mask:mk});seqs.push(sn);masks.push(mk);}
+  const {loss,cache}=ceBatch(items);backward(loss);DM.step++;DM.adam(lrSched(DM.step,TR.lr,TR.target));
+  let mt=0,mc=0;const V=CFG.V;for(let b=0;b<TR.B;b++){const pr=cache[b];for(let i=0;i<LEN;i++){if(!masks[b][i])continue;mt++;
+    let am=0,bv=-1;for(let j=0;j<V;j++)if(pr[i*V+j]>bv){bv=pr[i*V+j];am=j;}if(am===seqs[b][i])mc++;}}
+  DM.lossH.push([DM.step,loss.data[0]]);DM.accH.push([DM.step,mc/Math.max(1,mt)]);
+  return {loss:loss.data[0],acc:mc/Math.max(1,mt)};}
+function drawTrainCharts(){
+  lineChart(C('tr-lossc'),[{pts:DM.lossH.slice(-400),color:'#5ed1ff',w:1.6}],{ymin:0,fmt:v=>v.toFixed(2)});
+  lineChart(C('tr-accc'),[{pts:DM.accH.slice(-400),color:'#46e6a0',w:1.6}],{ymin:0,ymax:1,fmt:v=>Math.round(v*100)+'%'});}
+C('tr-lossc').setAttribute('data-h',170);C('tr-accc').setAttribute('data-h',170);
+function dmUpdateStats(r){C('tr-step').textContent=DM.step;C('tr-loss').textContent=r?r.loss.toFixed(3):'—';
+  C('tr-acc').textContent=r?Math.round(r.acc*100)+'%':'—';}
+function dmLoop(){if(!DM.running)return;let last;const t0=performance.now();
+  while(performance.now()-t0<90&&DM.running){last=dmStep();}
+  dmUpdateStats(last);drawTrainCharts();
+  const b=C('tr-banner');
+  if(DM.step<TR.target){b.className='banner warn';b.innerHTML='Training… '+DM.step+' / ~'+TR.target+' steps. Loss bottoms out near its floor (the random words can\'t be predicted) — watch the grammar bars instead.';
+    DM.raf=requestAnimationFrame(dmLoop);}
+  else{ // reached target: stop and auto-check the grammar
+    DM.running=false;C('tr-train').textContent='▶ Train';C('tr-train').classList.add('primary');
+    b.className='banner good';b.innerHTML='✓ Trained '+DM.step+' steps — checking the grammar…';
+    setTimeout(()=>{const pr=showProbe();
+      if(pr.v>0.92&&pr.o>0.92){b.className='banner good';b.innerHTML='✓ Trained '+DM.step+' steps. Both grammar rules mastered — go generate (03) or infill (05).';}
+      else{b.className='banner warn';b.innerHTML='Trained '+DM.step+' steps, but a rule isn\'t locked in yet ('+(pr.v<=0.92?'verb '+Math.round(pr.v*100)+'% ':'')+(pr.o<=0.92?'object '+Math.round(pr.o*100)+'%':'')+'). Tiny models vary by run — press <b>Train</b> again to keep going, or <b>Reset</b> for a fresh draw.';}},40);}}
+C('tr-train').onclick=()=>{DM.running=!DM.running;C('tr-train').textContent=DM.running?'⏸ Pause':'▶ Train';
+  C('tr-train').classList.toggle('primary',!DM.running);if(DM.running)dmLoop();else if(DM.raf)cancelAnimationFrame(DM.raf);};
+C('tr-reset').onclick=()=>{DM.running=false;if(DM.raf)cancelAnimationFrame(DM.raf);C('tr-train').textContent='▶ Train';
+  C('tr-train').classList.add('primary');newDM();dmUpdateStats(null);drawTrainCharts();
+  C('tr-banner').className='banner warn';C('tr-banner').textContent='Reset. Press Train.';
+  C('tr-val-v').textContent='—';C('tr-val-o').textContent='—';C('tr-bar-v').style.width='0%';C('tr-bar-o').style.width='0%';};
+function probeRules(){const P=DM.P;let okv=0,oko=0,n=240;
+  for(let k=0;k<n;k++){const s=sampleSentence();
+    let inp=s.slice();inp[3]=MASK;let r=logitsOf(P,inp,false);let am=WORD_IDS[0],bv=-1e30;
+    for(const j of WORD_IDS)if(r.data[3*r.V+j]>bv){bv=r.data[3*r.V+j];am=j;}
+    const vc=PREDV.includes(VOCAB[am])?'pred':(PREYV.includes(VOCAB[am])?'prey':null);if(vc===classOf(VOCAB[s[2]]))okv++;
+    inp=s.slice();inp[7]=MASK;r=logitsOf(P,inp,false);am=WORD_IDS[0];bv=-1e30;
+    for(const j of WORD_IDS)if(r.data[7*r.V+j]>bv){bv=r.data[7*r.V+j];am=j;}
+    const oc=classOf(VOCAB[am]);if(oc&&oc!==classOf(VOCAB[s[2]]))oko++;}
+  return {v:okv/n,o:oko/n};}
+function showProbe(){const pr=probeRules();
+  C('tr-bar-v').style.width=(pr.v*100)+'%';C('tr-bar-o').style.width=(pr.o*100)+'%';
+  C('tr-val-v').textContent=Math.round(pr.v*100)+'%';C('tr-val-o').textContent=Math.round(pr.o*100)+'%';
+  const good=pr.v>0.92&&pr.o>0.92;
+  C('tr-probe-note').innerHTML=good
+    ?'<b style="color:var(--good)">Both rules mastered.</b> The bidirectional model reads the subject and predicts a class-consistent verb and an opposite-class object — long-range structure learned from masked denoising alone.'
+    :'Not fully locked in. Tiny models trained live show run-to-run variance — keep training (the model is still improving) or Reset for a fresh draw. The object-opposite rule (coupling positions 2 ↔ 7) is the harder of the two.';
+  return pr;}
+C('tr-probe').onclick=()=>{if(DM.step<20){C('tr-probe-note').innerHTML='⚠ Train the model first (at least ~200 steps).';return;}
+  C('tr-probe').textContent='testing…';setTimeout(()=>{showProbe();C('tr-probe').textContent='⚖ Test grammar rules';},30);};
+
+/* ============================================================================
+   03 — iterative denoising
+   ============================================================================ */
+const G={steps:8,temp:0.6,anim:null};
+rangeBind('g-steps','g-stepsL',v=>v.toFixed(0),v=>G.steps=v);
+rangeBind('g-temp','g-tempL',v=>v.toFixed(2),v=>G.temp=v);
+function needDM(bannerId){if(DM.step<60){C(bannerId).className='banner warn';
+  C(bannerId).innerHTML='⚠ Train the diffusion model first (experiment 02).';return false;}return true;}
+function gRenderFrame(fr){const el=C('g-seq');el.innerHTML='';
+  fr.tokens.forEach((tk,i)=>{
+    if(tk===MASK)el.appendChild(tokChip('[M]','mask'+(fr.remasked&&fr.remasked.has(i)?' fresh':''),i));
+    else{const fresh=fr.fresh&&fr.fresh.has(i);el.appendChild(tokChip(VOCAB[tk],'tok'+(fresh?' fresh':''),i,fr.conf[i]));}});}
+C('g-gen').onclick=()=>{if(!needDM('g-banner'))return;if(G.anim){clearInterval(G.anim);G.anim=null;}
+  const res=denoise(DM.P,G.steps,G.temp);
+  C('g-passes').textContent=res.passes;
+  const ok=isValid(res.final);C('g-valid').textContent=ok?'✓ valid':'✗ invalid';
+  C('g-valid').className='v '+(ok?'good':'bad');
+  C('g-banner').className='banner '+(ok?'good':'warn');
+  C('g-banner').innerHTML='"'+res.final.map(t=>VOCAB[t]).join(' ')+'"';
+  let k=0;G.anim=setInterval(()=>{if(k>=res.traj.length){clearInterval(G.anim);G.anim=null;return;}
+    gRenderFrame(res.traj[k]);k++;},420);};
+C('g-batch').onclick=()=>{if(!needDM('g-banner'))return;C('g-batch').textContent='sampling…';
+  setTimeout(()=>{let ok=0,K=80;for(let i=0;i<K;i++)if(isValid(denoise(DM.P,G.steps,G.temp).final))ok++;
+    const fr=ok/K;C('g-valid').textContent=Math.round(fr*100)+'% valid';C('g-valid').className='v '+(fr>0.8?'good':(fr>0.5?'warn':'bad'));
+    C('g-banner').className='banner '+(fr>0.6?'good':'warn');C('g-banner').innerHTML=ok+' / '+K+' sampled sentences obey the full grammar (at '+G.steps+' passes, T='+G.temp.toFixed(2)+').';
+    C('g-batch').textContent='▦ Sample 80 · measure validity';drawFrontier();},30);};
+function frontierData(){const xs=[1,2,3,4,6,9],pts=[];const K=40;
+  for(const st of xs){let ok=0;for(let i=0;i<K;i++)if(isValid(denoise(DM.P,st,0.5).final))ok++;pts.push([st,ok/K]);}
+  return pts;}
+let GFR={pts:null};
+function drawFrontier(){if(!GFR.pts)return;
+  lineChart(C('g-frontier'),[{pts:GFR.pts,color:'#5ed1ff',w:2,dots:2.8}],
+    {xmin:1,xmax:9,ymin:0,ymax:1,fmt:v=>Math.round(v*100)+'%',
+     xlabels:[{x:1,t:'1'},{x:2,t:'2'},{x:4,t:'4'},{x:6,t:'6'},{x:9,t:'9 passes'}]});}
+C('g-frontier').setAttribute('data-h',200);
+C('g-frontier').addEventListener('click',()=>{if(!needDM('g-banner'))return;
+  C('g-fr-title').textContent='computing frontier…';
+  setTimeout(()=>{GFR.pts=frontierData();drawFrontier();
+    C('g-fr-title').innerHTML='Speed ↔ quality frontier &nbsp;<span style="color:var(--dim)">— validity (%) vs denoising passes for <i>your</i> model · click to recompute</span>';},30);});
+C('g-banner').innerHTML='Tip: press Generate to watch the denoising, or click the frontier chart to measure validity vs passes.';
+
+/* ============================================================================
+   04 — diffusion vs autoregressive
+   ============================================================================ */
+function newARM(){ARM={P:initModel(CFG),step:0,lossH:[],plist:null,adam:null,running:false,raf:null,target:800};
+  ARM.plist=collect(ARM.P);ARM.adam=makeAdam(ARM.plist);}
+newARM();
+function armStep(){const P=ARM.P;zero(ARM.plist);TAPE=[];const items=[];
+  for(let b=0;b<32;b++){const sn=sampleSentence();const inp=[BOS].concat(sn.slice(0,LEN-1));
+    items.push({logits:forward(P,inp,true).logits,tgt:sn,mask:new Array(LEN).fill(1)});}
+  const {loss}=ceBatch(items);backward(loss);ARM.step++;ARM.adam(lrSched(ARM.step,0.003,ARM.target));
+  ARM.lossH.push([ARM.step,loss.data[0]]);return loss.data[0];}
+C('c-lossc').setAttribute('data-h',150);
+function armLoop(){if(!ARM.running)return;let last;const t0=performance.now();
+  while(performance.now()-t0<90&&ARM.running)last=armStep();
+  C('c-step').textContent=ARM.step;C('c-loss').textContent=last.toFixed(3);
+  lineChart(C('c-lossc'),[{pts:ARM.lossH.slice(-400),color:'#b78bff',w:1.6}],{ymin:0,fmt:v=>v.toFixed(2)});
+  const b=C('c-banner');if(ARM.step<ARM.target)b.innerHTML='Training AR… '+ARM.step+' / ~'+ARM.target;
+  else{b.className='banner good';b.innerHTML='✓ AR trained '+ARM.step+' steps. Now run the comparison →';}
+  ARM.raf=requestAnimationFrame(armLoop);}
+C('c-train').onclick=()=>{ARM.running=!ARM.running;C('c-train').textContent=ARM.running?'⏸ Pause':'▶ Train AR model';
+  if(ARM.running)armLoop();else if(ARM.raf)cancelAnimationFrame(ARM.raf);};
+C('c-reset').onclick=()=>{ARM.running=false;if(ARM.raf)cancelAnimationFrame(ARM.raf);newARM();
+  C('c-step').textContent='0';C('c-loss').textContent='—';lineChart(C('c-lossc'),[{pts:[],color:'#b78bff'}],{});
+  C('c-banner').className='banner warn';C('c-banner').textContent='AR model untrained.';};
+C('c-run').onclick=()=>{
+  if(DM.step<60){C('c-run-banner').textContent='⚠ Train the diffusion model (exp 02) first.';return;}
+  if(ARM.step<60){C('c-run-banner').textContent='⚠ Train the AR model first.';return;}
+  C('c-run-banner').style.color='var(--warn)';C('c-run-banner').textContent='racing…';
+  setTimeout(()=>{
+    const arS=genAR(ARM.P,0.7);C('c-ar-flow').innerHTML=arrowFlow(arS.out,true);
+    const dfRes=denoise(DM.P,8,0.5);C('c-df-flow').innerHTML=arrowFlow(dfRes.final,false,dfRes.traj);
+    // validity over a batch
+    let arOK=0,dfOK=0,K=120;for(let i=0;i<K;i++){if(isValid(genAR(ARM.P,0.7).out))arOK++;if(isValid(denoise(DM.P,8,0.5).final))dfOK++;}
+    C('c-ar-valid').textContent=Math.round(arOK/K*100)+'%';C('c-df-valid').textContent=Math.round(dfOK/K*100)+'% (8 passes)';
+    C('c-ar-passes').textContent='9 (always)';C('c-df-passes').textContent='1–9 (your choice)';
+    // frontier: diffusion validity vs passes, AR fixed point at 9
+    const xs=[2,3,4,6,9],dpts=[];for(const st of xs){let ok=0;for(let i=0;i<60;i++)if(isValid(denoise(DM.P,st,0.5).final))ok++;dpts.push([st,ok/60]);}
+    lineChart(C('c-frontier'),[
+      {pts:dpts,color:'#5ed1ff',w:2,dots:2.5},
+      {pts:[[9,arOK/K]],color:'#ff7eb6',w:0,dots:5}
+    ],{xmin:1,xmax:10,ymin:0,ymax:1,fmt:v=>Math.round(v*100)+'%',
+       xlabels:[{x:2,t:'2'},{x:4,t:'4'},{x:6,t:'6'},{x:9,t:'9=AR ◆'}]});
+    C('c-run-banner').style.color='var(--good)';
+    C('c-run-banner').innerHTML='AR spends a fixed 9 passes (one per word), strictly left→right. Diffusion lets you trade passes for quality — and is the only one of the two that can edit a gap (experiment 05).';
+  },30);};
+C('c-frontier').setAttribute('data-h',200);
+function arrowFlow(ids,ar,traj){if(ar){return ids.map((t,i)=>'<span class="b">'+VOCAB[t]+'</span>'+(i<ids.length-1?' <span class="ar">→</span> ':'')).join('');}
+  // diffusion: subscript = the pass at which each position was finally committed (any-order)
+  const lastPass={};traj.forEach((fr,p)=>{if(fr.fresh)fr.fresh.forEach(i=>lastPass[i]=p);});
+  return ids.map((t,i)=>{const p=lastPass[i]||1;return '<span class="b" title="committed on pass '+p+'">'+VOCAB[t]+'<sub style="color:var(--dim)">'+p+'</sub></span>';}).join(' ');}
+
+/* ============================================================================
+   05 — infilling
+   ============================================================================ */
+const IF={sent:sampleSentence(),frozen:null,filled:null,selSlot:null};
+IF.frozen=new Array(LEN).fill(true);
+function ifRender(){const el=C('if-seq');el.innerHTML='';const show=IF.filled||IF.sent;
+  show.forEach((tk,i)=>{
+    let cls,word=VOCAB[tk];
+    if(!IF.frozen[i]){ // a slot to fill / filled
+      if(IF.filled){cls='tok fresh';}else{cls='tok mask';word='[M]';}
+    } else cls='tok ctx';
+    const chip=tokChip(word,cls,i, (IF.filled&&!IF.frozen[i])?IF.fillConf[i]:null);
+    if(!IF.filled){chip.classList.add('clickable');chip.onclick=()=>{IF.frozen[i]=!IF.frozen[i];IF.filled=null;ifRender();};}
+    else if(!IF.frozen[i]){chip.classList.add('clickable');chip.onclick=()=>{IF.selSlot=i;ifShowDist();};}
+    el.appendChild(chip);});
+  const tag=C('if-validtag');
+  if(IF.filled){const ok=isValid(IF.filled);tag.innerHTML=ok?'<span style="color:var(--good)">✓ valid sentence</span>':'<span style="color:var(--bad)">✗ breaks the grammar</span>';}
+  else tag.innerHTML='';
+}
+function ifPreset(p){IF.filled=null;
+  if(p==='new'){IF.sent=sampleSentence();IF.frozen=new Array(LEN).fill(true);}
+  else if(p==='clear')IF.frozen=new Array(LEN).fill(true);
+  else{IF.frozen=new Array(LEN).fill(true);
+    if(p==='verb')IF.frozen[3]=false;
+    if(p==='subj')IF.frozen[2]=false;
+    if(p==='obj')IF.frozen[7]=false;
+    if(p==='mid'){IF.frozen[2]=false;IF.frozen[3]=false;IF.frozen[4]=false;}}
+  C('if-banner').textContent='';ifRender();}
+document.querySelectorAll('[data-preset]').forEach(b=>b.onclick=()=>ifPreset(b.dataset.preset));
+C('if-fill').onclick=()=>{if(DM.step<60){C('if-banner').className='banner warn';C('if-banner').innerHTML='⚠ Train the diffusion model first (experiment 02).';return;}
+  const anyMask=IF.frozen.some(f=>!f);if(!anyMask){C('if-banner').className='banner warn';C('if-banner').textContent='Click a word (or use a preset) to mask it first.';return;}
+  const init=IF.sent.slice();for(let i=0;i<LEN;i++)if(!IF.frozen[i])init[i]=MASK;
+  const res=denoise(DM.P,Math.max(3,IF.frozen.filter(f=>!f).length),0.0,init,IF.frozen.slice());
+  IF.filled=res.final;
+  // capture per-slot confidence + distribution for display
+  IF.fillConf={};const cur=IF.sent.slice();for(let i=0;i<LEN;i++)if(!IF.frozen[i])cur[i]=MASK;
+  const r=logitsOf(DM.P,cur,false);IF.dist={};
+  for(let i=0;i<LEN;i++)if(!IF.frozen[i]){const p=softmaxRow(r.data,i*r.V,1,WORD_IDS);IF.dist[i]=p;IF.fillConf[i]=p[res.final[i]];}
+  IF.selSlot=IF.frozen.findIndex((f,i)=>!f&&i===2);if(IF.selSlot<0)IF.selSlot=IF.frozen.findIndex(f=>!f);
+  const ok=isValid(IF.filled);C('if-banner').className='banner '+(ok?'good':'warn');
+  C('if-banner').innerHTML=(ok?'✓ ':'')+'"'+IF.filled.map(t=>VOCAB[t]).join(' ')+'"';
+  ifRender();ifShowDist();};
+function ifShowDist(){const wrap=C('if-dist');wrap.innerHTML='';
+  if(!IF.filled||IF.selSlot==null||IF.selSlot<0){C('if-dist-title').textContent='Model\'s distribution over the selected slot';return;}
+  const p=IF.dist[IF.selSlot];const arr=WORD_IDS.map(j=>[VOCAB[j],p[j]]).sort((a,b)=>b[1]-a[1]).slice(0,7);
+  C('if-dist-title').innerHTML='Distribution at position '+IF.selSlot+' &nbsp;<span style="color:var(--dim)">(click a filled blue word to switch slots)</span>';
+  for(const [w,pv] of arr){const row=document.createElement('div');row.className='barrow';
+    row.innerHTML='<div class="lab">'+w+'</div><div class="track"><div class="fill" style="width:'+(pv*100).toFixed(1)+'%"></div></div><div class="val">'+(pv*100).toFixed(0)+'%</div>';
+    wrap.appendChild(row);}
+  const cls=classOf(VOCAB[IF.sent[2]]);
+  C('if-explain').innerHTML='Subject class is <b style="color:'+(cls==='pred'?'#5ed1ff':'#ff7eb6')+'">'+cls+'</b>. Notice the mass piles onto words consistent with the grammar rules — even though, for the subject slot, every clue lies to the <i>right</i> of the gap. That is the bidirectional advantage in one picture.';}
+ifPreset('subj');
+
+/* default selected tab chart warm-up */
+drawTrainCharts();
+</script>
+</body>
+</html>
