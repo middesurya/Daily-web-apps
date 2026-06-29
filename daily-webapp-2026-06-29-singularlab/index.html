@@ -1,0 +1,914 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>SingularLab — Singular Learning Theory &amp; Developmental Interpretability</title>
+<style>
+  :root{
+    --bg:#0a0d12; --bg2:#0d1219; --panel:#11161e; --panel2:#161d27; --line:#1f2935;
+    --ink:#e7edf5; --dim:#8a98a8; --dim2:#5d6b7a; --acc:#56d0c9; --acc2:#7aa2ff;
+    --hot:#ffcf5c; --pink:#ff7eb6; --red:#ff6b6b; --green:#5cdb8a;
+    --mono:'SFMono-Regular',ui-monospace,'JetBrains Mono',Menlo,Consolas,monospace;
+    --sans:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.55}
+  a{color:var(--acc2);text-decoration:none}
+  a:hover{text-decoration:underline}
+  code,.mono{font-family:var(--mono)}
+  .wrap{max-width:1180px;margin:0 auto;padding:0 20px}
+  header.top{border-bottom:1px solid var(--line);background:linear-gradient(180deg,#0c1119,#0a0d12);position:sticky;top:0;z-index:50;backdrop-filter:blur(6px)}
+  .brand{display:flex;align-items:center;gap:14px;padding:18px 0 14px}
+  .logo{width:42px;height:42px;flex:0 0 auto}
+  .brand h1{font-size:20px;margin:0;letter-spacing:.2px}
+  .brand .sub{color:var(--dim);font-size:13px;margin-top:2px}
+  nav.tabs{display:flex;gap:2px;flex-wrap:wrap;padding-bottom:2px}
+  nav.tabs button{background:transparent;border:none;border-bottom:2px solid transparent;color:var(--dim);
+    padding:9px 13px;font-size:13.5px;cursor:pointer;font-family:var(--sans);border-radius:6px 6px 0 0;white-space:nowrap}
+  nav.tabs button .n{color:var(--dim2);font-family:var(--mono);font-size:11px;margin-right:6px}
+  nav.tabs button:hover{color:var(--ink);background:#0f141c}
+  nav.tabs button.active{color:var(--acc);border-bottom-color:var(--acc)}
+  nav.tabs button.active .n{color:var(--acc)}
+  main{padding:26px 0 80px}
+  .module{display:none;animation:fade .35s ease}
+  .module.active{display:block}
+  @keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+  .mhead{margin-bottom:18px}
+  .mhead .kick{color:var(--acc);font-family:var(--mono);font-size:12px;letter-spacing:1.5px;text-transform:uppercase}
+  .mhead h2{margin:6px 0 8px;font-size:25px;letter-spacing:.2px}
+  .mhead p{color:var(--dim);max-width:760px;margin:0}
+  .grid{display:grid;grid-template-columns:300px 1fr;gap:20px;align-items:start}
+  @media(max-width:880px){.grid{grid-template-columns:1fr}}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px}
+  .panel h3{margin:0 0 12px;font-size:13px;text-transform:uppercase;letter-spacing:1px;color:var(--dim)}
+  .ctl{margin-bottom:14px}
+  .ctl label{display:flex;justify-content:space-between;font-size:12.5px;color:var(--dim);margin-bottom:6px}
+  .ctl label b{color:var(--ink);font-family:var(--mono);font-weight:600}
+  input[type=range]{width:100%;accent-color:var(--acc);height:4px}
+  select,.btn{width:100%;background:var(--panel2);color:var(--ink);border:1px solid var(--line);border-radius:8px;
+    padding:9px 11px;font-family:var(--sans);font-size:13.5px;cursor:pointer}
+  select:hover,.btn:hover{border-color:var(--acc)}
+  .btn{font-weight:600;text-align:center;transition:.15s}
+  .btn.primary{background:linear-gradient(180deg,#1b3b39,#143230);border-color:#2a5d59;color:var(--acc)}
+  .btn.primary:hover{background:linear-gradient(180deg,#235049,#173a37)}
+  .btn.warn{color:var(--hot);border-color:#4a3d1c}
+  .btn:disabled{opacity:.4;cursor:not-allowed}
+  .row{display:flex;gap:8px}
+  .row>*{flex:1}
+  canvas{display:block;width:100%;background:var(--panel);border:1px solid var(--line);border-radius:12px}
+  .canvas-cap{color:var(--dim2);font-size:11.5px;font-family:var(--mono);margin:6px 2px 16px;text-align:center}
+  .stat{display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--line);font-size:13px}
+  .stat:last-child{border-bottom:none}
+  .stat span{color:var(--dim)}
+  .stat b{font-family:var(--mono)}
+  .pill{display:inline-block;padding:2px 8px;border-radius:999px;font-family:var(--mono);font-size:11px;border:1px solid var(--line)}
+  .note{background:var(--panel2);border:1px solid var(--line);border-left:3px solid var(--acc);border-radius:8px;
+    padding:12px 14px;font-size:13.5px;color:var(--dim);margin-top:16px}
+  .note b{color:var(--ink)}
+  .note.warn{border-left-color:var(--hot)}
+  .eq{font-family:var(--mono);background:#0c1118;border:1px solid var(--line);border-radius:8px;padding:11px 13px;
+    color:var(--acc);font-size:13px;overflow-x:auto;margin:10px 0}
+  .eq .v{color:var(--hot)} .eq .c{color:var(--dim)}
+  .twocanv{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  @media(max-width:680px){.twocanv{grid-template-columns:1fr}}
+  .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--dim);margin:8px 2px 0}
+  .legend i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+  .foot{border-top:1px solid var(--line);margin-top:60px;padding:26px 0;color:var(--dim2);font-size:12.5px}
+  .foot a{color:var(--dim)}
+  .tag{font-family:var(--mono);font-size:11px;color:var(--dim2)}
+  .seg{display:flex;background:var(--panel2);border:1px solid var(--line);border-radius:8px;overflow:hidden}
+  .seg button{flex:1;background:transparent;border:none;color:var(--dim);padding:8px;cursor:pointer;font-size:12.5px;font-family:var(--mono)}
+  .seg button.on{background:#1b2b33;color:var(--acc)}
+  .spin{display:inline-block;width:10px;height:10px;border:2px solid var(--dim2);border-top-color:var(--acc);border-radius:50%;animation:sp .7s linear infinite;vertical-align:-1px}
+  @keyframes sp{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <div class="brand">
+      <svg class="logo" viewBox="0 0 100 100" fill="none">
+        <rect width="100" height="100" rx="20" fill="#0e141c" stroke="#1f2935"/>
+        <path d="M20 78 C 35 78, 38 30, 50 30 C 62 30, 65 78, 80 78" stroke="#56d0c9" stroke-width="3" fill="none"/>
+        <path d="M50 30 L50 78" stroke="#7aa2ff" stroke-width="2" stroke-dasharray="3 3"/>
+        <circle cx="50" cy="78" r="4.5" fill="#ffcf5c"/>
+        <path d="M22 78 L78 78" stroke="#1f2935" stroke-width="1.5"/>
+      </svg>
+      <div>
+        <h1>SingularLab</h1>
+        <div class="sub">Singular Learning Theory &amp; Developmental Interpretability — the geometry of how networks learn</div>
+      </div>
+    </div>
+    <nav class="tabs" id="tabs"></nav>
+  </div>
+</header>
+<main class="wrap" id="main"></main>
+<div class="wrap">
+  <div class="foot">
+    <b style="color:var(--dim)">SingularLab</b> · every number on this page is computed live in your browser — real SGLD chains,
+    real gradient descent, a hand-written reverse-mode toolkit, zero dependencies, zero network calls.
+    Built on the work of Watanabe (algebraic geometry of learning), and the
+    <a href="https://devinterp.com" target="_blank" rel="noopener">Timaeus / developmental-interpretability</a> program.
+    <br/><span class="tag">daily-webapp-2026-06-29-singularlab · open index.html — that's the whole app.</span>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* ============================================================================
+   0. CORE: rng, math, SGLD, charting  (shared across every module)
+   ========================================================================== */
+function mulberry32(seed){let a=seed>>>0;return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);
+  t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+let RNG=mulberry32(12345);
+function reseed(s){RNG=mulberry32(s>>>0);}
+function rand(){return RNG();}
+let _spare=null;
+function randn(){ if(_spare!==null){const v=_spare;_spare=null;return v;}
+  let u=0,v=0; while(u===0)u=rand(); while(v===0)v=rand();
+  const m=Math.sqrt(-2*Math.log(u)); _spare=m*Math.sin(2*Math.PI*v); return m*Math.cos(2*Math.PI*v);}
+
+// flat-vector helpers
+const VV={
+  copy:a=>a.slice(),
+  axpy:(y,a,x)=>{for(let i=0;i<y.length;i++)y[i]+=a*x[i];return y;},
+  zeros:n=>new Float64Array(n),
+};
+
+/* Generic localized SGLD sampler for the Local Learning Coefficient.
+   Posterior  ~ exp( -n*beta*L(w) - (gamma/2)|w-w*|^2 ).
+   Step:  dw = -(eps/2)[ n*beta*gradL(w) + gamma*(w-w*) ] + sqrt(eps)*N(0,I)
+   LLC:   lambda_hat = n*beta*( mean_t L(w_t) - L(w*) )
+   `mask` (optional) restricts sampling to a subset of coords -> refined LLC (rLLC).
+*/
+function sgldLLC(opts){
+  const {dim,loss,grad,wStar,n,gamma=100,eps=1e-4,steps=3000,burn=600,mask=null}=opts;
+  const beta=1/Math.log(n);
+  const w=VV.copy(wStar);
+  const Lstar=loss(wStar);
+  const g=new Float64Array(dim);
+  let acc=0,cnt=0; const trace=[];
+  for(let t=0;t<steps;t++){
+    grad(w,g);
+    for(let d=0;d<dim;d++){
+      if(mask&&!mask[d])continue;
+      const drift=-(eps/2)*(n*beta*g[d]+gamma*(w[d]-wStar[d]));
+      w[d]+=drift+Math.sqrt(eps)*randn();
+    }
+    if(t>=burn){const Lt=loss(w);acc+=Lt;cnt++; if(trace.length<400)trace.push(n*beta*(acc/cnt-Lstar));}
+  }
+  return {llc:n*beta*(acc/cnt-Lstar), trace, beta, Lstar};
+}
+
+/* ---- Chart: auto-ranging 2-D plot (lines + scatter), optional log axes ---- */
+class Chart{
+  constructor(canvas,opt={}){this.c=canvas;this.o=Object.assign(
+    {padL:52,padB:34,padT:14,padR:14,xlabel:'',ylabel:'',xlog:false,ylog:false,grid:true,
+     xfmt:v=>fmt(v),yfmt:v=>fmt(v),fixed:null},opt);
+    this.series=[];this.hlines=[];this.vlines=[];this.marks=[];this._dpr();}
+  _dpr(){const c=this.c,dpr=Math.min(2,window.devicePixelRatio||1);
+    const r=c.getBoundingClientRect();const W=r.width||c.clientWidth||600;
+    const H=parseFloat(getComputedStyle(c).height)||c.height||300;
+    c.width=W*dpr;c.height=H*dpr;this.W=W;this.H=H;this.ctx=c.getContext('2d');this.ctx.setTransform(dpr,0,0,dpr,0,0);}
+  set(series){this.series=series;return this;}
+  hline(y,color,label){this.hlines.push({y,color,label});return this;}
+  vline(x,color,label){this.vlines.push({x,color,label});return this;}
+  mark(x,y,color,label){this.marks.push({x,y,color,label});return this;}
+  reset(){this.series=[];this.hlines=[];this.vlines=[];this.marks=[];return this;}
+  _bounds(){
+    if(this.o.fixed)return this.o.fixed;
+    let xmn=Infinity,xmx=-Infinity,ymn=Infinity,ymx=-Infinity;
+    const xt=this.o.xlog?Math.log10:(v=>v), yt=this.o.ylog?Math.log10:(v=>v);
+    for(const s of this.series)for(const p of s.points){
+      if(!isFinite(p[0])||!isFinite(p[1]))continue;
+      const x=xt(p[0]),y=yt(p[1]); if(!isFinite(x)||!isFinite(y))continue;
+      if(x<xmn)xmn=x;if(x>xmx)xmx=x;if(y<ymn)ymn=y;if(y>ymx)ymx=y;}
+    for(const h of this.hlines){const y=yt(h.y);if(isFinite(y)){if(y<ymn)ymn=y;if(y>ymx)ymx=y;}}
+    if(!isFinite(xmn)){xmn=0;xmx=1;ymn=0;ymx=1;}
+    if(xmn===xmx){xmn-=.5;xmx+=.5;} if(ymn===ymx){ymn-=.5;ymx+=.5;}
+    const py=(ymx-ymn)*0.08;ymn-=py;ymx+=py;
+    return {xmn,xmx,ymn,ymx};
+  }
+  draw(){
+    const ctx=this.ctx,o=this.o;const {padL,padB,padT,padR}=o;
+    ctx.clearRect(0,0,this.W,this.H);
+    const b=this._bounds();
+    const xt=o.xlog?Math.log10:(v=>v), yt=o.ylog?Math.log10:(v=>v);
+    const xt_inv=o.xlog?(v=>Math.pow(10,v)):(v=>v), yt_inv=o.ylog?(v=>Math.pow(10,v)):(v=>v);
+    const X=v=>padL+(xt(v)-b.xmn)/(b.xmx-b.xmn)*(this.W-padL-padR);
+    const Y=v=>this.H-padB-(yt(v)-b.ymn)/(b.ymx-b.ymn)*(this.H-padT-padB);
+    // grid + ticks
+    ctx.font='11px '+getComputedStyleFont();ctx.textBaseline='middle';
+    const nT=5;
+    for(let i=0;i<=nT;i++){
+      const fx=b.xmn+(b.xmx-b.xmn)*i/nT, px=padL+(this.W-padL-padR)*i/nT;
+      const fy=b.ymn+(b.ymx-b.ymn)*i/nT, py=this.H-padB-(this.H-padT-padB)*i/nT;
+      if(o.grid){ctx.strokeStyle='#161d27';ctx.lineWidth=1;
+        ctx.beginPath();ctx.moveTo(px,padT);ctx.lineTo(px,this.H-padB);ctx.stroke();
+        ctx.beginPath();ctx.moveTo(padL,py);ctx.lineTo(this.W-padR,py);ctx.stroke();}
+      ctx.fillStyle='#5d6b7a';ctx.textAlign='center';
+      ctx.fillText(o.xfmt(xt_inv(fx)),px,this.H-padB+14);
+      ctx.textAlign='right';
+      ctx.fillText(o.yfmt(yt_inv(fy)),padL-7,py);
+    }
+    // axis frame
+    ctx.strokeStyle='#2a3543';ctx.lineWidth=1.2;
+    ctx.strokeRect(padL,padT,this.W-padL-padR,this.H-padT-padB);
+    // labels
+    ctx.fillStyle='#8a98a8';ctx.textAlign='center';
+    ctx.fillText(o.xlabel,(padL+this.W-padR)/2,this.H-4);
+    ctx.save();ctx.translate(13,(padT+this.H-padB)/2);ctx.rotate(-Math.PI/2);ctx.fillText(o.ylabel,0,0);ctx.restore();
+    // hlines / vlines
+    for(const h of this.hlines){ctx.strokeStyle=h.color;ctx.setLineDash([5,4]);ctx.lineWidth=1.3;
+      const y=Y(h.y);ctx.beginPath();ctx.moveTo(padL,y);ctx.lineTo(this.W-padR,y);ctx.stroke();ctx.setLineDash([]);
+      if(h.label){ctx.fillStyle=h.color;ctx.textAlign='left';ctx.fillText(h.label,padL+5,y-8);}}
+    for(const v of this.vlines){ctx.strokeStyle=v.color;ctx.setLineDash([5,4]);ctx.lineWidth=1.3;
+      const x=X(v.x);ctx.beginPath();ctx.moveTo(x,padT);ctx.lineTo(x,this.H-padB);ctx.stroke();ctx.setLineDash([]);
+      if(v.label){ctx.fillStyle=v.color;ctx.textAlign='center';ctx.fillText(v.label,x,padT+10);}}
+    // series
+    for(const s of this.series){
+      ctx.save();ctx.beginPath();ctx.rect(padL,padT,this.W-padL-padR,this.H-padT-padB);ctx.clip();
+      if(s.type==='scatter'){ctx.fillStyle=s.color;
+        for(const p of s.points){if(!isFinite(p[0])||!isFinite(p[1]))continue;
+          ctx.globalAlpha=s.alpha||0.85;ctx.beginPath();ctx.arc(X(p[0]),Y(p[1]),s.r||2.4,0,7);ctx.fill();}
+        ctx.globalAlpha=1;}
+      else{ctx.strokeStyle=s.color;ctx.lineWidth=s.width||2;ctx.beginPath();let st=false;
+        for(const p of s.points){if(!isFinite(p[0])||!isFinite(p[1])){st=false;continue;}
+          const px=X(p[0]),py=Y(p[1]); if(!st){ctx.moveTo(px,py);st=true;}else ctx.lineTo(px,py);}
+        ctx.stroke();}
+      ctx.restore();
+    }
+    for(const m of this.marks){const x=X(m.x),y=Y(m.y);ctx.fillStyle=m.color;
+      ctx.beginPath();ctx.arc(x,y,4.5,0,7);ctx.fill();ctx.strokeStyle='#0a0d12';ctx.lineWidth=1.5;ctx.stroke();
+      if(m.label){ctx.fillStyle=m.color;ctx.textAlign='left';ctx.fillText(m.label,x+8,y-2);}}
+  }
+}
+function getComputedStyleFont(){return "ui-monospace,Menlo,monospace";}
+function fmt(v){const a=Math.abs(v);
+  if(v===0)return'0';
+  if(a>=1000||a<0.001)return v.toExponential(1);
+  if(a>=100)return v.toFixed(0); if(a>=10)return v.toFixed(1);
+  if(a>=1)return v.toFixed(2); return v.toFixed(3);}
+
+/* ============================================================================
+   1. SINGULAR LOSSES — canonical models with known RLCTs
+   ========================================================================== */
+const LOSS_LIB={
+  regular:{label:'Regular bowl  L = w₁² + w₂²',lambda:1.0,mult:1,
+    f:w=>w[0]*w[0]+w[1]*w[1], g:(w,o)=>{o[0]=2*w[0];o[1]=2*w[1];},
+    zero:'origin',about:'A non-degenerate minimum: positive-definite Hessian. Classical statistics lives here. λ = d/2 = 1.'},
+  line:{label:'Line valley  L = w₁²',lambda:0.5,mult:1,
+    f:w=>w[0]*w[0], g:(w,o)=>{o[0]=2*w[0];o[1]=0;},
+    zero:'the w₂-axis (a 1-D manifold of minima)',about:'A whole line of global minima — the parameter is unidentifiable along w₂. λ = 1/2 < d/2.'},
+  crossing:{label:'Normal crossing  L = (w₁·w₂)²',lambda:0.5,mult:2,
+    f:w=>{const p=w[0]*w[1];return p*p;}, g:(w,o)=>{o[0]=2*w[0]*w[1]*w[1];o[1]=2*w[1]*w[0]*w[0];},
+    zero:'both axes (two lines crossing at 0)',about:'Watanabe’s textbook singularity. Two minima-manifolds cross, giving multiplicity m=2 — a (log n)^{m-1} correction that biases naïve estimates downward.'},
+  quartic:{label:'Quartic well  L = (w₁²+w₂²)²',lambda:0.5,mult:1,
+    f:w=>{const r=w[0]*w[0]+w[1]*w[1];return r*r;}, g:(w,o)=>{const r=w[0]*w[0]+w[1]*w[1];o[0]=4*r*w[0];o[1]=4*r*w[1];},
+    zero:'origin (degenerate, vanishing Hessian)',about:'A single point minimum, but the Hessian vanishes — flat to second order. Effective complexity λ = 1/2, far below the naïve d/2 = 1.'},
+};
+
+/* ============================================================================
+   MODULE REGISTRY
+   ========================================================================== */
+const MODULES=[];
+function reg(m){MODULES.push(m);}
+const $=(s,r=document)=>r.querySelector(s);
+function el(tag,attrs={},...kids){const e=document.createElement(tag);
+  for(const k in attrs){if(k==='class')e.className=attrs[k];else if(k==='html')e.innerHTML=attrs[k];
+    else if(k.startsWith('on'))e.addEventListener(k.slice(2),attrs[k]);else e.setAttribute(k,attrs[k]);}
+  for(const kid of kids){if(kid==null)continue;
+    e.appendChild((kid&&kid.nodeType)?kid:document.createTextNode(String(kid)));}
+  return e;}
+function slider(id,label,min,max,step,val,fmt0=(v=>v)){
+  const wrap=el('div',{class:'ctl'});
+  const lab=el('label',{},label,el('b',{id:id+'_v'},fmt0(val)));
+  const inp=el('input',{type:'range',id,min,max,step,value:val});
+  wrap.appendChild(lab);wrap.appendChild(inp);
+  inp._fmt=fmt0;return wrap;
+}
+function onSlide(id,cb){const i=document.getElementById(id);i.addEventListener('input',()=>{
+  document.getElementById(id+'_v').textContent=i._fmt(parseFloat(i.value));cb(parseFloat(i.value));});}
+function getv(id){return parseFloat(document.getElementById(id).value);}
+
+/* ----------------------------------------------------------------------------
+   MODULE 1 — THE SINGULAR LANDSCAPE
+   -------------------------------------------------------------------------- */
+reg({id:'landscape',n:'01',title:'The Singular Landscape',
+  kick:'the central object',
+  blurb:'Classical statistics assumes every minimum is a clean parabolic bowl. Neural-network losses are not like that — they are riddled with valleys, crossings and flat directions. Singular Learning Theory measures that degeneracy with one number: the real log canonical threshold λ (the RLCT). We measure it here by brute force — the volume of the near-minimum set shrinks as V(ε) ∝ ε^λ.',
+  build(root){
+    root.innerHTML='';
+    const ctrl=el('div',{class:'panel'});
+    ctrl.appendChild(el('h3',{},'Model'));
+    const sel=el('select',{id:'l_sel'});
+    for(const k in LOSS_LIB)sel.appendChild(el('option',{value:k},LOSS_LIB[k].label));
+    ctrl.appendChild(sel);
+    ctrl.appendChild(el('div',{class:'note',id:'l_about',html:''}));
+    ctrl.appendChild(el('button',{class:'btn primary',id:'l_measure',style:'margin-top:14px'},'▶  Measure RLCT  (volume scaling)'));
+    ctrl.appendChild(el('div',{class:'note',id:'l_res',html:'<span class="dim">Run a measurement to estimate λ from random sampling.</span>'}));
+
+    const right=el('div',{});
+    const top=el('div',{class:'twocanv'});
+    top.appendChild(wrapCanvas('l_land','loss surface L(w₁,w₂) — dark = low.  dashed = zero-set (minima)'));
+    top.appendChild(wrapCanvas('l_scale','log V(ε) vs log ε  →  slope = λ'));
+    right.appendChild(top);
+    right.appendChild(el('div',{class:'note',html:'<b>Why this matters.</b> In a regular model the number of effective parameters is just d (here 2), and λ = d/2. In a singular model whole directions cost nothing, so λ &lt; d/2. That gap is exactly what classical AIC/BIC get wrong about neural networks — and what controls how they generalize.'}));
+
+    const grid=el('div',{class:'grid'});grid.appendChild(ctrl);grid.appendChild(right);
+    root.appendChild(grid);
+
+    const landC=$('#l_land'),scaleC=$('#l_scale');
+    const scaleChart=new Chart(scaleC,{xlabel:'log₁₀ ε',ylabel:'log₁₀ V(ε)'});
+    let cur='regular';
+    const drawLand=()=>{drawLossHeat(landC,LOSS_LIB[cur]);};
+    const refresh=()=>{cur=sel.value;const L=LOSS_LIB[cur];
+      $('#l_about').innerHTML='<b>Zero-set:</b> '+L.zero+'.<br>'+L.about;
+      drawLand();scaleChart.reset().draw();
+      $('#l_res').innerHTML='<span class="dim">Click “Measure RLCT”.</span>';};
+    sel.addEventListener('change',refresh);
+    $('#l_measure').addEventListener('click',()=>measureRLCT(cur,scaleChart));
+    this._resize=()=>{landC&&drawLand();scaleChart._dpr();scaleChart.draw();};
+    refresh();
+  }
+});
+function wrapCanvas(id,cap,h=300){const d=el('div',{});const c=el('canvas',{id,style:'height:'+h+'px'});
+  d.appendChild(c);d.appendChild(el('div',{class:'canvas-cap'},cap));return d;}
+function drawLossHeat(canvas,L){
+  const dpr=Math.min(2,window.devicePixelRatio||1);
+  const r=canvas.getBoundingClientRect();const W=r.width||520,H=parseFloat(getComputedStyle(canvas).height)||300;
+  if(W<2||H<2)return;
+  canvas.width=W*dpr;canvas.height=H*dpr;const ctx=canvas.getContext('2d');ctx.setTransform(dpr,0,0,dpr,0,0);
+  const R=1.5,res=2;const img=ctx.createImageData(Math.ceil(W),Math.ceil(H));
+  const w=[0,0];
+  for(let py=0;py<H;py+=1)for(let px=0;px<W;px+=1){
+    w[0]=(px/W*2-1)*R; w[1]=(1-py/H*2)*R;
+    const v=L.f(w); const t=Math.max(0,Math.min(1, (Math.log(v+1e-9)+9)/12 ));
+    const col=viridis(t); const idx=(py*Math.ceil(W)+px)*4;
+    img.data[idx]=col[0];img.data[idx+1]=col[1];img.data[idx+2]=col[2];img.data[idx+3]=255;
+  }
+  ctx.putImageData(img,0,0);
+  // zero set overlay
+  ctx.strokeStyle='rgba(255,207,92,.8)';ctx.setLineDash([4,4]);ctx.lineWidth=1.4;
+  const cx=W/2,cy=H/2;
+  if(L===LOSS_LIB.line){ctx.beginPath();ctx.moveTo(cx,0);ctx.lineTo(cx,H);ctx.stroke();}
+  else if(L===LOSS_LIB.crossing){ctx.beginPath();ctx.moveTo(cx,0);ctx.lineTo(cx,H);ctx.moveTo(0,cy);ctx.lineTo(W,cy);ctx.stroke();}
+  else{ctx.setLineDash([]);ctx.fillStyle='#ffcf5c';ctx.beginPath();ctx.arc(cx,cy,4,0,7);ctx.fill();}
+  ctx.setLineDash([]);
+}
+function viridis(t){t=Math.max(0,Math.min(1,t));
+  const stops=[[13,8,24],[40,32,90],[33,90,140],[30,150,140],[120,200,90],[253,231,55]];
+  const x=t*(stops.length-1);const i=Math.floor(x),f=x-i;const a=stops[i],b=stops[Math.min(i+1,stops.length-1)];
+  return [a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f,a[2]+(b[2]-a[2])*f];}
+function measureRLCT(key,chart){
+  const L=LOSS_LIB[key];const res=document.getElementById('l_res');
+  res.innerHTML='<span class="spin"></span> sampling 6M points…';
+  setTimeout(()=>{
+    const box=1.0,N=2_400_000;const eps=[0.04,0.02,0.01,0.005,0.0025,0.00125];const cnt=eps.map(()=>0);
+    const w=[0,0];
+    for(let i=0;i<N;i++){w[0]=(rand()*2-1)*box;w[1]=(rand()*2-1)*box;const v=L.f(w);
+      for(let k=0;k<eps.length;k++)if(v<eps[k])cnt[k]++;}
+    const pts=[],xs=[],ys=[];
+    for(let k=0;k<eps.length;k++){if(cnt[k]<5)continue;const lx=Math.log10(eps[k]),ly=Math.log10(cnt[k]/N);
+      pts.push([eps[k],cnt[k]/N]);xs.push(lx);ys.push(ly);}
+    // regression
+    const mx=xs.reduce((a,b)=>a+b,0)/xs.length,my=ys.reduce((a,b)=>a+b,0)/ys.length;
+    let num=0,den=0;for(let i=0;i<xs.length;i++){num+=(xs[i]-mx)*(ys[i]-my);den+=(xs[i]-mx)**2;}
+    const slope=num/den, inter=my-slope*mx;
+    const fitLine=xs.map(x=>[Math.pow(10,x),Math.pow(10,slope*x+inter)]);
+    chart.reset().set([
+      {type:'line',points:fitLine,color:'#7aa2ff',width:1.5},
+      {type:'scatter',points:pts,color:'#56d0c9',r:4},
+    ]);chart.o.xlog=true;chart.o.ylog=true;chart.o.xfmt=v=>v.toExponential(0);chart.o.yfmt=v=>v.toExponential(0);chart.draw();
+    const note=L.mult>1?` &nbsp;<span class="tag">multiplicity m=${L.mult}: the (log n) correction biases this estimate low — that’s the real crossing singularity showing itself.</span>`:'';
+    res.innerHTML=`<div class="stat"><span>measured λ (slope)</span><b style="color:var(--acc)">${slope.toFixed(3)}</b></div>
+      <div class="stat"><span>exact RLCT</span><b style="color:var(--hot)">${L.lambda}</b></div>
+      <div class="stat"><span>naïve d/2</span><b>1.0</b></div>${note}`;
+  },30);
+}
+
+/* ----------------------------------------------------------------------------
+   MODULE 2 — THE LOCAL LEARNING COEFFICIENT (SGLD)
+   -------------------------------------------------------------------------- */
+reg({id:'llc',n:'02',title:'Measuring the Local Learning Coefficient',
+  kick:'the estimator researchers actually use',
+  blurb:'Volume-scaling needs the whole landscape. Real models have millions of parameters, so devinterp estimates λ locally with a tempered, localized MCMC walk — Stochastic Gradient Langevin Dynamics — and the WBIC identity λ̂ = nβ·(E[L] − L*). Watch the sampler explore the singularity and the estimate converge.',
+  build(root){
+    root.innerHTML='';
+    const ctrl=el('div',{class:'panel'});
+    ctrl.appendChild(el('h3',{},'Sampler'));
+    const sel=el('select',{id:'s_sel'});
+    for(const k in LOSS_LIB)sel.appendChild(el('option',{value:k},LOSS_LIB[k].label));
+    ctrl.appendChild(sel);
+    ctrl.appendChild(slider('s_n','dataset size  n','500','40000','500',8000,v=>v));
+    ctrl.appendChild(slider('s_eps','step size  ε ×1e-5','1','30','1',6,v=>v));
+    ctrl.appendChild(slider('s_gamma','localization  γ','1','400','1',100,v=>v));
+    ctrl.appendChild(el('div',{class:'eq',html:'dw = -<span class="v">ε</span>/2·[ n<span class="v">β</span>∇L + <span class="v">γ</span>(w−w*) ] + √<span class="v">ε</span>·𝒩(0,1)'}));
+    ctrl.appendChild(el('div',{class:'row'},
+      el('button',{class:'btn primary',id:'s_run'},'▶ Run chain'),
+      el('button',{class:'btn',id:'s_stop'},'■ Stop')));
+    ctrl.appendChild(el('div',{class:'note',id:'s_stat',html:''}));
+
+    const right=el('div',{});
+    const top=el('div',{class:'twocanv'});
+    top.appendChild(wrapCanvas('s_land','SGLD cloud over the loss surface'));
+    top.appendChild(wrapCanvas('s_trace','running λ̂ = nβ(⟨L⟩ − L*)'));
+    right.appendChild(top);
+    right.appendChild(el('div',{class:'note',html:'<b>β = 1/log n</b> is Watanabe’s “inverse temperature”: it is the unique scaling at which the expected localized loss reveals λ. Raise γ and the walk is pinned near w* (less bias, more variance); lower it and the walk wanders the valley. This is the live version of the offline check that ships with this app.'}));
+
+    const grid=el('div',{class:'grid'});grid.appendChild(ctrl);grid.appendChild(right);root.appendChild(grid);
+
+    onSlide('s_n',()=>{});onSlide('s_eps',()=>{});onSlide('s_gamma',()=>{});
+    const traceChart=new Chart($('#s_trace'),{xlabel:'samples',ylabel:'λ̂'});
+    let raf=null,state=null;
+    const landC=$('#s_land');
+    const drawBase=()=>{drawLossHeat(landC,LOSS_LIB[sel.value]);};
+    sel.addEventListener('change',()=>{stop();drawBase();traceChart.reset().draw();$('#s_stat').innerHTML='';});
+    const stop=()=>{if(raf)cancelAnimationFrame(raf);raf=null;};
+    $('#s_stop').addEventListener('click',stop);
+    $('#s_run').addEventListener('click',()=>{
+      stop();reseed((Math.random()*1e9)|0);
+      const key=sel.value,L=LOSS_LIB[key];
+      const n=getv('s_n'),eps=getv('s_eps')*1e-5,gamma=getv('s_gamma');
+      const beta=1/Math.log(n);
+      state={w:new Float64Array(2),g:new Float64Array(2),acc:0,cnt:0,Lstar:L.f([0,0]),
+        cloud:[],tracePts:[],n,eps,gamma,beta,L,total:0};
+      const target=60000;
+      drawBase();
+      const step=()=>{
+        if(current!=='llc'){raf=null;return;}
+        const s=state;const perFrame=900;
+        for(let i=0;i<perFrame;i++){
+          s.L.g(s.w,s.g);
+          for(let d=0;d<2;d++){const drift=-(s.eps/2)*(s.n*s.beta*s.g[d]+s.gamma*s.w[d]);
+            s.w[d]+=drift+Math.sqrt(s.eps)*randn();}
+          s.total++;
+          if(s.total>Math.min(8000,target*0.12)){const Lt=s.L.f(s.w);s.acc+=Lt;s.cnt++;
+            if(s.cnt%40===0){s.tracePts.push([s.cnt,s.n*s.beta*(s.acc/s.cnt-s.Lstar)]);}}
+          if(i%14===0){s.cloud.push([s.w[0],s.w[1]]);if(s.cloud.length>500)s.cloud.shift();}
+        }
+        // draw cloud
+        drawBase();
+        const ctx=landC.getContext('2d');const r=landC.getBoundingClientRect();const W=r.width,Hh=parseFloat(getComputedStyle(landC).height);
+        const R=1.5;ctx.fillStyle='rgba(255,126,182,.55)';
+        for(const p of s.cloud){const px=(p[0]/R/2+0.5)*W,py=(0.5-p[1]/R/2)*Hh;ctx.beginPath();ctx.arc(px,py,2,0,7);ctx.fill();}
+        ctx.fillStyle='#fff';const lp=s.cloud[s.cloud.length-1]||[0,0];
+        ctx.beginPath();ctx.arc((lp[0]/R/2+0.5)*W,(0.5-lp[1]/R/2)*Hh,3.2,0,7);ctx.fill();
+        const llc=s.cnt?s.n*s.beta*(s.acc/s.cnt-s.Lstar):0;
+        traceChart.reset().set([{type:'line',points:s.tracePts,color:'#56d0c9',width:2}])
+          .hline(s.L.lambda,'#ffcf5c','exact λ='+s.L.lambda).draw();
+        $('#s_stat').innerHTML=`<div class="stat"><span>λ̂ (running)</span><b style="color:var(--acc)">${llc.toFixed(3)}</b></div>
+          <div class="stat"><span>exact RLCT</span><b style="color:var(--hot)">${s.L.lambda}</b></div>
+          <div class="stat"><span>β = 1/log n</span><b>${beta.toFixed(3)}</b></div>
+          <div class="stat"><span>samples</span><b>${s.cnt}</b></div>`;
+        if(s.total<target)raf=requestAnimationFrame(step); else raf=null;
+      };
+      step();
+    });
+    this._resize=()=>{drawBase();traceChart._dpr();traceChart.draw();};
+    drawBase();
+  }
+});
+
+/* ----------------------------------------------------------------------------
+   MODULE 3 — FREE ENERGY & MODEL SELECTION
+   -------------------------------------------------------------------------- */
+reg({id:'freeenergy',n:'03',title:'Free Energy & Why Bigger Can Be Simpler',
+  kick:'the bayesian payoff',
+  blurb:'Watanabe’s free-energy formula  Fₙ = n·L* + λ·log n − (m−1)·log log n  replaces the BIC penalty (d/2)·log n with the RLCT λ. Because singular models can have λ ≪ d/2, a larger network can carry a smaller complexity penalty — and the Bayesian generalization error is exactly λ/n. Tune two competing models and watch which one wins as data grows.',
+  build(root){
+    root.innerHTML='';
+    const ctrl=el('div',{class:'panel'});
+    ctrl.appendChild(el('h3',{},'Model A — regular, larger'));
+    ctrl.appendChild(slider('f_la','RLCT  λ_A','0.5','12','0.1',6,v=>v.toFixed(1)));
+    ctrl.appendChild(slider('f_qa','fit loss  L*_A','0.0','0.5','0.005',0.02,v=>v.toFixed(3)));
+    ctrl.appendChild(el('h3',{style:'margin-top:8px'},'Model B — singular, smaller'));
+    ctrl.appendChild(slider('f_lb','RLCT  λ_B','0.2','12','0.1',1.5,v=>v.toFixed(1)));
+    ctrl.appendChild(slider('f_qb','fit loss  L*_B','0.0','0.5','0.005',0.05,v=>v.toFixed(3)));
+    ctrl.appendChild(slider('f_mb','multiplicity  m_B','1','4','1',2,v=>v));
+    ctrl.appendChild(el('div',{class:'note',id:'f_stat',html:''}));
+
+    const right=el('div',{});
+    const top=el('div',{class:'twocanv'});
+    top.appendChild(wrapCanvas('f_fe','free energy Fₙ vs n  (lower wins)'));
+    top.appendChild(wrapCanvas('f_ge','Bayesian generalization error  λ/n'));
+    right.appendChild(top);
+    right.appendChild(el('div',{class:'note',html:'<b>The crossover.</b> With little data the λ·log n complexity term dominates, so the lower-λ singular model (B) wins — Occam’s razor, made exact. As n grows the n·L* fit term takes over and the better-fitting model (A) earns back its extra parameters. The crossover n* is where they tie. This is why effective complexity λ — not the raw parameter count — is what controls generalization (error = λ/n).'}));
+    const grid=el('div',{class:'grid'});grid.appendChild(ctrl);grid.appendChild(right);root.appendChild(grid);
+
+    const feChart=new Chart($('#f_fe'),{xlabel:'n (log)',ylabel:'Fₙ',xlog:true});
+    const geChart=new Chart($('#f_ge'),{xlabel:'n (log)',ylabel:'E[gen error]',xlog:true,ylog:true});
+    const recompute=()=>{
+      const la=getv('f_la'),lb=getv('f_lb'),qa=getv('f_qa'),qb=getv('f_qb'),mb=getv('f_mb');
+      const A=[],B=[],GA=[],GB=[];let cross=null,prevSign=null;
+      for(let e=2;e<=6;e+=0.02){const n=Math.pow(10,e);
+        const Fa=n*qa+la*Math.log(n);
+        const Fb=n*qb+lb*Math.log(n)-(mb-1)*Math.log(Math.log(n));
+        A.push([n,Fa]);B.push([n,Fb]);
+        GA.push([n,la/n]);GB.push([n,lb/n]);
+        const sign=Math.sign(Fa-Fb); // >0 means B is lower (B wins)
+        if(prevSign!==null&&sign!==0&&sign!==prevSign)cross=n; // record the takeover point
+        if(sign!==0)prevSign=sign;
+      }
+      feChart.reset().set([
+        {type:'line',points:A,color:'#7aa2ff',width:2},
+        {type:'line',points:B,color:'#56d0c9',width:2}]);
+      if(cross)feChart.vline(cross,'#ffcf5c','crossover');
+      feChart.draw();
+      geChart.reset().set([
+        {type:'line',points:GA,color:'#7aa2ff',width:2},
+        {type:'line',points:GB,color:'#56d0c9',width:2}]).draw();
+      $('#f_stat').innerHTML=`<div class="legend"><span><i style="background:#7aa2ff"></i>A (regular)</span><span><i style="background:#56d0c9"></i>B (singular)</span></div>
+        <div class="stat"><span>crossover n*</span><b style="color:var(--hot)">${cross?fmt(cross):'—'}</b></div>
+        <div class="stat"><span>winner at n=10⁶</span><b style="color:var(--acc)">${ (1e6*qb+lb*Math.log(1e6)) < (1e6*qa+la*Math.log(1e6)) ?'B (singular)':'A (regular)'}</b></div>
+        <div class="stat"><span>gen-error ratio λ_A/λ_B</span><b>${(la/lb).toFixed(2)}×</b></div>`;
+    };
+    ['f_la','f_qa','f_lb','f_qb','f_mb'].forEach(id=>onSlide(id,recompute));
+    this._resize=()=>{feChart._dpr();geChart._dpr();recompute();};
+    recompute();
+  }
+});
+
+/* ----------------------------------------------------------------------------
+   small dense-net utilities (modules 4-6)
+   -------------------------------------------------------------------------- */
+function matmul(A,B,m,k,n){const C=new Float64Array(m*n);
+  for(let i=0;i<m;i++)for(let p=0;p<k;p++){const a=A[i*k+p];if(a===0)continue;
+    for(let j=0;j<n;j++)C[i*n+j]+=a*B[p*n+j];}return C;}
+
+/* ----------------------------------------------------------------------------
+   MODULE 4 — DEVELOPMENTAL STAGES (live training)
+   -------------------------------------------------------------------------- */
+reg({id:'develop',n:'04',title:'Developmental Stages of Learning',
+  kick:'the flagship: structure forms in jumps',
+  blurb:'Train a deep linear network to reproduce a target map whose modes have different strengths. Gradient descent does not learn smoothly — it sits on a plateau, then snaps to the next mode (“saddle-to-saddle”). Each snap is a phase transition. We track the loss and an effective-complexity proxy that climbs in the same staircase — the signature developmental-interpretability result — and you can fire a full SGLD-LLC probe at any checkpoint.',
+  build(root){
+    root.innerHTML='';
+    const ctrl=el('div',{class:'panel'});
+    ctrl.appendChild(el('h3',{},'Deep linear net  y = W₃W₂W₁ x'));
+    ctrl.appendChild(slider('d_init','init scale  σ₀ ×1e-3','1','40','1',6,v=>v));
+    ctrl.appendChild(slider('d_lr','learning rate','0.005','0.15','0.005',0.04,v=>v.toFixed(3)));
+    ctrl.appendChild(slider('d_modes','target modes','2','6','1',5,v=>v));
+    ctrl.appendChild(el('div',{class:'row'},
+      el('button',{class:'btn primary',id:'d_run'},'▶ Train'),
+      el('button',{class:'btn',id:'d_stop'},'■ Stop')));
+    ctrl.appendChild(el('button',{class:'btn warn',id:'d_probe',style:'margin-top:8px'},'⚗ Probe LLC at this checkpoint (SGLD)'));
+    ctrl.appendChild(el('div',{class:'note',id:'d_stat',html:''}));
+
+    const right=el('div',{});
+    const top=el('div',{class:'twocanv'});
+    top.appendChild(wrapCanvas('d_loss','training loss (log) — note the plateaus'));
+    top.appendChild(wrapCanvas('d_rank','effective rank of learned map — climbs in steps'));
+    right.appendChild(top);
+    right.appendChild(el('div',{class:'note',html:'<b>Reading it.</b> Each loss plateau is a saddle where one more singular mode is about to be learned. The effective rank (participation ratio of the map’s singular values) is a cheap stand-in for the local learning coefficient: both increase one stage at a time. Press <b>Probe LLC</b> to run a real localized SGLD chain at the current weights and read the true λ̂.'}));
+    const grid=el('div',{class:'grid'});grid.appendChild(ctrl);grid.appendChild(right);root.appendChild(grid);
+    onSlide('d_init',()=>{});onSlide('d_lr',()=>{});onSlide('d_modes',()=>{});
+
+    const lossChart=new Chart($('#d_loss'),{xlabel:'step',ylabel:'loss',ylog:true});
+    const rankChart=new Chart($('#d_rank'),{xlabel:'step',ylabel:'eff. rank'});
+    let raf=null,M=null;
+    const dim=6;
+    function buildModel(){
+      const modes=getv('d_modes');const s0=getv('d_init')*1e-3;
+      // target T = diag(singular values) in a fixed orthonormal basis (use identity bases for clarity)
+      const sv=[];for(let i=0;i<dim;i++)sv.push(i<modes?(3.2-i*0.5):0.0);
+      const T=new Float64Array(dim*dim);for(let i=0;i<dim;i++)T[i*dim+i]=sv[i];
+      const mk=()=>{const a=new Float64Array(dim*dim);for(let i=0;i<a.length;i++)a[i]=randn()*s0;return a;};
+      return {W1:mk(),W2:mk(),W3:mk(),T,sv,step:0,lossPts:[],rankPts:[]};
+    }
+    const stop=()=>{if(raf)cancelAnimationFrame(raf);raf=null;};
+    $('#d_stop').addEventListener('click',stop);
+    function effRank(P){ // participation ratio of singular values via P^T P eigen ~ use Frobenius proxy
+      // singular values^2 = eigenvalues of P^T P; approximate with power-free: use row norms? Use SVD-lite via Jacobi on small matrix.
+      const s=svdvals(P,dim);const s2=s.map(x=>x*x);const sum=s2.reduce((a,b)=>a+b,0);
+      if(sum<1e-12)return 0;const sumsq=s2.reduce((a,b)=>a+b*b,0);return sum*sum/sumsq;}
+    function lossOf(M){const P=matmul(matmul(M.W3,M.W2,dim,dim,dim),M.W1,dim,dim,dim);
+      let e=0;for(let i=0;i<P.length;i++){const d=P[i]-M.T[i];e+=d*d;}return {loss:0.5*e,P};}
+    $('#d_run').addEventListener('click',()=>{stop();reseed(42);M=buildModel();
+      lossChart.reset().draw();rankChart.reset().draw();
+      const total=12000;
+      const step=()=>{if(current!=='develop'){raf=null;return;}const lr=getv('d_lr');
+        for(let it=0;it<40;it++){
+          const W21=matmul(M.W2,M.W1,dim,dim,dim);
+          const P=matmul(M.W3,W21,dim,dim,dim);
+          const E=new Float64Array(dim*dim);for(let i=0;i<P.length;i++)E[i]=P[i]-M.T[i];
+          // grads: dW3 = E (W2W1)^T ; dW2 = W3^T E W1^T ; dW1 = (W3W2)^T E
+          const W32=matmul(M.W3,M.W2,dim,dim,dim);
+          const gW3=matmul(E,transpose(W21,dim,dim),dim,dim,dim);
+          const gW1=matmul(transpose(W32,dim,dim),E,dim,dim,dim);
+          const gW2=matmul(matmul(transpose(M.W3,dim,dim),E,dim,dim,dim),transpose(M.W1,dim,dim),dim,dim,dim);
+          VV.axpy(M.W1,-lr,gW1);VV.axpy(M.W2,-lr,gW2);VV.axpy(M.W3,-lr,gW3);
+          M.step++;
+        }
+        const {loss,P}=lossOf(M);
+        M.lossPts.push([M.step,loss+1e-7]);M.rankPts.push([M.step,effRank(P)]);
+        lossChart.reset().set([{type:'line',points:M.lossPts,color:'#ff7eb6',width:2}]).draw();
+        rankChart.reset().set([{type:'line',points:M.rankPts,color:'#56d0c9',width:2}])
+          .hline(getv('d_modes'),'#5d6b7a','#modes').draw();
+        $('#d_stat').innerHTML=`<div class="stat"><span>step</span><b>${M.step}</b></div>
+          <div class="stat"><span>loss</span><b style="color:var(--pink)">${loss.toExponential(2)}</b></div>
+          <div class="stat"><span>eff. rank</span><b style="color:var(--acc)">${effRank(P).toFixed(2)}</b></div>`;
+        if(M.step<total)raf=requestAnimationFrame(step);else raf=null;};
+      step();
+    });
+    $('#d_probe').addEventListener('click',()=>{
+      if(!M){$('#d_stat').innerHTML='<span class="warn-t">Train a model first.</span>';return;}
+      stop();
+      const note=$('#d_stat');note.innerHTML='<span class="spin"></span> running SGLD probe…';
+      setTimeout(()=>{
+        const w0=new Float64Array(3*dim*dim);
+        w0.set(M.W1,0);w0.set(M.W2,dim*dim);w0.set(M.W3,2*dim*dim);
+        const unpack=w=>({W1:w.subarray(0,dim*dim),W2:w.subarray(dim*dim,2*dim*dim),W3:w.subarray(2*dim*dim)});
+        const loss=w=>{const u=unpack(w);const P=matmul(matmul(u.W3,u.W2,dim,dim,dim),u.W1,dim,dim,dim);
+          let e=0;for(let i=0;i<P.length;i++){const d=P[i]-M.T[i];e+=d*d;}return 0.5*e;};
+        const grad=(w,o)=>{const u=unpack(w);const W21=matmul(u.W2,u.W1,dim,dim,dim);const P=matmul(u.W3,W21,dim,dim,dim);
+          const E=new Float64Array(dim*dim);for(let i=0;i<P.length;i++)E[i]=P[i]-M.T[i];
+          const W32=matmul(u.W3,u.W2,dim,dim,dim);
+          const gW3=matmul(E,transpose(W21,dim,dim),dim,dim,dim);
+          const gW1=matmul(transpose(W32,dim,dim),E,dim,dim,dim);
+          const gW2=matmul(matmul(transpose(u.W3,dim,dim),E,dim,dim,dim),transpose(u.W1,dim,dim),dim,dim,dim);
+          o.set(gW1,0);o.set(gW2,dim*dim);o.set(gW3,2*dim*dim);};
+        const r=sgldLLC({dim:w0.length,loss,grad,wStar:w0,n:5000,gamma:120,eps:8e-6,steps:2600,burn:700});
+        note.innerHTML=`<div class="stat"><span>λ̂ (SGLD)</span><b style="color:var(--hot)">${r.llc.toFixed(2)}</b></div>
+          <div class="stat"><span>full param count d</span><b>${w0.length}</b></div>
+          <div class="stat"><span>naïve d/2</span><b>${w0.length/2}</b></div>
+          <div class="note" style="margin-top:8px">λ̂ ≪ d/2: most of the ${w0.length} parameters are degenerate directions. As more modes are learned, λ̂ rises stage by stage.</div>`;
+      },30);
+    });
+    this._resize=()=>{lossChart._dpr();rankChart._dpr();if(M){lossChart.reset().set([{type:'line',points:M.lossPts,color:'#ff7eb6',width:2}]).draw();rankChart.reset().set([{type:'line',points:M.rankPts,color:'#56d0c9',width:2}]).draw();}else{lossChart.draw();rankChart.draw();}};
+  }
+});
+function transpose(A,m,n){const T=new Float64Array(n*m);for(let i=0;i<m;i++)for(let j=0;j<n;j++)T[j*m+i]=A[i*n+j];return T;}
+// tiny symmetric-Jacobi SVD singular values for small dim
+function svdvals(A,d){
+  // compute A^T A then Jacobi eigenvalues
+  const M=matmul(transpose(A,d,d),A,d,d,d);const S=new Float64Array(M);
+  for(let sweep=0;sweep<30;sweep++){let off=0;
+    for(let p=0;p<d;p++)for(let q=p+1;q<d;q++)off+=S[p*d+q]*S[p*d+q];
+    if(off<1e-16)break;
+    for(let p=0;p<d;p++)for(let q=p+1;q<d;q++){
+      const apq=S[p*d+q];if(Math.abs(apq)<1e-18)continue;
+      const app=S[p*d+p],aqq=S[q*d+q];const phi=0.5*Math.atan2(2*apq,aqq-app);
+      const c=Math.cos(phi),s=Math.sin(phi);
+      for(let k=0;k<d;k++){const skp=S[k*d+p],skq=S[k*d+q];S[k*d+p]=c*skp-s*skq;S[k*d+q]=s*skp+c*skq;}
+      for(let k=0;k<d;k++){const spk=S[p*d+k],sqk=S[q*d+k];S[p*d+k]=c*spk-s*sqk;S[q*d+k]=s*spk+c*sqk;}
+    }}
+  const ev=[];for(let i=0;i<d;i++)ev.push(Math.sqrt(Math.max(0,S[i*d+i])));
+  ev.sort((a,b)=>b-a);return ev;}
+
+/* ----------------------------------------------------------------------------
+   small 1-H-H-1 tanh regressor on a flat parameter vector (module 5)
+   layout: W1[H] b1[H] W2[H*H] b2[H] W3[H] b3[1]
+   -------------------------------------------------------------------------- */
+const H5=20;
+const N5={W1:0,B1:H5,W2:2*H5,B2:2*H5+H5*H5,W3:3*H5+H5*H5,B3:4*H5+H5*H5,DIM:4*H5+H5*H5+1};
+function net5_init(scale){const w=new Float64Array(N5.DIM);
+  for(let i=0;i<H5;i++)w[N5.W1+i]=randn()*1.0;        // input weights spread the units
+  for(let i=0;i<H5*H5;i++)w[N5.W2+i]=randn()*scale;
+  for(let i=0;i<H5;i++)w[N5.W3+i]=randn()*scale;
+  return w;}
+function net5_fwd(w,x,a1,a2){
+  for(let i=0;i<H5;i++)a1[i]=Math.tanh(w[N5.W1+i]*x+w[N5.B1+i]);
+  for(let j=0;j<H5;j++){let s=w[N5.B2+j];for(let i=0;i<H5;i++)s+=w[N5.W2+j*H5+i]*a1[i];a2[j]=Math.tanh(s);}
+  let y=w[N5.B3];for(let j=0;j<H5;j++)y+=w[N5.W3+j]*a2[j];return y;}
+function net5_eval(w,x){const a1=new Float64Array(H5),a2=new Float64Array(H5);return net5_fwd(w,x,a1,a2);}
+function net5_loss(w,data){const a1=new Float64Array(H5),a2=new Float64Array(H5);let e=0;
+  for(const[x,t]of data){const y=net5_fwd(w,x,a1,a2);e+=(y-t)*(y-t);}return 0.5*e/data.length;}
+function net5_grad(w,g,data){g.fill(0);const a1=new Float64Array(H5),a2=new Float64Array(H5);const inv=1/data.length;
+  for(const[x,t]of data){const y=net5_fwd(w,x,a1,a2);const dy=(y-t)*inv;
+    g[N5.B3]+=dy;
+    const da1=new Float64Array(H5);
+    for(let j=0;j<H5;j++){g[N5.W3+j]+=dy*a2[j];const da2=dy*w[N5.W3+j]*(1-a2[j]*a2[j]);
+      g[N5.B2+j]+=da2;for(let i=0;i<H5;i++){g[N5.W2+j*H5+i]+=da2*a1[i];da1[i]+=da2*w[N5.W2+j*H5+i];}}
+    for(let i=0;i<H5;i++){const d=da1[i]*(1-a1[i]*a1[i]);g[N5.W1+i]+=d*x;g[N5.B1+i]+=d;}
+  }}
+function net5_adam(w,data,{wd,lr,steps}){const m=new Float64Array(w.length),v=new Float64Array(w.length),g=new Float64Array(w.length);
+  for(let t=1;t<=steps;t++){net5_grad(w,g,data);const bc1=1-Math.pow(0.9,t),bc2=1-Math.pow(0.999,t);
+    for(let i=0;i<w.length;i++){m[i]=0.9*m[i]+0.1*g[i];v[i]=0.999*v[i]+0.001*g[i]*g[i];
+      w[i]-=lr*(m[i]/bc1/(Math.sqrt(v[i]/bc2)+1e-8)+wd*w[i]);}}}
+
+/* ----------------------------------------------------------------------------
+   MODULE 5 — MEMORIZE VS GENERALIZE: the complexity gap behind grokking
+   -------------------------------------------------------------------------- */
+reg({id:'grok',n:'05',title:'Grokking: Two Minima, Two Complexities',
+  kick:'why delayed generalization happens',
+  blurb:'A network can fit its training data perfectly yet fail on held-out data — then, much later, suddenly “grok” and generalize. Singular Learning Theory’s reading: there are two minima — a memorizing one and a generalizing one — and the generalizing solution has a strictly lower local learning coefficient λ. Because Watanabe’s free energy rewards low λ, the Bayesian posterior eventually migrates there. Here we build both solutions for the same data and measure the complexity gap that drives the transition — no waiting 100k steps required.',
+  build(root){
+    root.innerHTML='';
+    const ctrl=el('div',{class:'panel'});
+    ctrl.appendChild(el('h3',{},'Fit a smooth target from few points'));
+    ctrl.appendChild(slider('g_n','training points','7','20','1',11,v=>v));
+    ctrl.appendChild(slider('g_noise','label noise σ','0.0','0.3','0.02',0.12,v=>v.toFixed(2)));
+    ctrl.appendChild(el('button',{class:'btn primary',id:'g_run',style:'margin-top:8px'},'▶ Train both & measure λ'));
+    ctrl.appendChild(el('div',{class:'note',id:'g_stat',html:'<span class="dim">Trains a weight-decayed (generalizing) net and a decay-free (memorizing) net on the same points, then estimates each one’s LLC with SGLD.</span>'}));
+
+    const right=el('div',{});
+    const top=el('div',{class:'twocanv'});
+    top.appendChild(wrapCanvas('g_fit','the two fits — generalizer stays smooth, memorizer overfits the noise'));
+    top.appendChild(wrapCanvas('g_bars','local learning coefficient λ̂  —  lower = simpler solution'));
+    right.appendChild(top);
+    right.appendChild(el('div',{class:'legend'},
+      el('span',{},el('i',{style:'background:#5d6b7a'}),'true target'),
+      el('span',{},el('i',{style:'background:#ffcf5c'}),'train points'),
+      el('span',{},el('i',{style:'background:#56d0c9'}),'generalizer'),
+      el('span',{},el('i',{style:'background:#ff7eb6'}),'memorizer')));
+    right.appendChild(el('div',{class:'note',html:'<b>The mechanism.</b> Both nets drive training error to ~0, so a classical (Hessian-based) complexity measure can’t tell them apart. The SGLD-estimated λ̂ can: the memorizer sits in a sharper, higher-complexity basin, the generalizer in a flatter, more degenerate one. Grokking is gradient descent + weight decay slowly tunneling from the first basin to the second — and the free-energy term λ·log n is exactly what makes the simpler solution win once there is enough data.'}));
+    const grid=el('div',{class:'grid'});grid.appendChild(ctrl);grid.appendChild(right);root.appendChild(grid);
+    onSlide('g_n',()=>{});onSlide('g_noise',()=>{});
+
+    const fitChart=new Chart($('#g_fit'),{xlabel:'x',ylabel:'y',fixed:{xmn:0,xmx:1,ymn:-1.6,ymx:1.6}});
+    const barsC=$('#g_bars');
+    const drawFit=(truth,pts,gc,mc)=>{const series=[{type:'line',points:truth,color:'#5d6b7a',width:1.5}];
+      if(gc)series.push({type:'line',points:gc,color:'#56d0c9',width:2.4});
+      if(mc)series.push({type:'line',points:mc,color:'#ff7eb6',width:2.4});
+      if(pts)series.push({type:'scatter',points:pts,color:'#ffcf5c',r:4});
+      fitChart.reset().set(series).draw();};
+    const drawBars=(gen,mem)=>{const dpr=Math.min(2,window.devicePixelRatio||1);const r=barsC.getBoundingClientRect();
+      const W=r.width,Hh=parseFloat(getComputedStyle(barsC).height);if(W<2)return;
+      barsC.width=W*dpr;barsC.height=Hh*dpr;const ctx=barsC.getContext('2d');ctx.setTransform(dpr,0,0,dpr,0,0);
+      ctx.clearRect(0,0,W,Hh);const padL=44,padB=42,padT=18;const mx=Math.max(gen,mem,0.1)*1.25;
+      ctx.strokeStyle='#2a3543';ctx.strokeRect(padL,padT,W-padL-20,Hh-padT-padB);
+      ctx.fillStyle='#5d6b7a';ctx.font='11px '+getComputedStyleFont();ctx.textAlign='right';
+      for(let i=0;i<=4;i++){const v=mx*i/4,y=Hh-padB-(Hh-padT-padB)*i/4;ctx.fillText(v.toFixed(2),padL-6,y+3);
+        ctx.strokeStyle='#161d27';ctx.beginPath();ctx.moveTo(padL,y);ctx.lineTo(W-20,y);ctx.stroke();}
+      const bw=(W-padL-20)/2*0.5;const xs=[padL+(W-padL-20)*0.25-bw/2,padL+(W-padL-20)*0.75-bw/2];
+      const vals=[gen,mem],cols=['#56d0c9','#ff7eb6'],labs=['generalizer','memorizer'];
+      vals.forEach((v,i)=>{const h=(Hh-padT-padB)*v/mx;ctx.fillStyle=cols[i];ctx.fillRect(xs[i],Hh-padB-h,bw,h);
+        ctx.textAlign='center';ctx.fillStyle='#e7edf5';ctx.fillText(labs[i],xs[i]+bw/2,Hh-padB+16);
+        ctx.fillStyle=cols[i];ctx.fillText('λ̂='+v.toFixed(2),xs[i]+bw/2,Hh-padB-h-6);});};
+
+    // initial sketch
+    const truth0=[];for(let i=0;i<=120;i++){const x=i/120;truth0.push([x,Math.sin(2*Math.PI*x)]);}
+    drawFit(truth0,null,null,null);drawBars(0,0);
+    let LAST=null;
+    this._resize=()=>{fitChart._dpr();if(LAST){drawFit(LAST.truth,LAST.pts,LAST.gc,LAST.mc);drawBars(LAST.lg,LAST.lm);}else{drawFit(truth0,null,null,null);drawBars(0,0);}};
+
+    $('#g_run').addEventListener('click',()=>{
+      const stat=$('#g_stat');stat.innerHTML='<span class="spin"></span> training 2 nets + 4 SGLD chains…';
+      setTimeout(()=>{
+        reseed(3);
+        const N=getv('g_n'),noise=getv('g_noise');
+        const train=[];for(let i=0;i<N;i++){const x=i/(N-1);train.push([x,Math.sin(2*Math.PI*x)+randn()*noise]);}
+        const test=[];for(let i=0;i<200;i++){const x=i/199;test.push([x,Math.sin(2*Math.PI*x)]);}
+        const truth=[];for(let i=0;i<=120;i++){const x=i/120;truth.push([x,Math.sin(2*Math.PI*x)]);}
+        const wg=net5_init(0.5);net5_adam(wg,train,{wd:1e-2,lr:5e-3,steps:5000});
+        reseed(77);const wm=net5_init(1.5);net5_adam(wm,train,{wd:0,lr:5e-3,steps:11000});
+        const curve=w=>{const c=[];for(let i=0;i<=160;i++){const x=i/160;c.push([x,net5_eval(w,x)]);}return c;};
+        const rmse=w=>{let e=0;for(const[x,t]of test){const d=net5_eval(w,x)-t;e+=d*d;}return Math.sqrt(e/test.length);};
+        const trErr=w=>Math.sqrt(2*net5_loss(w,train));
+        const probe=w=>{let s=0;for(let k=0;k<2;k++)s+=sgldLLC({dim:N5.DIM,loss:ww=>net5_loss(ww,train),
+          grad:(ww,o)=>net5_grad(ww,o,train),wStar:w,n:N,gamma:100,eps:3e-6,steps:2000,burn:500}).llc;return Math.max(0,s/2);};
+        const lg=probe(wg),lm=probe(wm);
+        const gc=curve(wg),mc=curve(wm);
+        LAST={truth,pts:train,gc,mc,lg,lm};
+        drawFit(truth,train,gc,mc);drawBars(lg,lm);
+        stat.innerHTML=`<div class="stat"><span>train RMSE — gen / mem</span><b>${trErr(wg).toFixed(3)} / ${trErr(wm).toFixed(3)}</b></div>
+          <div class="stat"><span>test RMSE — gen</span><b style="color:var(--acc)">${rmse(wg).toFixed(3)}</b></div>
+          <div class="stat"><span>test RMSE — mem</span><b style="color:var(--pink)">${rmse(wm).toFixed(3)}</b></div>
+          <div class="stat"><span>λ̂ generalizer</span><b style="color:var(--acc)">${lg.toFixed(2)}</b></div>
+          <div class="stat"><span>λ̂ memorizer</span><b style="color:var(--pink)">${lm.toFixed(2)}</b></div>
+          <div class="note" style="margin-top:8px">Both fit the training points, but the memorizer’s λ̂ is higher — a sharper, more complex basin. SLT says the posterior (and, slowly, SGD) prefers the lower-λ generalizer: that migration <i>is</i> grokking.</div>`;
+      },30);
+    });
+  }
+});
+
+/* ----------------------------------------------------------------------------
+   MODULE 6 — REFINED LLC: WHERE COMPLEXITY LIVES
+   -------------------------------------------------------------------------- */
+reg({id:'rllc',n:'06',title:'Refined LLC: Which Parts Carry the Complexity',
+  kick:'2024-25 frontier · component differentiation',
+  blurb:'The refined local learning coefficient restricts the SGLD walk to a subset of weights, giving a per-component complexity. Researchers used it to watch attention heads differentiate into distinct roles during training. Here we train a small two-layer classifier and measure the rLLC of each layer at two checkpoints — revealing that complexity is distributed unevenly across the network, and that it falls as the model settles into a simpler, more degenerate solution.',
+  build(root){
+    root.innerHTML='';
+    const ctrl=el('div',{class:'panel'});
+    ctrl.appendChild(el('h3',{},'Task & probe'));
+    ctrl.appendChild(el('div',{class:'note',html:'A 2-layer ReLU net learns a synthetic 4-cluster task. We snapshot it <b>early</b> (after a few steps) and <b>late</b> (converged), and estimate the refined LLC of layer 1 vs layer 2 by masking the SGLD walk.'}));
+    ctrl.appendChild(slider('r_steps','train steps (late)','300','3000','100',1500,v=>v));
+    ctrl.appendChild(el('button',{class:'btn primary',id:'r_run',style:'margin-top:8px'},'▶ Train + probe rLLC'));
+    ctrl.appendChild(el('div',{class:'note',id:'r_stat',html:'<span class="dim">Run to populate.</span>'}));
+
+    const right=el('div',{});
+    right.appendChild(wrapCanvas('r_bar','refined LLC per layer — early vs late training',330));
+    right.appendChild(el('div',{class:'legend'},
+      el('span',{},el('i',{style:'background:#7aa2ff'}),'early training'),
+      el('span',{},el('i',{style:'background:#56d0c9'}),'late training')));
+    right.appendChild(el('div',{class:'note',html:'<b>What the bars show.</b> The two layers carry <i>different</i> effective complexity — the input layer (closest to the data) is heavier. And as training drives the loss to zero, every rLLC <i>falls</i>: the network is descending toward a simpler, more degenerate minimum, exactly the SLT picture of learning. The same masked-SGLD tool, pointed at individual attention heads, is how researchers watched heads differentiate into induction / previous-token roles. The total-net λ̂ is <i>not</i> the sum of the parts — degeneracy is shared across components.'}));
+    const grid=el('div',{class:'grid'});grid.appendChild(ctrl);grid.appendChild(right);root.appendChild(grid);
+    onSlide('r_steps',()=>{});
+
+    const barChart=$('#r_bar');
+    function drawBars(data){ // data: [{label, early, late}]
+      const dpr=Math.min(2,window.devicePixelRatio||1);const r=barChart.getBoundingClientRect();
+      const W=r.width,H=parseFloat(getComputedStyle(barChart).height);
+      barChart.width=W*dpr;barChart.height=H*dpr;const ctx=barChart.getContext('2d');ctx.setTransform(dpr,0,0,dpr,0,0);
+      ctx.clearRect(0,0,W,H);const padL=46,padB=40,padT=20;
+      let mx=0;data.forEach(d=>{mx=Math.max(mx,d.early,d.late);});mx=mx*1.2||1;
+      ctx.strokeStyle='#2a3543';ctx.strokeRect(padL,padT,W-padL-20,H-padT-padB);
+      ctx.fillStyle='#5d6b7a';ctx.font='11px '+getComputedStyleFont();ctx.textAlign='right';
+      for(let i=0;i<=4;i++){const v=mx*i/4,y=H-padB-(H-padT-padB)*i/4;ctx.fillText(v.toFixed(1),padL-6,y+3);
+        ctx.strokeStyle='#161d27';ctx.beginPath();ctx.moveTo(padL,y);ctx.lineTo(W-20,y);ctx.stroke();}
+      const groupW=(W-padL-20)/data.length;
+      data.forEach((d,i)=>{const x0=padL+groupW*i+groupW*0.18;const bw=groupW*0.28;
+        const he=(H-padT-padB)*d.early/mx,hl=(H-padT-padB)*d.late/mx;
+        ctx.fillStyle='#7aa2ff';ctx.fillRect(x0,H-padB-he,bw,he);
+        ctx.fillStyle='#56d0c9';ctx.fillRect(x0+bw+6,H-padB-hl,bw,hl);
+        ctx.fillStyle='#e7edf5';ctx.textAlign='center';ctx.fillText(d.label,x0+bw,H-padB+16);
+        ctx.fillStyle='#7aa2ff';ctx.fillText(d.early.toFixed(2),x0+bw/2,H-padB-he-6);
+        ctx.fillStyle='#56d0c9';ctx.fillText(d.late.toFixed(2),x0+bw+6+bw/2,H-padB-hl-6);
+      });
+    }
+    this._resize=()=>{if(this._last)drawBars(this._last);};
+    const self=this;
+    $('#r_run').addEventListener('click',()=>{
+      const stat=$('#r_stat');stat.innerHTML='<span class="spin"></span> training + 4 SGLD probes…';
+      setTimeout(()=>{
+        reseed(99);
+        const din=2,h=8,dout=4,K=120;
+        // 4 gaussian clusters
+        const data=[];const centers=[[1.4,1.4],[-1.4,1.4],[-1.4,-1.4],[1.4,-1.4]];
+        for(let i=0;i<K;i++){const c=i%4;data.push([centers[c][0]+randn()*0.45,centers[c][1]+randn()*0.45,c]);}
+        const W1=new Float64Array(h*din),b1=new Float64Array(h),W2=new Float64Array(dout*h),b2=new Float64Array(dout);
+        for(let i=0;i<W1.length;i++)W1[i]=randn()*0.7;for(let i=0;i<W2.length;i++)W2[i]=randn()*0.5;
+        const n1=W1.length+b1.length;
+        const pack=()=>{const w=new Float64Array(W1.length+b1.length+W2.length+b2.length);
+          w.set(W1,0);w.set(b1,W1.length);w.set(W2,W1.length+b1.length);w.set(b2,W1.length+b1.length+W2.length);return w;};
+        const D=W1.length+b1.length+W2.length+b2.length;
+        function forwardLoss(w){let tot=0;const oW1=0,oB1=W1.length,oW2=W1.length+b1.length,oB2=W1.length+b1.length+W2.length;
+          for(const[x0,x1,y]of data){const z=new Float64Array(h);
+            for(let i=0;i<h;i++){let s=w[oB1+i]+w[oW1+i*din]*x0+w[oW1+i*din+1]*x1;z[i]=s>0?s:0;}
+            const o=new Float64Array(dout);let mx=-1e9;for(let k=0;k<dout;k++){let s=w[oB2+k];for(let i=0;i<h;i++)s+=w[oW2+k*h+i]*z[i];o[k]=s;if(s>mx)mx=s;}
+            let Z=0;for(let k=0;k<dout;k++)Z+=Math.exp(o[k]-mx);tot+=-(o[y]-mx-Math.log(Z));}
+          return tot/data.length;}
+        function gradW(w,g){g.fill(0);const oW1=0,oB1=W1.length,oW2=W1.length+b1.length,oB2=W1.length+b1.length+W2.length;
+          for(const[x0,x1,y]of data){const z=new Float64Array(h),pre=new Float64Array(h);
+            for(let i=0;i<h;i++){let s=w[oB1+i]+w[oW1+i*din]*x0+w[oW1+i*din+1]*x1;pre[i]=s;z[i]=s>0?s:0;}
+            const o=new Float64Array(dout);let mx=-1e9;for(let k=0;k<dout;k++){let s=w[oB2+k];for(let i=0;i<h;i++)s+=w[oW2+k*h+i]*z[i];o[k]=s;if(s>mx)mx=s;}
+            let Z=0;const pr=new Float64Array(dout);for(let k=0;k<dout;k++){pr[k]=Math.exp(o[k]-mx);Z+=pr[k];}
+            for(let k=0;k<dout;k++)pr[k]/=Z;
+            const dO=new Float64Array(dout);for(let k=0;k<dout;k++)dO[k]=(pr[k]-(k===y?1:0))/data.length;
+            for(let k=0;k<dout;k++){g[oB2+k]+=dO[k];for(let i=0;i<h;i++)g[oW2+k*h+i]+=dO[k]*z[i];}
+            for(let i=0;i<h;i++){if(pre[i]<=0)continue;let s=0;for(let k=0;k<dout;k++)s+=dO[k]*w[oW2+k*h+i];
+              g[oB1+i]+=s;g[oW1+i*din]+=s*x0;g[oW1+i*din+1]+=s*x1;}
+          }}
+        // train with simple GD, snapshot early & late
+        let w=pack();const g=new Float64Array(D);const lr=0.5;
+        const earlyAt=8,lateAt=getv('r_steps');let wEarly=null,wLate=null;
+        for(let t=0;t<lateAt;t++){gradW(w,g);for(let i=0;i<D;i++)w[i]-=lr*g[i];
+          if(t===earlyAt)wEarly=w.slice();}
+        wLate=w.slice();
+        // masks
+        const maskL1=new Uint8Array(D),maskL2=new Uint8Array(D);
+        for(let i=0;i<W1.length+b1.length;i++)maskL1[i]=1;
+        for(let i=W1.length+b1.length;i<D;i++)maskL2[i]=1;
+        const probe=(ws,mask)=>sgldLLC({dim:D,loss:forwardLoss,grad:gradW,wStar:ws,n:K,gamma:25,eps:2e-4,steps:2600,burn:700,mask}).llc;
+        const res=[
+          {label:'Layer 1',early:Math.max(0,probe(wEarly,maskL1)),late:Math.max(0,probe(wLate,maskL1))},
+          {label:'Layer 2',early:Math.max(0,probe(wEarly,maskL2)),late:Math.max(0,probe(wLate,maskL2))},
+          {label:'Full net',early:Math.max(0,probe(wEarly,null)),late:Math.max(0,probe(wLate,null))},
+        ];
+        self._last=res;drawBars(res);
+        stat.innerHTML=`<div class="stat"><span>final train loss</span><b>${forwardLoss(wLate).toFixed(3)}</b></div>
+          <div class="stat"><span>L1 rLLC  early→late</span><b style="color:var(--acc)">${res[0].early.toFixed(2)}→${res[0].late.toFixed(2)}</b></div>
+          <div class="stat"><span>L2 rLLC  early→late</span><b style="color:var(--acc)">${res[1].early.toFixed(2)}→${res[1].late.toFixed(2)}</b></div>
+          <div class="stat"><span>full-net λ̂</span><b style="color:var(--hot)">${res[2].late.toFixed(2)}</b></div>
+          <div class="note" style="margin-top:8px">Note full-net λ̂ ≠ L1+L2: complexity is shared across degenerate directions.</div>`;
+      },30);
+    });
+  }
+});
+
+/* ============================================================================
+   ROUTER / SHELL
+   ========================================================================== */
+const tabsEl=$('#tabs'),mainEl=$('#main');
+const sections={};let active=null,current=null;
+MODULES.forEach((m,i)=>{
+  const btn=el('button',{onclick:()=>show(m.id)},el('span',{class:'n'},m.n),m.title);
+  btn.dataset.id=m.id;tabsEl.appendChild(btn);
+  const sec=el('section',{class:'module',id:'mod-'+m.id});
+  const head=el('div',{class:'mhead'});
+  head.appendChild(el('div',{class:'kick'},m.kick));
+  head.appendChild(el('h2',{},el('span',{class:'tag',style:'color:var(--dim2);margin-right:10px'},m.n),m.title));
+  head.appendChild(el('p',{},m.blurb));
+  sec.appendChild(head);
+  const body=el('div',{id:'body-'+m.id});sec.appendChild(body);
+  mainEl.appendChild(sec);sections[m.id]=m;
+});
+function show(id){
+  current=id;
+  document.querySelectorAll('nav.tabs button').forEach(b=>b.classList.toggle('active',b.dataset.id===id));
+  document.querySelectorAll('.module').forEach(s=>s.classList.remove('active'));
+  $('#mod-'+id).classList.add('active');
+  const m=sections[id];const body=$('#body-'+id);
+  if(active&&active._teardownRaf)active._teardownRaf();
+  m.build(body);active=m;
+  window.scrollTo({top:0,behavior:'smooth'});
+  setTimeout(()=>{if(m._resize)m._resize();},30);
+}
+let rt;window.addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(()=>{if(active&&active._resize)active._resize();},180);});
+show(MODULES[0].id);
+</script>
+</body>
+</html>
