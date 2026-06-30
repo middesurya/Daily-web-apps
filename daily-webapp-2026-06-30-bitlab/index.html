@@ -1,0 +1,1319 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>BitLab — Extreme Quantization &amp; Low-Bit LLM Laboratory</title>
+<meta name="description" content="Interactive laboratory for extreme LLM quantization: ternary BitNet b1.58 trained live in your browser, outlier features, GPTQ/AWQ, NVFP4 microscaling, and the precision Pareto frontier. Zero dependencies." />
+<style>
+  :root{
+    --bg:#0a0c10; --bg2:#0e1117; --panel:#11151c; --panel2:#161b24;
+    --line:#222a36; --line2:#2c3645;
+    --txt:#d6dde8; --mut:#8a94a6; --dim:#5c6675;
+    --accent:#4fd1c5; --accent2:#7c83ff; --hot:#ff6b6b; --warm:#ffb454;
+    --good:#4ade80; --bad:#f87171; --fp16:#7c83ff; --int8:#4fd1c5;
+    --int4:#ffb454; --tern:#ff6b6b; --bin:#f472b6;
+    --mono:"SF Mono",ui-monospace,"JetBrains Mono",Menlo,Consolas,monospace;
+    --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,sans-serif;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--txt);font-family:var(--sans);
+    -webkit-font-smoothing:antialiased;line-height:1.5}
+  a{color:var(--accent)}
+  .wrap{max-width:1180px;margin:0 auto;padding:0 20px}
+  header.top{border-bottom:1px solid var(--line);background:
+    radial-gradient(1200px 300px at 70% -180px,rgba(124,131,255,.16),transparent 60%),
+    radial-gradient(900px 280px at 10% -160px,rgba(79,209,197,.12),transparent 60%),
+    var(--bg2);}
+  .brand{display:flex;align-items:baseline;gap:14px;padding:30px 0 8px;flex-wrap:wrap}
+  .logo{font-family:var(--mono);font-weight:700;font-size:30px;letter-spacing:-.5px}
+  .logo .b{color:var(--accent)} .logo .l{color:var(--accent2)}
+  .tagline{color:var(--mut);font-size:14.5px;max-width:760px;padding-bottom:18px}
+  .tagline b{color:var(--txt);font-weight:600}
+  .bitbar{display:flex;gap:0;height:8px;border-radius:4px;overflow:hidden;margin:2px 0 22px;border:1px solid var(--line)}
+  .bitbar span{flex:1}
+  nav.tabs{display:flex;flex-wrap:wrap;gap:6px;border-bottom:1px solid var(--line);
+    position:sticky;top:0;background:rgba(10,12,16,.92);backdrop-filter:blur(8px);z-index:30;padding:8px 0}
+  nav.tabs button{font-family:var(--mono);font-size:12.5px;background:transparent;color:var(--mut);
+    border:1px solid transparent;border-radius:8px;padding:8px 12px;cursor:pointer;transition:.15s;white-space:nowrap}
+  nav.tabs button:hover{color:var(--txt);background:var(--panel)}
+  nav.tabs button.active{color:var(--bg);background:var(--accent);font-weight:600}
+  nav.tabs button .n{opacity:.55;margin-right:6px}
+  section.mod{display:none;padding:26px 0 60px;animation:fade .25s ease}
+  section.mod.active{display:block}
+  @keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+  h2.modh{font-size:22px;margin:6px 0 4px;letter-spacing:-.3px}
+  h2.modh .tag{font-family:var(--mono);font-size:11px;color:var(--accent);border:1px solid var(--line2);
+    border-radius:20px;padding:3px 9px;vertical-align:middle;margin-left:10px;font-weight:500}
+  .lede{color:var(--mut);font-size:14.5px;max-width:820px;margin:0 0 18px}
+  .lede b{color:var(--txt)}
+  .grid{display:grid;grid-template-columns:1fr 330px;gap:18px;align-items:start}
+  @media(max-width:880px){.grid{grid-template-columns:1fr}}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px}
+  .panel.viz{padding:12px;min-height:120px}
+  canvas{display:block;width:100%;border-radius:8px;background:var(--bg2)}
+  .ctrl{margin-bottom:15px}
+  .ctrl:last-child{margin-bottom:0}
+  .ctrl label{display:flex;justify-content:space-between;font-family:var(--mono);font-size:12px;
+    color:var(--mut);margin-bottom:7px}
+  .ctrl label .v{color:var(--accent);font-weight:600}
+  input[type=range]{-webkit-appearance:none;width:100%;height:4px;border-radius:3px;
+    background:var(--line2);outline:none}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:15px;height:15px;border-radius:50%;
+    background:var(--accent);cursor:pointer;border:2px solid var(--bg)}
+  input[type=range]::-moz-range-thumb{width:15px;height:15px;border-radius:50%;background:var(--accent);
+    cursor:pointer;border:2px solid var(--bg)}
+  .segs{display:flex;flex-wrap:wrap;gap:5px}
+  .segs button{flex:1;min-width:60px;font-family:var(--mono);font-size:11.5px;background:var(--panel2);
+    color:var(--mut);border:1px solid var(--line);border-radius:7px;padding:7px 6px;cursor:pointer;transition:.12s}
+  .segs button:hover{color:var(--txt);border-color:var(--line2)}
+  .segs button.on{background:var(--accent);color:var(--bg);border-color:var(--accent);font-weight:600}
+  button.act{width:100%;font-family:var(--mono);font-size:13px;font-weight:600;background:var(--accent2);
+    color:#fff;border:none;border-radius:8px;padding:11px;cursor:pointer;transition:.15s}
+  button.act:hover{filter:brightness(1.12)} button.act:disabled{opacity:.45;cursor:not-allowed}
+  button.act.ghost{background:var(--panel2);color:var(--txt);border:1px solid var(--line2)}
+  .stat{display:flex;justify-content:space-between;align-items:baseline;font-family:var(--mono);
+    font-size:12.5px;padding:7px 0;border-bottom:1px dashed var(--line)}
+  .stat:last-child{border-bottom:none}
+  .stat .k{color:var(--mut)} .stat .val{color:var(--txt);font-weight:600}
+  .stat .val.big{font-size:16px}
+  .pill{font-family:var(--mono);font-size:11px;padding:2px 7px;border-radius:5px;font-weight:600}
+  .note{font-size:13px;color:var(--mut);background:var(--panel2);border-left:3px solid var(--accent);
+    border-radius:0 8px 8px 0;padding:12px 14px;margin-top:16px;line-height:1.55}
+  .note b{color:var(--txt)} .note.alt{border-left-color:var(--warm)}
+  .note.sci{border-left-color:var(--accent2)}
+  .legend{display:flex;flex-wrap:wrap;gap:14px;font-family:var(--mono);font-size:11.5px;color:var(--mut);margin-top:10px}
+  .legend i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+  .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px;margin-bottom:14px}
+  .kpi{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:11px 12px}
+  .kpi .lab{font-family:var(--mono);font-size:10.5px;color:var(--dim);text-transform:uppercase;letter-spacing:.5px}
+  .kpi .num{font-family:var(--mono);font-size:21px;font-weight:700;margin-top:3px}
+  .eq{font-family:var(--mono);font-size:12.5px;color:var(--accent);background:var(--bg2);
+    border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin:12px 0;overflow-x:auto}
+  table.cmp{width:100%;border-collapse:collapse;font-family:var(--mono);font-size:12px}
+  table.cmp th,table.cmp td{text-align:left;padding:8px 9px;border-bottom:1px solid var(--line)}
+  table.cmp th{color:var(--dim);font-weight:500;text-transform:uppercase;font-size:10.5px;letter-spacing:.4px}
+  table.cmp td.num{text-align:right;color:var(--txt)}
+  .winrow{background:rgba(79,209,197,.07)}
+  footer{border-top:1px solid var(--line);padding:28px 0 50px;color:var(--dim);font-size:13px}
+  footer a{color:var(--mut)}
+  .refs{font-size:12.5px;color:var(--dim);line-height:1.8;margin-top:8px}
+  .small{font-size:12px;color:var(--dim);font-family:var(--mono)}
+  .row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  @media(max-width:520px){.row2{grid-template-columns:1fr}}
+  .badge{display:inline-block;font-family:var(--mono);font-size:10.5px;color:var(--warm);
+    border:1px solid var(--line2);border-radius:5px;padding:2px 7px;margin-right:6px}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <div class="brand">
+      <div class="logo"><span class="b">Bit</span><span class="l">Lab</span></div>
+      <div class="tagline" style="padding-bottom:4px">
+        <b>Extreme quantization &amp; low-bit LLM laboratory.</b> The frontier of AI in 2026 isn't only bigger models — it's
+        <b>fewer bits</b>. Train a real ternary <span class="badge">BitNet b1.58</span> network live in your browser, watch outlier
+        features break naïve INT8, run <b>GPTQ</b> and <b>AWQ</b> for real, dissect <b>NVFP4</b> microscaling, and price the
+        precision&nbsp;&times;&nbsp;memory&nbsp;&times;&nbsp;energy Pareto. Zero dependencies, all computation on-device.
+      </div>
+    </div>
+    <div class="bitbar" title="16 → 8 → 4 → 1.58 → 1 bits per weight">
+      <span style="background:var(--fp16)"></span><span style="background:var(--int8)"></span>
+      <span style="background:var(--int4)"></span><span style="background:var(--tern)"></span>
+      <span style="background:var(--bin)"></span>
+    </div>
+    <nav class="tabs" id="tabs">
+      <button data-t="m1" class="active"><span class="n">01</span>Quantizer Bench</button>
+      <button data-t="m2"><span class="n">02</span>BitNet b1.58 Trainer</button>
+      <button data-t="m3"><span class="n">03</span>Outlier Features</button>
+      <button data-t="m4"><span class="n">04</span>PTQ Arena · GPTQ/AWQ</button>
+      <button data-t="m5"><span class="n">05</span>NVFP4 Microscaling</button>
+      <button data-t="m6"><span class="n">06</span>Precision Pareto</button>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <!-- ================= MODULE 1 ================= -->
+  <section class="mod active" id="m1">
+    <h2 class="modh">The Quantizer Bench <span class="tag">core operation</span></h2>
+    <p class="lede">Every low-bit scheme starts here: take a matrix of real-valued weights and squeeze each number onto a
+      tiny <b>grid of representable levels</b>. Pick a format and watch the rounding happen — the histogram collapses onto
+      discrete spikes, and the <b>quantization error</b> is the price of the bits you saved. This is the atom every later
+      module is built from.</p>
+    <div class="grid">
+      <div class="panel viz">
+        <canvas id="m1c" height="430"></canvas>
+        <div class="legend">
+          <span><i style="background:var(--dim)"></i>FP32 weight</span>
+          <span><i style="background:var(--accent)"></i>quantized Ŵ</span>
+          <span><i style="background:var(--hot);opacity:.7"></i>error |w−ŵ|</span>
+          <span><i style="background:var(--warm)"></i>grid level</span>
+        </div>
+      </div>
+      <div>
+        <div class="panel">
+          <div class="ctrl">
+            <label>Format <span class="v" id="m1fmtL">INT4 symmetric</span></label>
+            <div class="segs" id="m1fmt">
+              <button data-f="int8">INT8</button>
+              <button data-f="int4" class="on">INT4</button>
+              <button data-f="int2">INT2</button>
+              <button data-f="tern">Ternary</button>
+              <button data-f="bin">Binary</button>
+            </div>
+          </div>
+          <div class="ctrl">
+            <label>Weight distribution <span class="v" id="m1distL">Gaussian</span></label>
+            <div class="segs" id="m1dist">
+              <button data-d="gauss" class="on">Gaussian</button>
+              <button data-d="heavy">Heavy-tail</button>
+              <button data-d="bimod">Bimodal</button>
+            </div>
+          </div>
+          <div class="ctrl">
+            <label>Weights N <span class="v" id="m1nL">512</span></label>
+            <input type="range" id="m1n" min="64" max="2048" step="64" value="512">
+          </div>
+          <button class="act ghost" id="m1re">↻ Resample weights</button>
+        </div>
+        <div class="panel" style="margin-top:14px">
+          <div class="stat"><span class="k">bits / weight</span><span class="val big" id="m1bits">4.00</span></div>
+          <div class="stat"><span class="k">levels</span><span class="val" id="m1lv">15</span></div>
+          <div class="stat"><span class="k">scale (Δ)</span><span class="val" id="m1sc">—</span></div>
+          <div class="stat"><span class="k">quant error (RMSE)</span><span class="val" id="m1err">—</span></div>
+          <div class="stat"><span class="k">SQNR</span><span class="val" id="m1snr">—</span></div>
+          <div class="stat"><span class="k">compression vs FP32</span><span class="val" id="m1cx">8×</span></div>
+        </div>
+      </div>
+    </div>
+    <div class="eq" id="m1eq">Δ = max(|W|)/7&nbsp;&nbsp;·&nbsp;&nbsp;Ŵ = Δ · clamp(round(W/Δ), −7, +7)</div>
+    <div class="note sci"><b>Read it:</b> symmetric integer formats spread <code>2ᵇ−1</code> evenly-spaced levels across
+      <code>±max|W|</code>. <b>Ternary</b> (BitNet's trick) instead uses the <b>absmean</b> scale γ = mean(|W|) and rounds to
+      just {−1, 0, +1} — that single zero level is what lets a 1.58-bit weight still represent "off". Notice how a
+      <b>heavy-tailed</b> distribution wrecks low-bit error: one giant weight stretches Δ and starves everything else of
+      precision. That failure mode is exactly what Module 03 is about.</div>
+  </section>
+
+  <!-- ================= MODULE 2 ================= -->
+  <section class="mod" id="m2">
+    <h2 class="modh">BitNet b1.58 — train a ternary net, live <span class="tag">real QAT in your browser</span></h2>
+    <p class="lede">The headline claim of the <b>1-bit era</b>: you can train a network whose weights are only {−1, 0, +1} and
+      still match a full-precision model. Here it's real — two MLPs train <b>simultaneously</b> on the same task by manual
+      backprop: an <b>FP32</b> baseline and a <b>ternary</b> net using the straight-through estimator (forward through the
+      quantizer, gradients flow to a latent shadow weight). Watch the ternary weights crystallize onto three spikes while the
+      decision boundary keeps up.</p>
+    <div class="grid">
+      <div class="panel viz">
+        <canvas id="m2c" height="430"></canvas>
+        <div class="legend">
+          <span><i style="background:var(--accent2)"></i>FP32 loss</span>
+          <span><i style="background:var(--hot)"></i>Ternary loss</span>
+          <span><i style="background:var(--good)"></i>class A</span>
+          <span><i style="background:var(--warm)"></i>class B</span>
+        </div>
+      </div>
+      <div>
+        <div class="panel">
+          <div class="ctrl">
+            <label>Task <span class="v" id="m2taskL">two moons</span></label>
+            <div class="segs" id="m2task">
+              <button data-k="moons" class="on">Moons</button>
+              <button data-k="spiral">Spiral</button>
+              <button data-k="circle">Circles</button>
+              <button data-k="xor">XOR</button>
+            </div>
+          </div>
+          <div class="ctrl">
+            <label>Hidden width <span class="v" id="m2hL">24</span></label>
+            <input type="range" id="m2h" min="8" max="48" step="4" value="24">
+          </div>
+          <div class="ctrl">
+            <label>Activation bits <span class="v" id="m2aL">8-bit (W1.58A8)</span></label>
+            <div class="segs" id="m2a">
+              <button data-b="0" class="on">A8</button>
+              <button data-b="1">A∞ (FP)</button>
+            </div>
+          </div>
+          <div class="ctrl">
+            <label>Learning rate <span class="v" id="m2lrL">0.05</span></label>
+            <input type="range" id="m2lr" min="-2.3" max="-0.7" step="0.05" value="-1.3">
+          </div>
+          <div class="row2">
+            <button class="act" id="m2run">▶ Train both</button>
+            <button class="act ghost" id="m2reset">↻ Reset</button>
+          </div>
+        </div>
+        <div class="panel" style="margin-top:14px">
+          <div class="stat"><span class="k">epoch</span><span class="val" id="m2ep">0</span></div>
+          <div class="stat"><span class="k"><span class="pill" style="background:rgba(124,131,255,.2);color:#aeb4ff">FP32</span> acc</span><span class="val" id="m2af">—</span></div>
+          <div class="stat"><span class="k"><span class="pill" style="background:rgba(255,107,107,.2);color:#ff9a9a">1.58b</span> acc</span><span class="val" id="m2at">—</span></div>
+          <div class="stat"><span class="k">acc gap</span><span class="val" id="m2gap">—</span></div>
+          <div class="stat"><span class="k">model size (ternary)</span><span class="val" id="m2sz">—</span></div>
+        </div>
+      </div>
+    </div>
+    <div class="note"><b>The STE trick:</b> the forward pass computes <code>ŵ = ternary(w)</code> (absmean, per layer), but the
+      backward pass pretends the quantizer was the identity, so the gradient updates a hidden <i>latent</i> weight that drifts
+      smoothly. At inference you throw the latents away and keep only the ternary signs + one scale per layer. With
+      <b>A8</b> on, activations are quantized to 8 bits per forward pass too — the true <b>W1.58A8</b> recipe from Microsoft's
+      BitNet. Try XOR with width 8: the ternary net struggles, then watch a wider net recover — capacity buys back the bits.</div>
+  </section>
+
+  <!-- ================= MODULE 3 ================= -->
+  <section class="mod" id="m3">
+    <h2 class="modh">Outlier Features — why naïve INT8 breaks <span class="tag">LLM.int8()</span></h2>
+    <p class="lede">Scaling up surfaced a surprise: in large transformers, a <b>handful of feature dimensions</b> develop
+      enormous activations — 10–100× everything else. Quantize the whole tensor with one scale and those outliers stretch the
+      range until every normal value rounds to near-zero garbage. The fix (Dettmers' <b>LLM.int8()</b>): split the matrix —
+      keep the few outlier columns in <b>FP16</b>, quantize the rest in INT8. Drag the outlier magnitude and watch the error
+      explode, then get rescued.</p>
+    <div class="grid">
+      <div class="panel viz">
+        <canvas id="m3c" height="440"></canvas>
+        <div class="legend">
+          <span><i style="background:var(--int8)"></i>normal channel</span>
+          <span><i style="background:var(--hot)"></i>outlier channel</span>
+          <span><i style="background:var(--warm)"></i>kept in FP16</span>
+        </div>
+      </div>
+      <div>
+        <div class="panel">
+          <div class="ctrl">
+            <label>Outlier magnitude <span class="v" id="m3magL">25×</span></label>
+            <input type="range" id="m3mag" min="1" max="80" step="1" value="25">
+          </div>
+          <div class="ctrl">
+            <label># outlier channels <span class="v" id="m3ncL">3</span></label>
+            <input type="range" id="m3nc" min="0" max="8" step="1" value="3">
+          </div>
+          <div class="ctrl">
+            <label>Method <span class="v" id="m3mL">mixed INT8 + FP16</span></label>
+            <div class="segs" id="m3m">
+              <button data-m="naive">Naïve INT8</button>
+              <button data-m="mixed" class="on">Mixed (LLM.int8)</button>
+            </div>
+          </div>
+          <div class="ctrl">
+            <label>Outlier threshold α <span class="v" id="m3thL">6.0</span></label>
+            <input type="range" id="m3th" min="2" max="20" step="0.5" value="6">
+          </div>
+        </div>
+        <div class="panel" style="margin-top:14px">
+          <div class="stat"><span class="k">channels detected</span><span class="val" id="m3det">—</span></div>
+          <div class="stat"><span class="k">naïve INT8 error</span><span class="val" id="m3en" style="color:var(--bad)">—</span></div>
+          <div class="stat"><span class="k">mixed error</span><span class="val" id="m3em" style="color:var(--good)">—</span></div>
+          <div class="stat"><span class="k">error reduction</span><span class="val big" id="m3red">—</span></div>
+          <div class="stat"><span class="k">memory overhead</span><span class="val" id="m3ov">—</span></div>
+        </div>
+      </div>
+    </div>
+    <div class="note alt"><b>The emergent threshold:</b> outlier features appear sharply once models pass ~6.7B parameters,
+      and they're <i>systematic</i> — the same dimensions, across tokens. LLM.int8() keeps any column whose max activation
+      exceeds α and routes it through FP16; the &lt;1% of FP16 weight costs almost nothing but recovers nearly all the
+      accuracy. Set <b>method = Naïve</b> and crank the magnitude to feel why frontier inference can't just round everything.</div>
+  </section>
+
+  <!-- ================= MODULE 4 ================= -->
+  <section class="mod" id="m4">
+    <h2 class="modh">PTQ Arena — RTN vs GPTQ vs AWQ <span class="tag">real solvers</span></h2>
+    <p class="lede">Post-training quantization takes a <b>trained</b> weight matrix and compresses it with no retraining — the
+      workhorse of every "INT4 GGUF" you've downloaded. But <i>how</i> you round matters enormously. This arena runs three real
+      algorithms on the same layer <code>Y = W·X</code> and scores them on output error: dumb <b>RTN</b> (round-to-nearest),
+      <b>GPTQ</b> (greedy error-feedback using the activation Hessian), and <b>AWQ</b> (scale salient channels before
+      rounding). Watch GPTQ and AWQ claw back accuracy RTN throws away.</p>
+    <div class="grid">
+      <div class="panel viz">
+        <canvas id="m4c" height="300"></canvas>
+        <table class="cmp" id="m4tbl" style="margin-top:14px">
+          <thead><tr><th>Method</th><th>idea</th><th style="text-align:right">output err</th><th style="text-align:right">vs RTN</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <div>
+        <div class="panel">
+          <div class="ctrl">
+            <label>Target bits <span class="v" id="m4bL">4-bit (INT4)</span></label>
+            <div class="segs" id="m4b">
+              <button data-b="4" class="on">INT4</button>
+              <button data-b="3">INT3</button>
+              <button data-b="2">INT2</button>
+            </div>
+          </div>
+          <div class="ctrl">
+            <label>Layer size (in=out) <span class="v" id="m4szL">16</span></label>
+            <input type="range" id="m4sz" min="8" max="32" step="4" value="16">
+          </div>
+          <div class="ctrl">
+            <label>Activation outlier skew <span class="v" id="m4skL">3.0</span></label>
+            <input type="range" id="m4sk" min="0" max="8" step="0.5" value="3">
+          </div>
+          <div class="ctrl">
+            <label>GPTQ damping λ <span class="v" id="m4dL">0.01</span></label>
+            <input type="range" id="m4d" min="-3" max="-0.5" step="0.1" value="-2">
+          </div>
+          <button class="act" id="m4run">⚙ Run all three</button>
+          <button class="act ghost" id="m4re" style="margin-top:8px">↻ New layer</button>
+        </div>
+        <div class="panel" style="margin-top:14px">
+          <div class="stat"><span class="k">AWQ best α</span><span class="val" id="m4awa">—</span></div>
+          <div class="stat"><span class="k">winner</span><span class="val" id="m4win">—</span></div>
+          <div class="small" style="margin-top:8px">Error = ‖Ŵ·X − W·X‖<sub>F</sub> / ‖W·X‖<sub>F</sub> on held-out activations.</div>
+        </div>
+      </div>
+    </div>
+    <div class="note sci"><b>Why GPTQ wins:</b> rounding a weight introduces an error; GPTQ uses the inverse activation
+      Hessian <code>H⁻¹ = (XXᵀ)⁻¹</code> to <i>compensate</i> the not-yet-quantized weights for that error, column by column —
+      so mistakes cancel instead of accumulate. <b>AWQ</b> takes a different bet: the channels with the largest activations
+      matter most, so scale them <i>up</i> before rounding (and divide X down to keep the product fixed), spending precision
+      where it counts. Both beat RTN; which wins depends on how skewed the activations are — slide the skew and find out.</div>
+  </section>
+
+  <!-- ================= MODULE 5 ================= -->
+  <section class="mod" id="m5">
+    <h2 class="modh">NVFP4 Microscaling — the Blackwell format <span class="tag">2026 frontier</span></h2>
+    <p class="lede">NVIDIA's <b>NVFP4</b> is how 4-bit went mainstream: each value is a tiny <b>E2M1</b> float (1 sign · 2 exp · 1
+      mantissa → magnitudes {0,½,1,1½,2,3,4,6}), but the magic is <b>two-level scaling</b> — an FP8 (E4M3) scale per 16-value
+      <b>block</b> on top of one FP32 tensor scale. Local scales mean one outlier block can't starve its neighbours. Compare
+      naïve per-tensor INT4, block INT4, and full NVFP4 on a tensor with uneven block magnitudes.</p>
+    <div class="grid">
+      <div class="panel viz">
+        <canvas id="m5c" height="440"></canvas>
+        <div class="legend">
+          <span><i style="background:var(--int4)"></i>per-tensor INT4</span>
+          <span><i style="background:var(--accent)"></i>NVFP4 (block FP8 scale)</span>
+          <span><i style="background:var(--dim)"></i>original</span>
+        </div>
+      </div>
+      <div>
+        <div class="panel">
+          <div class="ctrl">
+            <label>Block size <span class="v" id="m5bsL">16</span></label>
+            <div class="segs" id="m5bs">
+              <button data-b="8">8</button>
+              <button data-b="16" class="on">16</button>
+              <button data-b="32">32</button>
+            </div>
+          </div>
+          <div class="ctrl">
+            <label>Block magnitude spread <span class="v" id="m5spL">8×</span></label>
+            <input type="range" id="m5sp" min="1" max="40" step="1" value="8">
+          </div>
+          <div class="ctrl">
+            <label># blocks <span class="v" id="m5nbL">8</span></label>
+            <input type="range" id="m5nb" min="3" max="16" step="1" value="8">
+          </div>
+          <div class="ctrl">
+            <label>Scale precision <span class="v" id="m5scL">FP8 E4M3</span></label>
+            <div class="segs" id="m5sc">
+              <button data-s="pow2">pow-2 (MXFP4)</button>
+              <button data-s="fp8" class="on">FP8 (NVFP4)</button>
+            </div>
+          </div>
+        </div>
+        <div class="panel" style="margin-top:14px">
+          <div class="stat"><span class="k">per-tensor INT4 err</span><span class="val" id="m5e0" style="color:var(--bad)">—</span></div>
+          <div class="stat"><span class="k">block INT4 err</span><span class="val" id="m5e1" style="color:var(--warm)">—</span></div>
+          <div class="stat"><span class="k">NVFP4 err</span><span class="val" id="m5e2" style="color:var(--good)">—</span></div>
+          <div class="stat"><span class="k">effective bits/wt</span><span class="val" id="m5eb">4.25</span></div>
+          <div class="stat"><span class="k">vs FP16 memory</span><span class="val big" id="m5mem">3.5×</span></div>
+        </div>
+      </div>
+    </div>
+    <div class="eq">NVFP4: &nbsp; ŵ = s<sub>tensor</sub><sup>FP32</sup> · s<sub>block</sub><sup>FP8</sup> · q<sup>E2M1</sup>
+      &nbsp;&nbsp;(16 values share one block scale)</div>
+    <div class="note"><b>Why two levels?</b> A single FP32 tensor scale can't track local dynamic range; a per-block scale can,
+      but if that scale is just a power-of-two (the older <b>MXFP4</b> / OCP-microscaling design) you lose precision rounding the
+      scale itself. NVFP4 stores the block scale as a real <b>FP8</b> number — finer scale granularity — and reportedly lands
+      within ~1% of FP8 accuracy at <b>2.3× the throughput of INT4</b> on Blackwell. Flip the scale precision toggle to see the
+      pow-2 penalty appear.</div>
+  </section>
+
+  <!-- ================= MODULE 6 ================= -->
+  <section class="mod" id="m6">
+    <h2 class="modh">The Precision Pareto — what fits, what costs <span class="tag">deployment economics</span></h2>
+    <p class="lede">All of this is in service of one question Bay Area inference teams ask daily: <b>can I serve this model, and
+      what does each bit cost me?</b> Dial in a model size and a GPU, and BitLab prices every format — memory footprint, GPUs
+      required, relative energy, and an accuracy estimate — onto the <b>precision Pareto frontier</b>. The dashed line is the
+      memory of your chosen GPU: anything above it doesn't fit.</p>
+    <div class="kpis">
+      <div class="kpi"><div class="lab">model</div><div class="num" id="m6pp" style="color:var(--accent)">70B</div></div>
+      <div class="kpi"><div class="lab">format</div><div class="num" id="m6fmt" style="color:var(--int4)">INT4</div></div>
+      <div class="kpi"><div class="lab">weights</div><div class="num" id="m6mem">35 GB</div></div>
+      <div class="kpi"><div class="lab">GPUs</div><div class="num" id="m6gpu" style="color:var(--good)">1</div></div>
+      <div class="kpi"><div class="lab">rel. energy</div><div class="num" id="m6en" style="color:var(--warm)">—</div></div>
+      <div class="kpi"><div class="lab">est. accuracy</div><div class="num" id="m6acc">—</div></div>
+    </div>
+    <div class="grid">
+      <div class="panel viz">
+        <canvas id="m6c" height="380"></canvas>
+        <div class="small" style="margin-top:8px;text-align:center">memory (log) ↓ &nbsp;·&nbsp; accuracy retention ↑ &nbsp;·&nbsp; dashed = GPU capacity · star = your pick</div>
+      </div>
+      <div>
+        <div class="panel">
+          <div class="ctrl">
+            <label>Model parameters <span class="v" id="m6pL">70 B</span></label>
+            <input type="range" id="m6p" min="1" max="671" step="1" value="70">
+          </div>
+          <div class="ctrl">
+            <label>Format <span class="v" id="m6fL">INT4</span></label>
+            <div class="segs" id="m6f">
+              <button data-f="fp16">FP16</button>
+              <button data-f="fp8">FP8</button>
+              <button data-f="nvfp4">NVFP4</button>
+              <button data-f="int4" class="on">INT4</button>
+              <button data-f="tern">1.58b</button>
+            </div>
+          </div>
+          <div class="ctrl">
+            <label>GPU <span class="v" id="m6gL">H100 80GB</span></label>
+            <div class="segs" id="m6g">
+              <button data-g="80" class="on">80GB</button>
+              <button data-g="141">141GB</button>
+              <button data-g="192">B200 192GB</button>
+              <button data-g="24">RTX 24GB</button>
+            </div>
+          </div>
+          <div class="ctrl">
+            <label>Quantization route <span class="v" id="m6rL">native-trained</span></label>
+            <div class="segs" id="m6r">
+              <button data-r="native" class="on">Native QAT</button>
+              <button data-r="ptq">Post-train</button>
+            </div>
+          </div>
+        </div>
+        <div class="panel" style="margin-top:14px" id="m6verdict">
+          <div class="stat"><span class="k">verdict</span><span class="val" id="m6v">—</span></div>
+          <div class="small" id="m6note" style="margin-top:8px;line-height:1.5"></div>
+        </div>
+      </div>
+    </div>
+    <div class="note sci"><b>The trade you're navigating:</b> halving the bits roughly halves memory and meaningfully cuts
+      energy (BitNet reports ~40× lower energy for the multiply, since ternary turns multiplies into adds), but accuracy retention
+      depends hugely on <i>route</i>. A model <b>natively trained</b> at 1.58 bits (QAT) sits near the FP16 frontier; the same
+      model <b>post-quantized</b> to ternary falls off a cliff. That's the whole reason BitNet trains from scratch — and the
+      reason NVFP4 (gentle 4-bit, near-FP8 accuracy) is what frontier labs actually ship today.</div>
+  </section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <div><b style="color:var(--txt)">BitLab</b> — part of a daily web-app series exploring the science behind modern AI.
+      Built 2026-06-30. Single <code>index.html</code>, vanilla JS + Canvas, zero dependencies, MIT License.</div>
+    <div class="refs">
+      <b style="color:var(--mut)">Sources &amp; further reading</b><br>
+      • Ma et&nbsp;al., <i>The Era of 1-bit LLMs: All LLMs are in 1.58 Bits</i> (Microsoft, 2024) — BitNet b1.58 · ternary absmean, W1.58A8.<br>
+      • Wang et&nbsp;al., <i>BitNet b1.58 2B4T Technical Report</i> (2025) — first native 2B ternary model matching FP16 baselines.<br>
+      • Dettmers et&nbsp;al., <i>LLM.int8(): 8-bit Matrix Multiplication for Transformers at Scale</i> (2022) — emergent outlier features.<br>
+      • Frantar et&nbsp;al., <i>GPTQ: Accurate Post-Training Quantization for Generative Transformers</i> (2023).<br>
+      • Lin et&nbsp;al., <i>AWQ: Activation-aware Weight Quantization</i> (2024).<br>
+      • NVIDIA, <i>Introducing NVFP4 for Efficient and Accurate Low-Precision Inference</i> (Blackwell, 2025–2026) · OCP Microscaling (MXFP4).
+    </div>
+  </div>
+</footer>
+
+<script>
+"use strict";
+/* ============================================================
+   BitLab — shared utilities
+   ============================================================ */
+const $ = s => document.querySelector(s);
+const clamp = (x,a,b)=>x<a?a:x>b?b:x;
+const fmt = (x,d=3)=> (x===0?'0': Math.abs(x)>=1000? x.toExponential(2): x.toFixed(d));
+// deterministic-ish PRNG so re-renders are stable until reseeded
+let _seed = 1234567;
+function srand(s){ _seed = s>>>0 || 1; }
+function rnd(){ _seed = (_seed*1664525 + 1013904223) >>> 0; return _seed/4294967296; }
+function gauss(){ let u=0,v=0; while(!u)u=rnd(); while(!v)v=rnd(); return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v); }
+
+// HiDPI canvas setup
+function setup(cv, h){
+  const dpr = Math.min(window.devicePixelRatio||1, 2);
+  const w = cv.clientWidth || cv.parentElement.clientWidth - 24;
+  cv.width = w*dpr; cv.height = (h||cv.height)*dpr;
+  const ctx = cv.getContext('2d');
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  ctx._w = w; ctx._h = (h||cv.height);
+  return ctx;
+}
+const COL = { bg:'#0e1117', grid:'#1c2330', txt:'#d6dde8', mut:'#8a94a6', dim:'#5c6675',
+  accent:'#4fd1c5', accent2:'#7c83ff', hot:'#ff6b6b', warm:'#ffb454', good:'#4ade80', bad:'#f87171',
+  fp16:'#7c83ff', int8:'#4fd1c5', int4:'#ffb454', tern:'#ff6b6b', bin:'#f472b6' };
+
+function axes(ctx, pad){
+  const {_w:W,_h:H}=ctx; ctx.clearRect(0,0,W,H);
+  ctx.fillStyle=COL.bg; ctx.fillRect(0,0,W,H);
+}
+
+/* ---------- quantizers ---------- */
+function quantSym(W, bits){ // symmetric integer, per-array
+  const qmax = (1<<(bits-1))-1; // 7 for 4-bit
+  const s = Math.max(1e-9, Math.max(...W.map(Math.abs))) / qmax;
+  const q = W.map(w=> clamp(Math.round(w/s), -qmax, qmax));
+  return { qhat: q.map(v=>v*s), q, scale:s, levels: 2*qmax+1 };
+}
+function quantTernary(W){ // BitNet absmean
+  const g = Math.max(1e-9, W.reduce((a,w)=>a+Math.abs(w),0)/W.length);
+  const q = W.map(w=> clamp(Math.round(w/g), -1, 1));
+  return { qhat: q.map(v=>v*g), q, scale:g, levels:3 };
+}
+function quantBinary(W){ // sign with absmean scale
+  const a = Math.max(1e-9, W.reduce((s,w)=>s+Math.abs(w),0)/W.length);
+  const q = W.map(w=> w>=0?1:-1);
+  return { qhat: q.map(v=>v*a), q, scale:a, levels:2 };
+}
+function rmse(a,b){ let s=0; for(let i=0;i<a.length;i++){const d=a[i]-b[i]; s+=d*d;} return Math.sqrt(s/a.length); }
+function sqnr(orig, q){ let sp=0,sn=0; for(let i=0;i<orig.length;i++){sp+=orig[i]*orig[i]; const d=orig[i]-q[i]; sn+=d*d;} return 10*Math.log10(sp/Math.max(1e-12,sn)); }
+
+function sampleDist(n, kind){
+  const W=[];
+  for(let i=0;i<n;i++){
+    if(kind==='gauss') W.push(gauss());
+    else if(kind==='heavy'){ const g=gauss(); W.push(Math.sign(g)*Math.pow(Math.abs(g),2.4)); }
+    else { W.push((rnd()<0.5?-1.4:1.4)+gauss()*0.35); } // bimodal
+  }
+  return W;
+}
+
+/* ============================================================
+   MODULE 1 — Quantizer Bench
+   ============================================================ */
+const M1 = (()=>{
+  let fmtKind='int4', dist='gauss', N=512, W=[];
+  function resample(){ srand((Math.floor(rnd()*1e6))||7); W = sampleDist(N, dist); }
+  function quant(){
+    if(fmtKind==='int8') return {...quantSym(W,8), bits:8};
+    if(fmtKind==='int4') return {...quantSym(W,4), bits:4};
+    if(fmtKind==='int2') return {...quantSym(W,2), bits:2};
+    if(fmtKind==='tern') return {...quantTernary(W), bits:Math.log2(3)};
+    return {...quantBinary(W), bits:1};
+  }
+  function levelsOf(r){
+    const out=[];
+    if(fmtKind==='tern'){ return [-r.scale,0,r.scale]; }
+    if(fmtKind==='bin'){ return [-r.scale,r.scale]; }
+    const qmax=(r.levels-1)/2;
+    for(let k=-qmax;k<=qmax;k++) out.push(k*r.scale);
+    return out;
+  }
+  function draw(){
+    const ctx=setup($('#m1c'),430); axes(ctx); const {_w:W0,_h:H0}=ctx;
+    const r=quant();
+    const lv=levelsOf(r);
+    // top: scatter w -> ŵ on number line ; bottom: histograms
+    const pad=46, top=20, midY=140, botY=H0-30;
+    const allMax = Math.max(...W.map(Math.abs), ...lv.map(Math.abs))*1.08;
+    const X = w => pad + (w+allMax)/(2*allMax)*(W0-2*pad);
+    // grid lines for levels
+    ctx.strokeStyle=COL.grid; ctx.lineWidth=1;
+    ctx.font='10px monospace';
+    lv.forEach(l=>{ const x=X(l); ctx.strokeStyle='rgba(255,180,84,.25)'; ctx.beginPath();
+      ctx.moveTo(x,top); ctx.lineTo(x,midY); ctx.stroke();
+      ctx.fillStyle=COL.warm; ctx.fillRect(x-1,midY-4,2,8); });
+    // axis line
+    ctx.strokeStyle=COL.dim; ctx.beginPath(); ctx.moveTo(pad,midY); ctx.lineTo(W0-pad,midY); ctx.stroke();
+    ctx.fillStyle=COL.mut; ctx.textAlign='center';
+    ctx.fillText('weight value →', W0/2, top-6);
+    ctx.fillText('0', X(0), midY+16);
+    // draw mapping arcs for a subset
+    const show=Math.min(W.length, 160);
+    for(let i=0;i<show;i++){
+      const w=W[i], wh=r.qhat[i];
+      const x0=X(w), x1=X(wh);
+      ctx.strokeStyle='rgba(255,107,107,.18)'; ctx.beginPath();
+      ctx.moveTo(x0,top+18); ctx.quadraticCurveTo((x0+x1)/2, top+2, x1, midY-6); ctx.stroke();
+      ctx.fillStyle='rgba(138,148,166,.6)'; ctx.beginPath(); ctx.arc(x0,top+18,1.6,0,7); ctx.fill();
+    }
+    // histograms: original (down) vs quantized (up) around botY
+    const bins=80, hO=new Array(bins).fill(0), hQ={};
+    W.forEach(w=>{ const b=clamp(Math.floor((w+allMax)/(2*allMax)*bins),0,bins-1); hO[b]++; });
+    r.qhat.forEach(v=>{ const key=v.toFixed(5); hQ[key]=(hQ[key]||0)+1; });
+    const maxO=Math.max(...hO,1);
+    const maxQ=Math.max(...Object.values(hQ),1);
+    const baseY=botY, hgt=botY-midY-34;
+    ctx.fillStyle=COL.dim; ctx.textAlign='left';
+    ctx.fillText('FP32 (continuous)', pad, midY+34);
+    // original hist (faint, downward grey)
+    for(let b=0;b<bins;b++){ const x=pad+b/bins*(W0-2*pad); const h=hO[b]/maxO*hgt*0.55;
+      ctx.fillStyle='rgba(92,102,117,.5)'; ctx.fillRect(x, baseY-h, (W0-2*pad)/bins-1, h); }
+    // quantized spikes (accent)
+    Object.entries(hQ).forEach(([k,c])=>{ const v=parseFloat(k); const x=X(v); const h=c/maxQ*hgt;
+      ctx.fillStyle=COL.accent; ctx.fillRect(x-1.5, baseY-h, 3, h); });
+    ctx.fillStyle=COL.accent; ctx.fillText('Ŵ spikes ('+(fmtKind==='tern'?'3':fmtKind==='bin'?'2':r.levels)+' levels)', W0-pad-160, midY+34);
+    // stats
+    const e=rmse(W,r.qhat), snr=sqnr(W,r.qhat);
+    $('#m1bits').textContent = r.bits.toFixed(2);
+    $('#m1lv').textContent = (fmtKind==='tern'?3:fmtKind==='bin'?2:r.levels);
+    $('#m1sc').textContent = fmt(r.scale,4);
+    $('#m1err').textContent = fmt(e,4);
+    $('#m1snr').textContent = snr.toFixed(1)+' dB';
+    $('#m1cx').textContent = (32/r.bits).toFixed(1)+'×';
+    const eqs={ int8:'Δ = max(|W|)/127 · Ŵ = Δ·clamp(round(W/Δ), −127, +127)',
+      int4:'Δ = max(|W|)/7 · Ŵ = Δ·clamp(round(W/Δ), −7, +7)',
+      int2:'Δ = max(|W|)/1 · Ŵ = Δ·clamp(round(W/Δ), −1, +1)',
+      tern:'γ = mean(|W|) · Ŵ = γ·round(clamp(W/γ, −1, +1))   ← BitNet b1.58',
+      bin:'α = mean(|W|) · Ŵ = α·sign(W)   ← BitNet (1-bit)' };
+    $('#m1eq').textContent = eqs[fmtKind];
+    const names={int8:'INT8 symmetric',int4:'INT4 symmetric',int2:'INT2 symmetric',tern:'Ternary (absmean)',bin:'Binary (sign)'};
+    $('#m1fmtL').textContent=names[fmtKind];
+    $('#m1distL').textContent = {gauss:'Gaussian',heavy:'Heavy-tail',bimod:'Bimodal'}[dist];
+  }
+  function init(){
+    resample(); draw();
+    $('#m1fmt').onclick=e=>{ const b=e.target.closest('button'); if(!b)return;
+      [...$('#m1fmt').children].forEach(x=>x.classList.remove('on')); b.classList.add('on'); fmtKind=b.dataset.f; draw(); };
+    $('#m1dist').onclick=e=>{ const b=e.target.closest('button'); if(!b)return;
+      [...$('#m1dist').children].forEach(x=>x.classList.remove('on')); b.classList.add('on'); dist=b.dataset.d; resample(); draw(); };
+    $('#m1n').oninput=e=>{ N=+e.target.value; $('#m1nL').textContent=N; resample(); draw(); };
+    $('#m1re').onclick=()=>{ resample(); draw(); };
+  }
+  return {init,draw};
+})();
+
+/* ============================================================
+   MODULE 2 — BitNet b1.58 trainer (manual-backprop MLP, STE)
+   ============================================================ */
+const M2 = (()=>{
+  let task='moons', H=24, actBits=0, lr=0.05;
+  let data=[], net=null, running=false, raf=null, epoch=0, lossHistF=[], lossHistT=[];
+  // net: 2 -> H -> H -> 2 with ReLU, softmax CE. Two parallel nets (fp & ternary share architecture, separate weights)
+  function genData(){
+    data=[]; srand(99);
+    const n=240;
+    for(let i=0;i<n;i++){
+      let x,y,c;
+      if(task==='moons'){
+        c=i<n/2?0:1; const t=rnd()*Math.PI;
+        if(c===0){ x=Math.cos(t); y=Math.sin(t); } else { x=1-Math.cos(t); y=-Math.sin(t)+0.4; }
+        x+=gauss()*0.12; y+=gauss()*0.12;
+      } else if(task==='spiral'){
+        c=i%2; const r=(i/n)*1.0+0.05, th=(i/n)*4*Math.PI + c*Math.PI;
+        x=r*Math.cos(th)+gauss()*0.04; y=r*Math.sin(th)+gauss()*0.04;
+      } else if(task==='circle'){
+        const r=rnd()<0.5?0.35:0.95; c=r<0.6?0:1; const th=rnd()*2*Math.PI;
+        x=r*Math.cos(th)+gauss()*0.07; y=r*Math.sin(th)+gauss()*0.07;
+      } else { // xor
+        const a=rnd()<0.5?-0.6:0.6, b=rnd()<0.5?-0.6:0.6; c=(a*b>0)?0:1;
+        x=a+gauss()*0.18; y=b+gauss()*0.18;
+      }
+      data.push({x,y,c});
+    }
+    // normalize
+    const mx=data.reduce((a,d)=>a+d.x,0)/data.length, my=data.reduce((a,d)=>a+d.y,0)/data.length;
+    const sx=Math.sqrt(data.reduce((a,d)=>a+(d.x-mx)**2,0)/data.length)||1;
+    const sy=Math.sqrt(data.reduce((a,d)=>a+(d.y-my)**2,0)/data.length)||1;
+    data.forEach(d=>{ d.x=(d.x-mx)/sx/2; d.y=(d.y-my)/sy/2; });
+  }
+  function mat(r,c,scale){ const m=new Float64Array(r*c); for(let i=0;i<r*c;i++) m[i]=gauss()*scale; return m; }
+  function newNet(){
+    srand(7);
+    return {
+      W1:mat(2,H,0.8), b1:new Float64Array(H),
+      W2:mat(H,H,1/Math.sqrt(H)), b2:new Float64Array(H),
+      W3:mat(H,2,1/Math.sqrt(H)), b3:new Float64Array(2)
+    };
+  }
+  function ternarizeLayer(Wm){ // returns {wq, scale}
+    let s=0; for(let i=0;i<Wm.length;i++) s+=Math.abs(Wm[i]);
+    const g=Math.max(1e-8, s/Wm.length);
+    const wq=new Float64Array(Wm.length);
+    for(let i=0;i<Wm.length;i++) wq[i]=clamp(Math.round(Wm[i]/g),-1,1)*g;
+    return wq;
+  }
+  function quantAct(v){ // per-vector absmax 8-bit
+    if(actBits===1) return v;
+    let m=1e-9; for(let i=0;i<v.length;i++) m=Math.max(m,Math.abs(v[i]));
+    const s=m/127; const out=new Float64Array(v.length);
+    for(let i=0;i<v.length;i++) out[i]=clamp(Math.round(v[i]/s),-127,127)*s;
+    return out;
+  }
+  // forward for one sample; ternary flag uses quantized weights in forward (STE)
+  function forward(p, x, y, ternary){
+    const W1 = ternary? ternarizeLayer(p.W1): p.W1;
+    const W2 = ternary? ternarizeLayer(p.W2): p.W2;
+    const W3 = ternary? ternarizeLayer(p.W3): p.W3;
+    const inp=[x,y];
+    // z1
+    let z1=new Float64Array(H);
+    for(let j=0;j<H;j++){ let s=p.b1[j]; for(let i=0;i<2;i++) s+=inp[i]*W1[i*H+j]; z1[j]=s; }
+    let a1=new Float64Array(H); for(let j=0;j<H;j++) a1[j]=Math.max(0,z1[j]);
+    let a1q = ternary? quantAct(a1): a1;
+    // z2
+    let z2=new Float64Array(H);
+    for(let j=0;j<H;j++){ let s=p.b2[j]; for(let i=0;i<H;i++) s+=a1q[i]*W2[i*H+j]; z2[j]=s; }
+    let a2=new Float64Array(H); for(let j=0;j<H;j++) a2[j]=Math.max(0,z2[j]);
+    let a2q = ternary? quantAct(a2): a2;
+    // z3
+    let z3=new Float64Array(2);
+    for(let k=0;k<2;k++){ let s=p.b3[k]; for(let i=0;i<H;i++) s+=a2q[i]*W3[i*2+k]; z3[k]=s; }
+    const m=Math.max(z3[0],z3[1]); const e0=Math.exp(z3[0]-m), e1=Math.exp(z3[1]-m); const Z=e0+e1;
+    const pr=[e0/Z,e1/Z];
+    return {z1,a1,a1q,z2,a2,a2q,z3,pr, W1,W2,W3};
+  }
+  // full-batch gradient step (STE: grads use quantized forward but applied to latent weights)
+  function step(p, ternary){
+    const gW1=new Float64Array(2*H), gb1=new Float64Array(H);
+    const gW2=new Float64Array(H*H), gb2=new Float64Array(H);
+    const gW3=new Float64Array(H*2), gb3=new Float64Array(2);
+    let loss=0, correct=0;
+    for(const d of data){
+      const f=forward(p,d.x,d.y,ternary);
+      loss += -Math.log(Math.max(1e-9,f.pr[d.c]));
+      if((f.pr[1]>f.pr[0]?1:0)===d.c) correct++;
+      // dL/dz3
+      const dz3=[f.pr[0]-(d.c===0?1:0), f.pr[1]-(d.c===1?1:0)];
+      // grads W3 (use a2q forward activations); STE -> grad to latent W3
+      const da2=new Float64Array(H);
+      for(let i=0;i<H;i++){ for(let k=0;k<2;k++){ gW3[i*2+k]+=f.a2q[i]*dz3[k]; da2[i]+=f.W3[i*2+k]*dz3[k]; } }
+      gb3[0]+=dz3[0]; gb3[1]+=dz3[1];
+      // back through relu2
+      const dz2=new Float64Array(H);
+      for(let j=0;j<H;j++) dz2[j]= f.z2[j]>0? da2[j]:0;
+      const da1=new Float64Array(H);
+      for(let i=0;i<H;i++){ for(let j=0;j<H;j++){ gW2[i*H+j]+=f.a1q[i]*dz2[j]; da1[i]+=f.W2[i*H+j]*dz2[j]; } }
+      for(let j=0;j<H;j++) gb2[j]+=dz2[j];
+      const dz1=new Float64Array(H);
+      for(let j=0;j<H;j++) dz1[j]= f.z1[j]>0? da1[j]:0;
+      const inp=[d.x,d.y];
+      for(let i=0;i<2;i++){ for(let j=0;j<H;j++) gW1[i*H+j]+=inp[i]*dz1[j]; }
+      for(let j=0;j<H;j++) gb1[j]+=dz1[j];
+    }
+    const N=data.length, eta=lr/N;
+    for(let i=0;i<p.W1.length;i++) p.W1[i]-=eta*gW1[i];
+    for(let i=0;i<p.b1.length;i++) p.b1[i]-=eta*gb1[i];
+    for(let i=0;i<p.W2.length;i++) p.W2[i]-=eta*gW2[i];
+    for(let i=0;i<p.b2.length;i++) p.b2[i]-=eta*gb2[i];
+    for(let i=0;i<p.W3.length;i++) p.W3[i]-=eta*gW3[i];
+    for(let i=0;i<p.b3.length;i++) p.b3[i]-=eta*gb3[i];
+    return {loss:loss/N, acc:correct/N};
+  }
+  function reset(){
+    cancelAnimationFrame(raf); running=false;
+    genData(); net={fp:newNet(), tn:newNet()}; epoch=0; lossHistF=[]; lossHistT=[];
+    $('#m2run').textContent='▶ Train both';
+    draw(0,0,0,0);
+  }
+  function loop(){
+    if(!running) return;
+    let rf,rt;
+    for(let k=0;k<3;k++){ rf=step(net.fp,false); rt=step(net.tn,true); epoch++; }
+    lossHistF.push(rf.loss); lossHistT.push(rt.loss);
+    if(lossHistF.length>400){lossHistF.shift();lossHistT.shift();}
+    draw(rf.loss,rt.loss,rf.acc,rt.acc);
+    if(epoch>=1200){ running=false; $('#m2run').textContent='▶ Train both'; }
+    else raf=requestAnimationFrame(loop);
+  }
+  function predGrid(p, ternary, gx, gy){
+    return forward(p,gx,gy,ternary).pr[1];
+  }
+  function draw(lf,lt,af,at){
+    const ctx=setup($('#m2c'),430); axes(ctx); const {_w:W0,_h:H0}=ctx;
+    // left: decision boundary (ternary net) ; right: loss curves
+    const bw=Math.min(250, W0*0.46), bx=8, by=20, bs=bw;
+    // boundary field for ternary net
+    const res=44;
+    const img=ctx.createImageData(1,1);
+    if(net){
+      for(let i=0;i<res;i++) for(let j=0;j<res;j++){
+        const gx=((i/res)-0.5)*1.4, gy=((j/res)-0.5)*1.4;
+        const pr=predGrid(net.tn,true,gx,gy);
+        const px=bx+i/res*bs, py=by+(1-j/res)*bs;
+        const r=Math.round(74+pr*(255-74)), g=Math.round(222-(pr)*(222-180)), b=Math.round(128-(pr)*(128-84));
+        ctx.fillStyle='rgba('+r+','+g+','+b+','+0.20+')';
+        ctx.fillRect(px,py,bs/res+1,bs/res+1);
+      }
+      // points
+      data.forEach(d=>{ const px=bx+(d.x/0.7*0.5+0.5)*bs, py=by+(1-(d.y/0.7*0.5+0.5))*bs;
+        ctx.fillStyle=d.c===0?COL.good:COL.warm; ctx.beginPath(); ctx.arc(px,py,2.6,0,7); ctx.fill();
+        ctx.strokeStyle='rgba(0,0,0,.4)'; ctx.lineWidth=0.5; ctx.stroke(); });
+    }
+    ctx.fillStyle=COL.mut; ctx.font='11px monospace'; ctx.textAlign='left';
+    ctx.fillText('ternary decision boundary', bx, by-6);
+    // right: loss curves
+    const lx=bx+bs+34, ly=by, lw=W0-lx-12, lh=bs;
+    ctx.strokeStyle=COL.grid; ctx.strokeRect(lx,ly,lw,lh);
+    const all=lossHistF.concat(lossHistT); const lmax=Math.max(0.7,...all), lmin=0;
+    const n=lossHistF.length;
+    function plot(arr,col){ if(arr.length<2)return; ctx.strokeStyle=col; ctx.lineWidth=1.6; ctx.beginPath();
+      arr.forEach((v,i)=>{ const x=lx+i/(Math.max(1,n-1))*lw, y=ly+lh-(v-lmin)/(lmax-lmin)*lh;
+        i?ctx.lineTo(x,y):ctx.moveTo(x,y); }); ctx.stroke(); }
+    plot(lossHistF,COL.accent2); plot(lossHistT,COL.hot);
+    ctx.fillStyle=COL.mut; ctx.fillText('cross-entropy loss', lx, ly-6);
+    ctx.textAlign='right'; ctx.fillStyle=COL.dim; ctx.fillText(lmax.toFixed(2), lx+lw, ly+10);
+    ctx.fillText('0', lx+lw, ly+lh-2);
+    // stats
+    $('#m2ep').textContent=epoch;
+    if(af!==undefined&&af>0||epoch>0){
+      $('#m2af').textContent=(af*100).toFixed(1)+'%';
+      $('#m2at').textContent=(at*100).toFixed(1)+'%';
+      const gap=(af-at)*100; $('#m2gap').textContent=(gap>=0?'+':'')+gap.toFixed(1)+' pts';
+      $('#m2gap').style.color = Math.abs(gap)<3?COL.good: Math.abs(gap)<8?COL.warm:COL.bad;
+    }
+    const params=2*H+H*H+H*2;
+    $('#m2sz').textContent=(params*1.58/8).toFixed(0)+' B vs '+(params*4)+' B fp32';
+  }
+  function init(){
+    reset();
+    $('#m2task').onclick=e=>{const b=e.target.closest('button');if(!b)return;
+      [...$('#m2task').children].forEach(x=>x.classList.remove('on'));b.classList.add('on');task=b.dataset.k;
+      $('#m2taskL').textContent={moons:'two moons',spiral:'spiral',circle:'circles',xor:'XOR'}[task]; reset();};
+    $('#m2h').oninput=e=>{H=+e.target.value;$('#m2hL').textContent=H;reset();};
+    $('#m2a').onclick=e=>{const b=e.target.closest('button');if(!b)return;
+      [...$('#m2a').children].forEach(x=>x.classList.remove('on'));b.classList.add('on');actBits=+b.dataset.b;
+      $('#m2aL').textContent=actBits?'∞ (FP activations)':'8-bit (W1.58A8)';};
+    $('#m2lr').oninput=e=>{lr=Math.pow(10,+e.target.value);$('#m2lrL').textContent=lr.toFixed(3);};
+    $('#m2run').onclick=()=>{ if(running){running=false;$('#m2run').textContent='▶ Resume';return;}
+      if(epoch>=1200) reset(); running=true; $('#m2run').textContent='⏸ Pause'; loop(); };
+    $('#m2reset').onclick=reset;
+  }
+  return {init, draw:()=>draw(undefined,undefined)};
+})();
+
+/* ============================================================
+   MODULE 3 — Outlier features / LLM.int8()
+   ============================================================ */
+const M3 = (()=>{
+  let mag=25, nc=3, method='mixed', th=6, rows=24, cols=20, X=null, outliers=[];
+  function gen(){
+    srand(2024); X=[]; outliers=[];
+    // choose outlier channels
+    const pool=[]; for(let c=0;c<cols;c++) pool.push(c);
+    for(let k=0;k<nc;k++){ const idx=Math.floor(rnd()*pool.length); outliers.push(pool.splice(idx,1)[0]); }
+    for(let r=0;r<rows;r++){ const row=[]; for(let c=0;c<cols;c++){
+      let v=gauss(); if(outliers.includes(c)) v*=mag; row.push(v); } X.push(row); }
+  }
+  function colMax(){ const m=new Array(cols).fill(0);
+    for(let r=0;r<rows;r++)for(let c=0;c<cols;c++) m[c]=Math.max(m[c],Math.abs(X[r][c])); return m; }
+  function quantize(){
+    const cm=colMax();
+    const detected = cm.map((v,c)=>v>=th? c:-1).filter(c=>c>=0);
+    // naive: single scale from global max
+    let gmax=Math.max(...cm);
+    const sN=gmax/127;
+    let errN=0, errM=0, normsq=0;
+    // mixed: scale from non-outlier columns
+    const keep = method==='mixed'? detected: [];
+    let nm=0; for(let c=0;c<cols;c++) if(!keep.includes(c)) nm=Math.max(nm,cm[c]);
+    const sM=Math.max(1e-9,nm)/127;
+    const recon=[];
+    for(let r=0;r<rows;r++){ const rowRec=[]; for(let c=0;c<cols;c++){
+      const v=X[r][c]; normsq+=v*v;
+      const qn=clamp(Math.round(v/sN),-127,127)*sN; errN+=(v-qn)**2;
+      let qm;
+      if(keep.includes(c)) qm=v; // FP16 kept exact
+      else qm=clamp(Math.round(v/sM),-127,127)*sM;
+      errM+=(v-qm)**2; rowRec.push(qm);
+    } recon.push(rowRec); }
+    return {detected, errN:Math.sqrt(errN/(rows*cols)), errM:Math.sqrt(errM/(rows*cols)),
+      rel:Math.sqrt(errN/Math.max(1e-9,normsq)), keep, recon};
+  }
+  function draw(){
+    const ctx=setup($('#m3c'),440); axes(ctx); const {_w:W0,_h:H0}=ctx;
+    const q=quantize();
+    const pad=40, top=24, gw=(W0-2*pad), cellW=gw/cols;
+    const gh=Math.min(220, H0*0.5), cellH=gh/rows;
+    // heatmap of activations (log-abs colored)
+    let amax=0; for(let r=0;r<rows;r++)for(let c=0;c<cols;c++) amax=Math.max(amax,Math.abs(X[r][c]));
+    ctx.font='10px monospace';
+    for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){
+      const v=Math.abs(X[r][c])/amax; const isO=outliers.includes(c);
+      const t=Math.pow(v,0.4);
+      let col;
+      if(isO) col='rgba('+Math.round(255)+','+Math.round(107+ (1-t)*100)+','+Math.round(107)+','+(0.25+0.75*t)+')';
+      else col='rgba('+Math.round(79+t*60)+','+Math.round(209)+','+Math.round(197)+','+(0.12+0.7*t)+')';
+      ctx.fillStyle=col; ctx.fillRect(pad+c*cellW, top+r*cellH, cellW-0.5, cellH-0.5);
+      if(q.keep.includes(c) && r===0){ ctx.strokeStyle=COL.warm; ctx.lineWidth=2;
+        ctx.strokeRect(pad+c*cellW+1, top+1, cellW-2, gh-2); }
+    }
+    ctx.fillStyle=COL.mut; ctx.textAlign='left';
+    ctx.fillText('activation matrix  (tokens × channels)', pad, top-8);
+    ctx.textAlign='center';
+    outliers.forEach(c=>{ ctx.fillStyle=COL.hot; ctx.fillText('▲', pad+(c+0.5)*cellW, top+gh+12); });
+    // per-channel error bars (naive vs current method)
+    const by=top+gh+30, bh=H0-by-26;
+    ctx.fillStyle=COL.mut; ctx.textAlign='left'; ctx.fillText('per-channel quant error', pad, by-4);
+    const cerrN=new Array(cols).fill(0), cerrM=new Array(cols).fill(0);
+    for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){
+      const v=X[r][c]; const sN=Math.max(...colMax())/127;
+      cerrN[c]+=(v-clamp(Math.round(v/sN),-127,127)*sN)**2;
+      cerrM[c]+=(v-q.recon[r][c])**2;
+    }
+    const emax=Math.max(...cerrN,...cerrM,1e-9);
+    for(let c=0;c<cols;c++){
+      const x=pad+c*cellW;
+      const hN=Math.sqrt(cerrN[c]/rows)/Math.sqrt(emax/rows)*bh;
+      const hM=Math.sqrt(cerrM[c]/rows)/Math.sqrt(emax/rows)*bh;
+      ctx.fillStyle='rgba(248,113,113,.35)'; ctx.fillRect(x, by+bh-hN, cellW*0.4, hN);
+      ctx.fillStyle=COL.good; ctx.fillRect(x+cellW*0.45, by+bh-hM, cellW*0.4, hM);
+    }
+    ctx.fillStyle=COL.dim; ctx.textAlign='right'; ctx.fillText('red=naïve  green=method', W0-pad, by-4);
+    // stats
+    $('#m3det').textContent=q.detected.length+' / '+cols;
+    $('#m3en').textContent=fmt(q.errN,3);
+    $('#m3em').textContent=fmt(q.errM,3);
+    const red = q.errN/Math.max(1e-9,q.errM);
+    $('#m3red').textContent = method==='mixed'? red.toFixed(1)+'×' : '1.0× (off)';
+    $('#m3ov').textContent = method==='mixed'? '+'+(q.keep.length/cols*100).toFixed(0)+'% in FP16' : '0%';
+  }
+  function init(){
+    gen(); draw();
+    $('#m3mag').oninput=e=>{mag=+e.target.value;$('#m3magL').textContent=mag+'×';gen();draw();};
+    $('#m3nc').oninput=e=>{nc=+e.target.value;$('#m3ncL').textContent=nc;gen();draw();};
+    $('#m3th').oninput=e=>{th=+e.target.value;$('#m3thL').textContent=th.toFixed(1);draw();};
+    $('#m3m').onclick=e=>{const b=e.target.closest('button');if(!b)return;
+      [...$('#m3m').children].forEach(x=>x.classList.remove('on'));b.classList.add('on');method=b.dataset.m;
+      $('#m3mL').textContent=method==='mixed'?'mixed INT8 + FP16':'naïve INT8 (one scale)';draw();};
+  }
+  return {init,draw};
+})();
+
+/* ============================================================
+   MODULE 4 — PTQ Arena: RTN vs GPTQ vs AWQ
+   ============================================================ */
+const M4 = (()=>{
+  let bits=4, sz=16, skew=3, lam=0.01, W=null, Xc=null, results=null;
+  const NS=64; // calibration samples
+  function gen(){
+    srand(31337);
+    const n=sz;
+    W=[]; for(let o=0;o<n;o++){ const row=[]; for(let i=0;i<n;i++) row.push(gauss()*0.6); W.push(row); }
+    // calibration activations: in × NS, some channels skewed
+    Xc=[]; for(let i=0;i<n;i++){ const row=[]; const scale=1+ (rnd()<0.25? skew: 0);
+      for(let s=0;s<NS;s++) row.push(gauss()*scale); Xc.push(row); }
+    results=null;
+  }
+  function matvecErr(Wq){ // ||Wq X - W X||F / ||W X||F
+    const n=sz; let num=0,den=0;
+    for(let o=0;o<n;o++) for(let s=0;s<NS;s++){
+      let a=0,b=0; for(let i=0;i<n;i++){ a+=W[o][i]*Xc[i][s]; b+=Wq[o][i]*Xc[i][s]; }
+      num+=(a-b)**2; den+=a*a;
+    }
+    return Math.sqrt(num/Math.max(1e-12,den));
+  }
+  function rowScale(row){ const qmax=(1<<(bits-1))-1; return Math.max(1e-9,Math.max(...row.map(Math.abs)))/qmax; }
+  function qval(v,s){ const qmax=(1<<(bits-1))-1; return clamp(Math.round(v/s),-qmax,qmax)*s; }
+  function rtn(){ return W.map(row=>{ const s=rowScale(row); return row.map(v=>qval(v,s)); }); }
+  // matrix inverse (Gauss-Jordan, partial pivot)
+  function inv(A){
+    const n=A.length; const M=A.map((r,i)=>r.concat(Array.from({length:n},(_,j)=>i===j?1:0)));
+    for(let col=0;col<n;col++){
+      let piv=col; for(let r=col+1;r<n;r++) if(Math.abs(M[r][col])>Math.abs(M[piv][col])) piv=r;
+      if(Math.abs(M[piv][col])<1e-12){ M[col][col]+=1e-9; piv=col; }
+      [M[col],M[piv]]=[M[piv],M[col]];
+      const d=M[col][col]; for(let j=0;j<2*n;j++) M[col][j]/=d;
+      for(let r=0;r<n;r++){ if(r===col)continue; const f=M[r][col];
+        if(f!==0) for(let j=0;j<2*n;j++) M[r][j]-=f*M[col][j]; }
+    }
+    return M.map(r=>r.slice(n));
+  }
+  function submatInv(H, idx){ // inverse of H restricted to indices idx
+    const A=idx.map(i=>idx.map(j=>H[i][j])); return inv(A);
+  }
+  function gptq(){
+    const n=sz;
+    // Hessian H = X Xᵀ + λ tr/n I  (in×in)
+    const H=[]; let tr=0;
+    for(let i=0;i<n;i++){ const row=[]; for(let j=0;j<n;j++){ let s=0; for(let k=0;k<NS;k++) s+=Xc[i][k]*Xc[j][k]; row.push(s); } H.push(row); tr+=row[i]; }
+    const damp=lam*tr/n; for(let i=0;i<n;i++) H[i][i]+=damp;
+    // work on a mutable copy of W; process columns left-to-right (input dims)
+    const Wm=W.map(r=>r.slice());
+    const Wq=W.map(r=>r.slice());
+    // per-row fixed scale from original
+    const scales=W.map(rowScale);
+    for(let c=0;c<n;c++){
+      const remaining=[]; for(let j=c;j<n;j++) remaining.push(j);
+      const Minv=submatInv(H,remaining); // first index corresponds to column c
+      const d=Minv[0][0];
+      // quantize column c for every row, compute error, propagate to remaining cols
+      for(let o=0;o<n;o++){
+        const w=Wm[o][c]; const q=qval(w,scales[o]); Wq[o][c]=q;
+        const err=(w-q)/Math.max(1e-9,d);
+        for(let t=1;t<remaining.length;t++){ const j=remaining[t]; Wm[o][j]-=err*Minv[0][t]; }
+      }
+    }
+    return Wq;
+  }
+  function awq(){
+    const n=sz;
+    // per-input-channel activation importance
+    const act=new Array(n).fill(0);
+    for(let i=0;i<n;i++){ let s=0; for(let k=0;k<NS;k++) s+=Math.abs(Xc[i][k]); act[i]=s/NS; }
+    let best=null, bestErr=Infinity, bestA=0;
+    for(let ai=0;ai<=8;ai++){
+      const alpha=ai/8;
+      // scale per channel; normalize geometric mean to 1
+      const sc=act.map(a=>Math.pow(Math.max(1e-6,a),alpha));
+      let logm=0; for(let i=0;i<n;i++) logm+=Math.log(sc[i]); const gm=Math.exp(logm/n);
+      const s=sc.map(v=>v/gm);
+      // scale W cols up, quantize, divide back
+      const Wq=W.map(row=>{ const scaled=row.map((v,i)=>v*s[i]);
+        const rs=rowScale(scaled); return scaled.map((v,i)=>qval(v,rs)/s[i]); });
+      const e=matvecErr(Wq);
+      if(e<bestErr){ bestErr=e; best=Wq; bestA=alpha; }
+    }
+    return {Wq:best, alpha:bestA};
+  }
+  function run(){
+    const Wr=rtn(); const Wg=gptq(); const aw=awq();
+    const eR=matvecErr(Wr), eG=matvecErr(Wg), eA=aw.Wq?matvecErr(aw.Wq):eR;
+    results={ rtn:eR, gptq:eG, awq:eA, alpha:aw.alpha };
+    draw();
+  }
+  function draw(){
+    const ctx=setup($('#m4c'),300); axes(ctx); const {_w:W0,_h:H0}=ctx;
+    // bar chart of errors
+    const labels=['RTN','GPTQ','AWQ'];
+    const vals=results? [results.rtn,results.gptq,results.awq]: [0,0,0];
+    const cols=[COL.bad,COL.accent,COL.accent2];
+    const pad=50, bw=(W0-2*pad)/3, base=H0-40, top=30;
+    const vmax=Math.max(...vals,0.01)*1.15;
+    ctx.font='12px monospace'; ctx.textAlign='center';
+    vals.forEach((v,i)=>{
+      const x=pad+i*bw+bw/2; const h=(v/vmax)*(base-top);
+      ctx.fillStyle=cols[i]; ctx.fillRect(x-bw*0.28, base-h, bw*0.56, h);
+      ctx.fillStyle=COL.txt; ctx.fillText(labels[i], x, base+18);
+      ctx.fillStyle=cols[i]; ctx.fillText(results?(v*100).toFixed(2)+'%':'—', x, base-h-8);
+    });
+    ctx.strokeStyle=COL.grid; ctx.beginPath(); ctx.moveTo(pad,base); ctx.lineTo(W0-pad,base); ctx.stroke();
+    ctx.fillStyle=COL.mut; ctx.textAlign='left'; ctx.fillText('relative output error  ‖ŴX − WX‖/‖WX‖', pad, 18);
+    // table
+    const tb=$('#m4tbl').querySelector('tbody'); tb.innerHTML='';
+    if(results){
+      const rows=[['RTN','round-to-nearest',results.rtn],
+        ['GPTQ','Hessian error-feedback',results.gptq],
+        ['AWQ','activation-aware scaling',results.awq]];
+      const minE=Math.min(results.rtn,results.gptq,results.awq);
+      rows.forEach(r=>{ const tr=document.createElement('tr'); if(r[2]===minE) tr.className='winrow';
+        const vs=(results.rtn/r[2]);
+        tr.innerHTML='<td>'+r[0]+'</td><td style="color:var(--mut)">'+r[1]+'</td><td class="num">'+(r[2]*100).toFixed(2)+'%</td><td class="num">'+(r[0]==='RTN'?'—':vs.toFixed(2)+'× better')+'</td>';
+        tb.appendChild(tr); });
+      $('#m4awa').textContent='α = '+results.alpha.toFixed(2);
+      const names=['RTN','GPTQ','AWQ']; const arr=[results.rtn,results.gptq,results.awq];
+      $('#m4win').textContent=names[arr.indexOf(Math.min(...arr))];
+    } else { $('#m4awa').textContent='—'; $('#m4win').textContent='—'; }
+  }
+  function init(){
+    gen(); draw();
+    $('#m4b').onclick=e=>{const b=e.target.closest('button');if(!b)return;
+      [...$('#m4b').children].forEach(x=>x.classList.remove('on'));b.classList.add('on');bits=+b.dataset.b;
+      $('#m4bL').textContent=bits+'-bit (INT'+bits+')';results=null;draw();};
+    $('#m4sz').oninput=e=>{sz=+e.target.value;$('#m4szL').textContent=sz;gen();draw();};
+    $('#m4sk').oninput=e=>{skew=+e.target.value;$('#m4skL').textContent=skew.toFixed(1);gen();draw();};
+    $('#m4d').oninput=e=>{lam=Math.pow(10,+e.target.value);$('#m4dL').textContent=lam.toFixed(3);};
+    $('#m4run').onclick=run;
+    $('#m4re').onclick=()=>{gen();draw();};
+  }
+  return {init,draw};
+})();
+
+/* ============================================================
+   MODULE 5 — NVFP4 microscaling
+   ============================================================ */
+const M5 = (()=>{
+  let bs=16, spread=8, nb=8, scaleKind='fp8', vals=null, blockScale=[];
+  const E2M1=[0,0.5,1,1.5,2,3,4,6]; // magnitudes
+  function gen(){
+    srand(777); vals=[]; blockScale=[];
+    for(let b=0;b<nb;b++){ const bm=1+ (rnd()* (spread-1)); blockScale.push(bm);
+      for(let i=0;i<bs;i++) vals.push(gauss()*bm); }
+  }
+  function qE2M1(v,scale){ // quantize magnitude to nearest E2M1, keep sign
+    const x=Math.abs(v/scale); let best=E2M1[0],bd=1e9;
+    for(const m of E2M1){ const d=Math.abs(m-x); if(d<bd){bd=d;best=m;} }
+    return Math.sign(v)*best*scale;
+  }
+  function fp8scale(s){ // round to E4M3-ish: limited mantissa (3 bits)
+    if(s<=0) return 1e-6;
+    const e=Math.floor(Math.log2(s)); const m=s/Math.pow(2,e); // 1..2
+    const mq=Math.round((m-1)*8)/8+1; // 3-bit mantissa
+    return mq*Math.pow(2,e);
+  }
+  function pow2scale(s){ return Math.pow(2,Math.round(Math.log2(Math.max(1e-9,s)))); }
+  function quantize(){
+    const n=vals.length;
+    // per-tensor INT4 (single symmetric scale, 15 levels)
+    const gmax=Math.max(...vals.map(Math.abs)); const sT=gmax/7;
+    const recT=vals.map(v=>clamp(Math.round(v/sT),-7,7)*sT);
+    // block INT4
+    const recBI=new Array(n), recNV=new Array(n);
+    for(let b=0;b<nb;b++){
+      const seg=vals.slice(b*bs,(b+1)*bs);
+      const bmax=Math.max(...seg.map(Math.abs),1e-9);
+      // block INT4 with pow2 or raw scale
+      const sb=bmax/7;
+      const sbq = scaleKind==='pow2'? pow2scale(sb): sb;
+      for(let i=0;i<bs;i++) recBI[b*bs+i]=clamp(Math.round(seg[i]/sbq),-7,7)*sbq;
+      // NVFP4: E2M1 elements, block scale = bmax/6 (max E2M1=6), scale stored in fp8 or pow2
+      let sc=bmax/6; sc = scaleKind==='pow2'? pow2scale(sc): fp8scale(sc);
+      for(let i=0;i<bs;i++) recNV[b*bs+i]=qE2M1(seg[i],sc);
+    }
+    const e=(rec)=>{ let num=0,den=0; for(let i=0;i<n;i++){num+=(vals[i]-rec[i])**2;den+=vals[i]**2;} return Math.sqrt(num/Math.max(1e-9,den)); }
+    return {recT,recBI,recNV, eT:e(recT), eBI:e(recBI), eNV:e(recNV)};
+  }
+  function draw(){
+    const ctx=setup($('#m5c'),440); axes(ctx); const {_w:W0,_h:H0}=ctx;
+    const q=quantize(); const n=vals.length;
+    const pad=42, top=30, plotW=W0-pad-12, plotH=H0-top-90;
+    const vmax=Math.max(...vals.map(Math.abs))*1.1;
+    const Y=v=> top+plotH/2 - v/vmax*(plotH/2);
+    const xS=i=> pad + i/(n-1)*plotW;
+    // block shading
+    for(let b=0;b<nb;b++){ if(b%2===0){ ctx.fillStyle='rgba(124,131,255,.05)';
+      ctx.fillRect(pad+ (b*bs)/(n-1)*plotW, top, (bs)/(n-1)*plotW, plotH); }
+      // block scale label
+      ctx.fillStyle=COL.dim; ctx.font='9px monospace'; ctx.textAlign='center';
+      ctx.fillText('×'+blockScale[b].toFixed(0), pad+((b+0.5)*bs)/(n-1)*plotW, top-6);
+    }
+    ctx.strokeStyle=COL.grid; ctx.beginPath(); ctx.moveTo(pad,Y(0)); ctx.lineTo(pad+plotW,Y(0)); ctx.stroke();
+    // original
+    ctx.strokeStyle='rgba(92,102,117,.7)'; ctx.lineWidth=1; ctx.beginPath();
+    vals.forEach((v,i)=>{ i?ctx.lineTo(xS(i),Y(v)):ctx.moveTo(xS(i),Y(v)); }); ctx.stroke();
+    vals.forEach((v,i)=>{ ctx.fillStyle=COL.dim; ctx.beginPath(); ctx.arc(xS(i),Y(v),1.3,0,7); ctx.fill(); });
+    // per-tensor int4 recon
+    ctx.fillStyle=COL.int4;
+    q.recT.forEach((v,i)=>{ ctx.fillRect(xS(i)-1.5,Y(v)-1.5,3,3); });
+    // nvfp4 recon
+    ctx.strokeStyle=COL.accent; ctx.lineWidth=1.4; ctx.beginPath();
+    q.recNV.forEach((v,i)=>{ i?ctx.lineTo(xS(i),Y(v)):ctx.moveTo(xS(i),Y(v)); }); ctx.stroke();
+    ctx.fillStyle=COL.mut; ctx.textAlign='left'; ctx.font='11px monospace';
+    ctx.fillText('value across tensor  (block scales shown above)', pad, top+plotH+16);
+    // E2M1 grid legend at bottom
+    const gy=H0-46;
+    ctx.fillStyle=COL.dim; ctx.fillText('E2M1 magnitudes:', pad, gy-4);
+    E2M1.forEach((m,i)=>{ const x=pad+150+i*((plotW-150)/8); ctx.fillStyle=COL.accent;
+      ctx.fillRect(x,gy-12,2,8); ctx.fillStyle=COL.mut; ctx.textAlign='center'; ctx.fillText(m,x,gy+6); });
+    // stats
+    $('#m5e0').textContent=fmt(q.eT,4);
+    $('#m5e1').textContent=fmt(q.eBI,4);
+    $('#m5e2').textContent=fmt(q.eNV,4);
+    const overhead = (8/bs); // fp8 scale per block => 8 bits / bs values
+    $('#m5eb').textContent=(4+overhead).toFixed(2);
+    $('#m5mem').textContent=(16/(4+overhead)).toFixed(1)+'×';
+  }
+  function init(){
+    gen(); draw();
+    $('#m5bs').onclick=e=>{const b=e.target.closest('button');if(!b)return;
+      [...$('#m5bs').children].forEach(x=>x.classList.remove('on'));b.classList.add('on');bs=+b.dataset.b;
+      $('#m5bsL').textContent=bs;gen();draw();};
+    $('#m5sp').oninput=e=>{spread=+e.target.value;$('#m5spL').textContent=spread+'×';gen();draw();};
+    $('#m5nb').oninput=e=>{nb=+e.target.value;$('#m5nbL').textContent=nb;gen();draw();};
+    $('#m5sc').onclick=e=>{const b=e.target.closest('button');if(!b)return;
+      [...$('#m5sc').children].forEach(x=>x.classList.remove('on'));b.classList.add('on');scaleKind=b.dataset.s;
+      $('#m5scL').textContent=scaleKind==='fp8'?'FP8 E4M3':'pow-2 (MXFP4)';draw();};
+  }
+  return {init,draw};
+})();
+
+/* ============================================================
+   MODULE 6 — Precision Pareto
+   ============================================================ */
+const M6 = (()=>{
+  let P=70, fmt6='int4', gpu=80, route='native';
+  const FMT={
+    fp16:{bits:16,name:'FP16',col:COL.fp16, accN:1.000,accP:1.000, energy:1},
+    fp8:{bits:8,name:'FP8',col:COL.int8, accN:0.999,accP:0.998, energy:0.55},
+    nvfp4:{bits:4.25,name:'NVFP4',col:COL.accent, accN:0.995,accP:0.990, energy:0.32},
+    int4:{bits:4,name:'INT4',col:COL.int4, accN:0.985,accP:0.965, energy:0.30},
+    tern:{bits:1.58,name:'1.58b',col:COL.tern, accN:0.985,accP:0.78, energy:0.025}
+  };
+  function memGB(bits){ return P*1e9*bits/8/1e9; }
+  function calc(){
+    const f=FMT[fmt6]; const mem=memGB(f.bits);
+    const gpus=Math.ceil(mem/(gpu*0.85)); // 85% usable
+    const acc=route==='native'?f.accN:f.accP;
+    return {mem,gpus,acc,energy:f.energy,f};
+  }
+  function draw(){
+    const ctx=setup($('#m6c'),380); axes(ctx); const {_w:W0,_h:H0}=ctx;
+    const pad=52, top=24, pw=W0-pad-20, ph=H0-top-44;
+    // axes: x=log memory, y=accuracy retention
+    const mems=Object.keys(FMT).map(k=>memGB(FMT[k].bits));
+    const xmin=Math.log10(Math.min(...mems)*0.7), xmax=Math.log10(Math.max(...mems)*1.3);
+    const X=m=> pad+(Math.log10(m)-xmin)/(xmax-xmin)*pw;
+    const amin=0.7, amax=1.01;
+    const Y=a=> top+ph-(a-amin)/(amax-amin)*ph;
+    // grid
+    ctx.strokeStyle=COL.grid; ctx.lineWidth=1; ctx.font='10px monospace'; ctx.fillStyle=COL.dim;
+    [0.8,0.9,1.0].forEach(a=>{ ctx.beginPath(); ctx.moveTo(pad,Y(a)); ctx.lineTo(pad+pw,Y(a)); ctx.stroke();
+      ctx.textAlign='right'; ctx.fillText((a*100)+'%', pad-6, Y(a)+3); });
+    // GPU capacity line (vertical)
+    const cap=gpu*0.85; ctx.strokeStyle='rgba(248,113,113,.6)'; ctx.setLineDash([5,4]);
+    ctx.beginPath(); ctx.moveTo(X(cap),top); ctx.lineTo(X(cap),top+ph); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle=COL.bad; ctx.textAlign='center'; ctx.fillText('1× GPU ('+gpu+'GB)', X(cap), top-8);
+    // points for each format at current route
+    const order=['fp16','fp8','nvfp4','int4','tern'];
+    const pts=order.map(k=>{ const m=memGB(FMT[k].bits); const a=route==='native'?FMT[k].accN:FMT[k].accP;
+      return {k,m,a,col:FMT[k].col}; });
+    // pareto line
+    ctx.strokeStyle='rgba(138,148,166,.4)'; ctx.lineWidth=1; ctx.beginPath();
+    pts.slice().sort((a,b)=>a.m-b.m).forEach((p,i)=>{ i?ctx.lineTo(X(p.m),Y(p.a)):ctx.moveTo(X(p.m),Y(p.a)); }); ctx.stroke();
+    pts.forEach(p=>{
+      const sel=p.k===fmt6;
+      ctx.fillStyle=p.col; ctx.beginPath();
+      if(sel){ // star
+        const cx=X(p.m),cy=Y(p.a),R=9,r=4;
+        ctx.beginPath(); for(let i=0;i<10;i++){ const ang=-Math.PI/2+i*Math.PI/5; const rr=i%2?r:R;
+          const x=cx+Math.cos(ang)*rr,y=cy+Math.sin(ang)*rr; i?ctx.lineTo(x,y):ctx.moveTo(x,y);} ctx.closePath(); ctx.fill();
+      } else { ctx.arc(X(p.m),Y(p.a),5,0,7); ctx.fill(); }
+      ctx.fillStyle=sel?COL.txt:COL.mut; ctx.font=(sel?'bold ':'')+'10px monospace'; ctx.textAlign='center';
+      ctx.fillText(FMT[p.k].name, X(p.m), Y(p.a)-13);
+      ctx.fillStyle=COL.dim; ctx.fillText(p.m<1?(p.m*1000).toFixed(0)+'MB':p.m.toFixed(0)+'GB', X(p.m), Y(p.a)+18);
+    });
+    ctx.fillStyle=COL.mut; ctx.textAlign='left'; ctx.font='11px monospace';
+    ctx.fillText('← memory (log)', pad, H0-10);
+    ctx.textAlign='right'; ctx.fillText('accuracy retention ↑', pad+pw, H0-10);
+    // KPIs
+    const c=calc();
+    $('#m6pp').textContent=P+'B';
+    $('#m6fmt').textContent=c.f.name; $('#m6fmt').style.color=c.f.col;
+    $('#m6mem').textContent= c.mem<1?(c.mem*1000).toFixed(0)+' MB':c.mem.toFixed(0)+' GB';
+    $('#m6gpu').textContent=c.gpus; $('#m6gpu').style.color=c.gpus<=1?COL.good:c.gpus<=4?COL.warm:COL.bad;
+    $('#m6en').textContent='≈'+(c.energy).toFixed(2)+'×';
+    $('#m6acc').textContent=(c.acc*100).toFixed(1)+'%';
+    $('#m6acc').style.color=c.acc>0.98?COL.good:c.acc>0.9?COL.warm:COL.bad;
+    const fits=c.mem<=cap;
+    $('#m6v').textContent = fits? '✓ fits on 1× '+gpu+'GB' : '✗ needs '+c.gpus+' GPUs';
+    $('#m6v').style.color = fits?COL.good:COL.bad;
+    let note='';
+    if(fmt6==='tern' && route==='ptq') note='Ternary via post-training collapses (~78% retention) — this is exactly why BitNet trains natively from scratch.';
+    else if(fmt6==='tern' && route==='native') note='Native QAT ternary: ~40× lower multiply energy, fits a '+P+'B model in just '+(c.mem<1?(c.mem*1000).toFixed(0)+'MB':c.mem.toFixed(0)+'GB')+'.';
+    else if(fmt6==='nvfp4') note='NVFP4 is the 2026 sweet spot: near-FP8 accuracy at 4 bits, 2.3× INT4 throughput on Blackwell.';
+    else if(fmt6==='fp16') note='Full precision — the accuracy reference, but '+c.mem.toFixed(0)+'GB needs '+c.gpus+' GPU(s).';
+    else note='INT4 PTQ (GPTQ/AWQ) is the popular default for local inference; small accuracy hit, big memory win.';
+    $('#m6note').textContent=note;
+  }
+  function init(){
+    draw();
+    $('#m6p').oninput=e=>{P=+e.target.value;$('#m6pL').textContent=P+' B';draw();};
+    $('#m6f').onclick=e=>{const b=e.target.closest('button');if(!b)return;
+      [...$('#m6f').children].forEach(x=>x.classList.remove('on'));b.classList.add('on');fmt6=b.dataset.f;
+      $('#m6fL').textContent=FMT[fmt6].name;draw();};
+    $('#m6g').onclick=e=>{const b=e.target.closest('button');if(!b)return;
+      [...$('#m6g').children].forEach(x=>x.classList.remove('on'));b.classList.add('on');gpu=+b.dataset.g;
+      $('#m6gL').textContent={80:'H100 80GB',141:'H200 141GB',192:'B200 192GB',24:'RTX 24GB'}[gpu];draw();};
+    $('#m6r').onclick=e=>{const b=e.target.closest('button');if(!b)return;
+      [...$('#m6r').children].forEach(x=>x.classList.remove('on'));b.classList.add('on');route=b.dataset.r;
+      $('#m6rL').textContent=route==='native'?'native-trained':'post-train (PTQ)';draw();};
+  }
+  return {init,draw};
+})();
+
+/* ============================================================
+   Tab routing + init
+   ============================================================ */
+const MODS={m1:M1,m2:M2,m3:M3,m4:M4,m5:M5,m6:M6};
+const inited={};
+function activate(t){
+  document.querySelectorAll('nav.tabs button').forEach(b=>b.classList.toggle('active',b.dataset.t===t));
+  document.querySelectorAll('section.mod').forEach(s=>s.classList.toggle('active',s.id===t));
+  if(!inited[t]){ MODS[t].init(); inited[t]=true; }
+  else if(MODS[t].draw) MODS[t].draw();
+}
+$('#tabs').addEventListener('click',e=>{ const b=e.target.closest('button'); if(b) activate(b.dataset.t); });
+window.addEventListener('resize',()=>{ const a=document.querySelector('nav.tabs button.active'); if(a&&MODS[a.dataset.t].draw) MODS[a.dataset.t].draw(); });
+activate('m1');
+</script>
+</body>
+</html>
