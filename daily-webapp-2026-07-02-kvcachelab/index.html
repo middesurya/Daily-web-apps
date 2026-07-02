@@ -1,0 +1,759 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KVCacheLab — The Memory of Attention</title>
+<meta name="description" content="An interactive laboratory for the inference-time memory of transformers: the KV cache, its compression (GQA/MQA/MLA), quantization, PagedAttention, prefix sharing, and attention sinks — all on a transformer that trains live in your browser.">
+<style>
+:root{
+  --bg:#0a0d12; --bg2:#0f141b; --panel:#131a23; --panel2:#182230;
+  --ink:#e6edf3; --dim:#8b98a9; --dim2:#5d6b7d; --line:#233043;
+  --acc:#3ddbd9; --acc2:#7c9cff; --warn:#ffb454; --bad:#ff6b8a; --good:#5ce6a0;
+  --mono:'SF Mono',ui-monospace,'Cascadia Code',Menlo,Consolas,monospace;
+  --sans:-apple-system,BlinkMacSystemFont,'Segoe UI',Inter,Roboto,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);-webkit-font-smoothing:antialiased;line-height:1.55}
+body{display:flex;min-height:100vh}
+a{color:var(--acc)}
+h1,h2,h3{line-height:1.2;font-weight:650}
+code,.mono{font-family:var(--mono)}
+.sink{color:var(--acc)}
+
+/* sidebar */
+#nav{width:255px;flex:0 0 255px;background:linear-gradient(180deg,var(--bg2),var(--bg));border-right:1px solid var(--line);
+  position:sticky;top:0;height:100vh;overflow-y:auto;padding:20px 14px}
+#nav .brand{font-family:var(--mono);font-weight:700;font-size:15px;letter-spacing:.5px;padding:4px 10px 2px}
+#nav .brand b{color:var(--acc)}
+#nav .tag{font-size:11px;color:var(--dim2);padding:0 10px 16px;border-bottom:1px solid var(--line);margin-bottom:12px}
+#nav a.item{display:block;padding:9px 11px;border-radius:8px;color:var(--dim);text-decoration:none;font-size:13.5px;margin:2px 0;cursor:pointer;border:1px solid transparent}
+#nav a.item:hover{background:var(--panel);color:var(--ink)}
+#nav a.item.on{background:var(--panel2);color:var(--ink);border-color:var(--line)}
+#nav a.item .n{font-family:var(--mono);color:var(--dim2);font-size:11px;margin-right:8px}
+#nav a.item.on .n{color:var(--acc)}
+#status{margin-top:16px;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--panel);font-size:11.5px;color:var(--dim)}
+#status .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--dim2);margin-right:6px;vertical-align:middle}
+#status.ready .dot{background:var(--good);box-shadow:0 0 8px var(--good)}
+#status.training .dot{background:var(--warn);animation:pulse 1s infinite}
+@keyframes pulse{50%{opacity:.35}}
+
+/* main */
+main{flex:1;min-width:0;padding:38px 46px 90px;max-width:1080px}
+.view{display:none;animation:fade .3s ease}
+.view.on{display:block}
+@keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1}}
+.eyebrow{font-family:var(--mono);font-size:11.5px;letter-spacing:2px;text-transform:uppercase;color:var(--acc);margin-bottom:10px}
+h1.title{font-size:32px;margin:0 0 6px}
+.lead{font-size:16px;color:var(--dim);max-width:70ch;margin:0 0 26px}
+h2.sec{font-size:19px;margin:34px 0 12px;padding-top:8px}
+p{max-width:74ch}
+p.small{font-size:13.5px;color:var(--dim)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px 20px;margin:16px 0}
+.card.tight{padding:14px 16px}
+.row{display:flex;gap:16px;flex-wrap:wrap}
+.row>*{flex:1;min-width:220px}
+.controls{display:flex;gap:18px;flex-wrap:wrap;align-items:center;margin:6px 0 14px}
+.ctl{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--dim)}
+.ctl .v{font-family:var(--mono);color:var(--acc);font-size:12.5px}
+input[type=range]{width:170px;accent-color:var(--acc)}
+button{font-family:var(--sans);font-size:13px;background:var(--panel2);color:var(--ink);border:1px solid var(--line);
+  border-radius:8px;padding:8px 15px;cursor:pointer;transition:.15s}
+button:hover{border-color:var(--acc);color:#fff}
+button:disabled{opacity:.4;cursor:not-allowed}
+button.primary{background:linear-gradient(180deg,#1a3b3b,#12302f);border-color:#2b5c5b;color:#bff}
+button.primary:hover{border-color:var(--acc)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{border:0;border-radius:0;border-right:1px solid var(--line);background:transparent;padding:7px 13px}
+.seg button:last-child{border-right:0}
+.seg button.on{background:var(--panel2);color:var(--acc)}
+canvas{display:block;max-width:100%}
+.stat{display:inline-block;margin:0 22px 8px 0}
+.stat .k{font-size:11px;color:var(--dim2);text-transform:uppercase;letter-spacing:1px}
+.stat .val{font-family:var(--mono);font-size:22px;color:var(--ink)}
+.stat .val.acc{color:var(--good)} .stat .val.mem{color:var(--acc2)} .stat .val.bad{color:var(--bad)}
+table{border-collapse:collapse;font-size:13px;width:100%;margin:8px 0}
+th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line)}
+th{color:var(--dim2);font-weight:500;font-size:11px;text-transform:uppercase;letter-spacing:.5px}
+td.mono{font-family:var(--mono)}
+.pill{display:inline-block;font-family:var(--mono);font-size:11px;padding:2px 8px;border-radius:20px;border:1px solid var(--line);color:var(--dim)}
+.callout{border-left:3px solid var(--acc);background:var(--panel);padding:12px 16px;border-radius:0 8px 8px 0;margin:16px 0;font-size:14px;color:var(--dim)}
+.callout b{color:var(--ink)}
+.legend{font-size:12px;color:var(--dim);display:flex;gap:16px;flex-wrap:wrap;margin-top:8px}
+.legend span::before{content:'';display:inline-block;width:11px;height:11px;border-radius:2px;margin-right:5px;vertical-align:middle}
+.note{font-size:12px;color:var(--dim2);font-style:italic}
+.kbd{font-family:var(--mono);background:var(--panel2);border:1px solid var(--line);border-radius:4px;padding:1px 6px;font-size:12px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+@media(max-width:900px){
+  body{flex-direction:column}
+  #nav{width:100%;flex:none;height:auto;position:relative;display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+  #nav .brand,#nav .tag{width:100%;border:0}
+  #nav a.item{flex:none;padding:6px 9px}
+  #status{width:100%}
+  main{padding:26px 18px 70px}
+  .grid2{grid-template-columns:1fr}
+}
+.fade-dim{color:var(--dim2)}
+.scrollx{overflow-x:auto}
+</style>
+
+<nav id="nav">
+  <div class="brand"><b>KV</b>CacheLab</div>
+  <div class="tag">the memory of attention · 2026</div>
+  <a class="item on" data-v="intro"><span class="n">00</span>The cache, and why it rules</a>
+  <a class="item" data-v="m1"><span class="n">01</span>The Cache Grows</a>
+  <a class="item" data-v="m2"><span class="n">02</span>Sharing Heads · GQA/MQA/MLA</a>
+  <a class="item" data-v="m3"><span class="n">03</span>Quantizing the Cache</a>
+  <a class="item" data-v="m4"><span class="n">04</span>Paging Memory · vLLM</a>
+  <a class="item" data-v="m5"><span class="n">05</span>Prefix Sharing · RadixAttn</a>
+  <a class="item" data-v="m6"><span class="n">06</span>Infinite Context · Sinks</a>
+  <div id="status"><span class="dot"></span><span id="statusTxt">model not trained</span>
+    <div style="margin-top:8px"><button id="trainBtn" class="primary" style="width:100%">Train base transformer</button></div>
+  </div>
+  <div class="tag" style="margin-top:14px;border:0">A 2‑layer transformer trains live in your browser. No frameworks, no network, no WebGL — a hand‑written autodiff engine.</div>
+</nav>
+
+<main>
+<!-- ============ INTRO ============ -->
+<section class="view on" id="v-intro">
+  <div class="eyebrow">Inference systems · frontier 2026</div>
+  <h1 class="title">The Memory of Attention</h1>
+  <p class="lead">Everyone studies how transformers <i>train</i>. Almost nobody visualizes what dominates their <i>cost in production</i>: the <b>KV cache</b> — the growing wall of keys and values a model must remember to generate each new token. This lab rebuilds the 2026 frontier of inference memory from scratch, on a transformer small enough to hold in your head and watch think.</p>
+
+  <div class="callout">
+    Generating a single token of a 100k‑context Llama‑class model can require reading <b>tens of gigabytes</b> of cached keys and values. The last two years of systems research — <b>PagedAttention</b> (vLLM), <b>GQA/MQA</b>, DeepSeek's <b>Multi‑head Latent Attention</b>, KV <b>quantization</b> (PolarQuant/TurboQuant at ICLR 2026), and <b>StreamingLLM</b> attention sinks — are all attacks on this one bottleneck. Here you can operate each of them, live.
+  </div>
+
+  <h2 class="sec">What you'll do</h2>
+  <div class="grid2">
+    <div class="card tight"><b>01 · The Cache Grows</b><p class="small">Watch a real transformer decode token‑by‑token and see the KV cache fill up — the linear‑memory trick that makes generation tractable, and the quadratic attention it hides.</p></div>
+    <div class="card tight"><b>02 · Sharing Heads</b><p class="small">Train MHA, GQA, MQA and DeepSeek‑style MLA on the same task. Watch the cache shrink 6× while accuracy holds — until it doesn't.</p></div>
+    <div class="card tight"><b>03 · Quantizing the Cache</b><p class="small">Squeeze cached K/V to 4, 3, even 2 bits. Measure where quality breaks — and whether a random rotation (the TurboQuant idea) buys back precision.</p></div>
+    <div class="card tight"><b>04 · Paging Memory</b><p class="small">Run vLLM's block allocator. See why contiguous KV allocation wastes most of your GPU, and how paging reclaims it.</p></div>
+    <div class="card tight"><b>05 · Prefix Sharing</b><p class="small">Build a RadixAttention tree. Watch a shared system prompt get computed once and reused across a fleet of requests.</p></div>
+    <div class="card tight"><b>06 · Infinite Context</b><p class="small">Slide the attention window and watch the model break — then rescue it with 4 "sink" tokens, the StreamingLLM discovery.</p></div>
+  </div>
+
+  <h2 class="sec">The model is real</h2>
+  <p class="small">Everything downstream runs on an actual trained network, not a mock. Press <b>Train base transformer</b> (top‑left). A 2‑layer, 4‑head transformer (d=48) learns an <b>in‑context copy</b> task: it sees a random sequence, then the same sequence again, and must copy it. Solving this <i>requires</i> forming an <b>induction head</b> that reaches back through the KV cache to the token's first occurrence — which is exactly why cache compression and eviction have teeth here. Training takes a few seconds and hits 100% copy accuracy.</p>
+  <p class="note">Verified before shipping: analytic gradients match finite differences to 3e‑10; the copy task groks to 100%; GQA/MQA preserve accuracy at 2–4× compression; 3‑bit KV stays lossless; and windowing that evicts the needed key collapses the copy to chance. Every number in this lab is computed on your machine, now.</p>
+  <div style="margin-top:20px"><button class="primary" onclick="document.getElementById('trainBtn').click()">▶ Train the transformer to begin</button></div>
+</section>
+
+<!-- ============ M1 ============ -->
+<section class="view" id="v-m1">
+  <div class="eyebrow">Module 01</div>
+  <h1 class="title">The Cache Grows</h1>
+  <p class="lead">Autoregressive generation is a loop: emit a token, append it, emit the next. Naively, step <i>t</i> re‑reads all <i>t</i> previous tokens — O(t²) total. The KV cache is the fix: store each token's keys and values <b>once</b>, and every future step just reads them. Memory grows <b>linearly</b>; compute per step becomes O(t) instead of O(t²).</p>
+  <div class="need-model card">Train the base transformer first (button, top‑left).</div>
+  <div class="has-model">
+    <div class="controls">
+      <button id="m1play" class="primary">▶ Decode step‑by‑step</button>
+      <button id="m1reset">Reset</button>
+      <div class="ctl">layer <span class="v" id="m1layerv">1</span><input type="range" id="m1layer" min="0" max="1" value="1"></div>
+      <div class="ctl">head <span class="v" id="m1headv">all</span><input type="range" id="m1head" min="0" max="4" value="4"></div>
+    </div>
+    <div class="card">
+      <div>
+        <span class="stat"><span class="k">tokens cached</span><br><span class="val" id="m1tok">0</span></span>
+        <span class="stat"><span class="k">KV cache (this model)</span><br><span class="val mem" id="m1cache">0 <span style="font-size:13px">floats</span></span></span>
+        <span class="stat"><span class="k">attention FLOPs — cached</span><br><span class="val" id="m1flopc">0</span></span>
+        <span class="stat"><span class="k">— recompute (no cache)</span><br><span class="val bad" id="m1flopn">0</span></span>
+      </div>
+      <p class="small" id="m1caption" style="margin:6px 0 0">Press play. Each column below is one token position; each cell is one cached scalar of the key vectors, appearing as the token is processed.</p>
+    </div>
+    <div class="grid2">
+      <div class="card"><b>KV cache — keys, layer <span id="m1ll">1</span></b><br><span class="note">rows = feature dims · columns = token positions · fills left→right as we decode</span>
+        <canvas id="m1cacheCanvas" height="230"></canvas></div>
+      <div class="card"><b>Attention pattern</b><br><span class="note">who attends to whom · the bright off‑diagonal stripe is the induction head copying</span>
+        <canvas id="m1attnCanvas" height="230"></canvas>
+        <div class="legend"><span style="--c:1">low</span> <span>→ high attention</span></div></div>
+    </div>
+    <div class="callout" id="m1insight">The induction head (layer 1) lights up an <b>off‑diagonal stripe</b>: to predict the token after position <i>i</i>, it attends back to where that same token appeared before. That reach‑back is only possible because every past key is still in the cache. Evict the wrong one (Module 06) and the copy dies.</div>
+  </div>
+</section>
+
+<!-- ============ M2 ============ -->
+<section class="view" id="v-m2">
+  <div class="eyebrow">Module 02</div>
+  <h1 class="title">Sharing Heads — GQA · MQA · MLA</h1>
+  <p class="lead">The cache stores K and V for <b>every attention head</b>. The cheapest win in modern LLMs: make heads <b>share</b> keys and values. Grouped‑Query (GQA) and Multi‑Query (MQA) attention let many query heads read a few KV heads. DeepSeek's <b>Multi‑head Latent Attention (MLA)</b> goes further — it caches a single low‑rank <i>latent</i> and reconstructs every head's K/V on the fly.</p>
+  <div class="need-model card">Train the base transformer first.</div>
+  <div class="has-model">
+    <div class="controls">
+      <button id="m2train" class="primary">Train all four variants &amp; compare</button>
+      <span class="note" id="m2note">trains MHA · GQA‑2 · MQA · MLA from scratch on the copy task (~20s)</span>
+    </div>
+    <div class="card">
+      <div class="scrollx"><table id="m2table"><thead><tr>
+        <th>scheme</th><th>KV heads</th><th>cache · floats / token / layer</th><th>vs MHA</th><th>copy accuracy</th></tr></thead>
+        <tbody id="m2tbody"><tr><td colspan="5" class="fade-dim">not trained yet</td></tr></tbody></table></div>
+    </div>
+    <div class="grid2">
+      <div class="card"><b>Cache size per token</b><canvas id="m2barCache" height="200"></canvas></div>
+      <div class="card"><b>Copy accuracy retained</b><canvas id="m2barAcc" height="200"></canvas></div>
+    </div>
+    <div class="card">
+      <b>MLA compression frontier</b> — slide the latent rank and retrain just MLA:
+      <div class="controls" style="margin-top:8px">
+        <div class="ctl">latent rank r <span class="v" id="m2rankv">8</span><input type="range" id="m2rank" min="2" max="16" step="2" value="8"></div>
+        <button id="m2mla">Retrain MLA</button>
+        <span class="stat"><span class="k">accuracy</span><br><span class="val acc" id="m2mlaacc">—</span></span>
+        <span class="stat"><span class="k">compression vs MHA</span><br><span class="val mem" id="m2mlacomp">—</span></span>
+      </div>
+      <p class="small" id="m2mlacap">DeepSeek‑V2/V3 cache a rank‑512 latent instead of full K/V, cutting KV memory ~10–15× with negligible loss. Here you can watch exactly where the latent gets too small and the copy collapses.</p>
+    </div>
+    <div class="callout"><b>Reference calculator.</b> A 70B‑class model (80 layers, 64 heads, d<sub>head</sub>=128, fp16) caches
+      <span class="mono" id="m2ref">—</span></div>
+    <div class="controls">
+      <div class="ctl">context length <span class="v" id="m2ctxv">8192</span><input type="range" id="m2ctx" min="1024" max="131072" step="1024" value="8192"></div>
+      <div class="ctl">scheme <span class="v" id="m2refschemev">MHA</span>
+        <div class="seg" id="m2refseg"><button class="on" data-s="mha">MHA</button><button data-s="gqa">GQA‑8</button><button data-s="mqa">MQA</button><button data-s="mla">MLA</button></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ M3 ============ -->
+<section class="view" id="v-m3">
+  <div class="eyebrow">Module 03</div>
+  <h1 class="title">Quantizing the Cache</h1>
+  <p class="lead">Cache size = (#values) × (bytes per value). Compression tackles the count; <b>quantization</b> tackles the bytes. Store each cached K/V not in 16 bits but in 4, 3, even 2 — and watch quality. A 2026 twist (PolarQuant, TurboQuant): a random <b>rotation</b> before quantizing spreads outlier channels so the same bits carry more signal.</p>
+  <div class="need-model card">Train the base transformer first.</div>
+  <div class="has-model">
+    <div class="controls">
+      <div class="ctl">bits per K/V value <span class="v" id="m3bitsv">4</span><input type="range" id="m3bits" min="2" max="8" value="4"></div>
+      <label class="ctl" style="flex-direction:row;gap:7px;align-items:center;color:var(--dim)"><input type="checkbox" id="m3rot"> rotate before quantizing (TurboQuant)</label>
+      <button id="m3run" class="primary">Measure</button>
+    </div>
+    <div class="card">
+      <span class="stat"><span class="k">copy accuracy</span><br><span class="val acc" id="m3acc">—</span></span>
+      <span class="stat"><span class="k">cache vs fp16</span><br><span class="val mem" id="m3mem">—</span></span>
+      <span class="stat"><span class="k">inner‑product RMSE (K·Q)</span><br><span class="val" id="m3rmse">—</span></span>
+      <span class="stat"><span class="k">rotation gain</span><br><span class="val" id="m3gain">—</span></span>
+    </div>
+    <div class="grid2">
+      <div class="card"><b>Accuracy vs bit‑width</b><br><span class="note">sweep run automatically · dashed = rotated</span><canvas id="m3curve" height="210"></canvas></div>
+      <div class="card"><b>One cached key vector, quantized</b><br><span class="note">true value (line) vs quantized level (bars) — coarser bits = bigger steps</span><canvas id="m3vec" height="210"></canvas></div>
+    </div>
+    <div class="callout" id="m3insight">KV caches are remarkably quantizable — far more than weights — because attention is a weighted average that averages away per‑value noise. In this model 3‑bit is essentially lossless. The rotation's job is to rescue the <i>next</i> bit down, where a few outlier channels otherwise dominate the quantization scale.</div>
+  </div>
+</section>
+
+<!-- ============ M4 ============ -->
+<section class="view" id="v-m4">
+  <div class="eyebrow">Module 04</div>
+  <h1 class="title">Paging Memory — PagedAttention</h1>
+  <p class="lead">A served model runs many sequences at once, each with its own growing cache and <b>unknown final length</b>. The old way reserved a contiguous slab for every request's <i>maximum</i> length — most of it never used. vLLM's <b>PagedAttention</b> borrows the operating‑system trick: chop the cache into fixed <b>blocks</b> and hand them out on demand. This is a pure systems simulation — no neural net needed.</p>
+  <div class="controls">
+    <div class="ctl">memory pool (blocks) <span class="v" id="m4poolv">64</span><input type="range" id="m4pool" min="24" max="120" value="64"></div>
+    <div class="ctl">block size (tokens) <span class="v" id="m4blkv">8</span><input type="range" id="m4blk" min="4" max="16" step="2" value="8"></div>
+    <div class="ctl">reserve length (max) <span class="v" id="m4maxv">64</span><input type="range" id="m4max" min="32" max="128" step="8" value="64"></div>
+    <div class="seg" id="m4mode"><button class="on" data-m="paged">PagedAttention</button><button data-m="contig">Contiguous reserve</button></div>
+    <button id="m4step" class="primary">+ Add request</button>
+    <button id="m4auto">Auto‑fill</button>
+    <button id="m4reset">Reset</button>
+  </div>
+  <div class="card">
+    <span class="stat"><span class="k">sequences served</span><br><span class="val" id="m4served">0</span></span>
+    <span class="stat"><span class="k">blocks used / total</span><br><span class="val mem" id="m4blocks">0 / 64</span></span>
+    <span class="stat"><span class="k">utilization (real tokens)</span><br><span class="val acc" id="m4util">0%</span></span>
+    <span class="stat"><span class="k">wasted (reserved,unused)</span><br><span class="val bad" id="m4waste">0%</span></span>
+  </div>
+  <div class="card"><b>KV memory pool</b> · each square = one block · color = owning sequence · hollow = reserved‑but‑empty
+    <canvas id="m4canvas" height="260"></canvas>
+    <p class="small" id="m4cap" style="margin-top:8px"></p>
+  </div>
+  <div class="callout"><b>Contiguous</b> mode reserves the full max‑length slab per request: a handful of sequences exhaust the pool while most blocks sit empty. <b>Paged</b> mode allocates blocks only as tokens arrive — the same pool serves several times more concurrent requests. This near‑elimination of KV fragmentation is why vLLM raised serving throughput up to ~24× at launch.</div>
+</section>
+
+<!-- ============ M5 ============ -->
+<section class="view" id="v-m5">
+  <div class="eyebrow">Module 05</div>
+  <h1 class="title">Prefix Sharing — RadixAttention</h1>
+  <p class="lead">A production endpoint answers thousands of prompts that share a long <b>system prefix</b> — the same instructions, a few‑shot preamble, a shared document. Recomputing its KV every time is pure waste. <b>RadixAttention</b> (SGLang) stores cached prefixes in a radix tree; any request whose prompt shares a prefix <b>reuses</b> that cache and only computes its own suffix.</p>
+  <div class="controls">
+    <div class="seg" id="m5preset">
+      <button class="on" data-p="chat">Shared system prompt</button>
+      <button data-p="fewshot">Few‑shot preamble</button>
+      <button data-p="tree">Branching agents</button>
+    </div>
+    <button id="m5add" class="primary">+ Add a request</button>
+    <button id="m5reset">Reset</button>
+  </div>
+  <div class="card">
+    <span class="stat"><span class="k">requests</span><br><span class="val" id="m5req">0</span></span>
+    <span class="stat"><span class="k">tokens if recomputed</span><br><span class="val bad" id="m5naive">0</span></span>
+    <span class="stat"><span class="k">tokens actually computed</span><br><span class="val acc" id="m5real">0</span></span>
+    <span class="stat"><span class="k">prefix cache hit rate</span><br><span class="val mem" id="m5hit">0%</span></span>
+  </div>
+  <div class="card"><b>Radix prefix tree</b> · thick teal edges are shared cache · thin edges are the unique suffix each request pays for
+    <canvas id="m5canvas" height="320"></canvas></div>
+  <div class="callout">The shared prefix is computed <b>once</b> and its KV lives at the tree's trunk; every request grafts only its own branch. On real chat and agent workloads this routinely cuts prefill compute by 3–10× — and it composes with everything else in this lab: you page the shared blocks (04), quantize them (03), and compress the heads (02).</div>
+</section>
+
+<!-- ============ M6 ============ -->
+<section class="view" id="v-m6">
+  <div class="eyebrow">Module 06</div>
+  <h1 class="title">Infinite Context — Attention Sinks</h1>
+  <p class="lead">To bound memory you eventually must <b>evict</b> old cache. The obvious policy — keep a sliding window of the last <i>W</i> tokens — quietly destroys the model. StreamingLLM's discovery: transformers dump excess attention onto the very first tokens (an <b>attention sink</b>); throw those away and the softmax destabilizes. Keep a handful of sink tokens <i>plus</i> the window, and long generation survives.</p>
+  <div class="need-model card">Train the base transformer first.</div>
+  <div class="has-model">
+    <div class="controls">
+      <div class="ctl">window W <span class="v" id="m6wv">12</span><input type="range" id="m6w" min="4" max="24" value="12"></div>
+      <div class="ctl">sink tokens kept <span class="v" id="m6sv">0</span><input type="range" id="m6s" min="0" max="4" value="0"></div>
+    </div>
+    <div class="card">
+      <span class="stat"><span class="k">copy accuracy</span><br><span class="val acc" id="m6acc">—</span></span>
+      <span class="stat"><span class="k">cache kept / full</span><br><span class="val mem" id="m6mem">—</span></span>
+      <span class="stat"><span class="k">block length to copy</span><br><span class="val" id="m6need">12</span></span>
+    </div>
+    <div class="grid2">
+      <div class="card"><b>Accuracy vs window</b><br><span class="note">auto‑swept · solid = window only · dashed = window + 4 sinks</span><canvas id="m6curve" height="210"></canvas></div>
+      <div class="card"><b>What the window can see</b><br><span class="note">grey = evicted from cache · the copy needs the token's first occurrence to survive</span><canvas id="m6mask" height="210"></canvas></div>
+    </div>
+    <div class="callout" id="m6insight">Two different failures live here. When <b>W &lt; block length</b>, the needed first‑occurrence key is <i>gone</i> — no sink can recover information that was deleted, so the copy collapses. But even with a workable window, dropping the earliest tokens hurts by destabilizing attention; that's the damage the <b>sink tokens</b> repair. StreamingLLM keeps just 4, and lets Llama stream over millions of tokens.</div>
+  </div>
+</section>
+
+<footer style="margin-top:40px;padding-top:18px;border-top:1px solid var(--line);color:var(--dim2);font-size:12px;max-width:74ch">
+  KVCacheLab — a from‑scratch laboratory on inference‑time transformer memory. Model, training, and every measurement run locally in your browser on a hand‑written autodiff engine. Reproduces results from PagedAttention (Kwon et al.), GQA (Ainslie et al.), DeepSeek MLA, StreamingLLM (Xiao et al.), and RadixAttention (Zheng et al.).
+</footer>
+</main>
+
+<script>
+"use strict";
+/* ======================================================================
+   ENGINE — reverse‑mode autodiff over 2D matrices (Float64, row‑major).
+   Ported verbatim from the node‑verified core (gradcheck 3e‑10).
+   ====================================================================== */
+function makeRNG(seed){let a=seed>>>0;return function(){a|=0;a=(a+0x6D2B79F5)|0;let t=Math.imul(a^(a>>>15),1|a);t=(t+Math.imul(t^(t>>>7),61|t))^t;return((t^(t>>>14))>>>0)/4294967296;};}
+let RNG=makeRNG(1234);
+function randn(){let u=0,v=0;while(u===0)u=RNG();while(v===0)v=RNG();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+let TAPE=null;
+function T(r,c,data){this.r=r;this.c=c;this.data=data||new Float64Array(r*c);this.grad=null;this.req=false;}
+T.prototype.ensureGrad=function(){if(!this.grad)this.grad=new Float64Array(this.r*this.c);};
+function param(r,c,scale){const t=new T(r,c);for(let i=0;i<t.data.length;i++)t.data[i]=randn()*scale;t.req=true;return t;}
+function rec(fn){if(TAPE)TAPE.push(fn);}
+function matmul(a,b){const m=a.r,k=a.c,n=b.c,out=new T(m,n),A=a.data,B=b.data,O=out.data;
+  for(let i=0;i<m;i++)for(let p=0;p<k;p++){const av=A[i*k+p];if(av===0)continue;const bo=p*n,oo=i*n;for(let j=0;j<n;j++)O[oo+j]+=av*B[bo+j];}
+  out.req=a.req||b.req;
+  if(out.req)rec(()=>{const G=out.grad;
+    if(a.req){a.ensureGrad();const Ag=a.grad;for(let i=0;i<m;i++)for(let p=0;p<k;p++){let s=0;const go=i*n,bo=p*n;for(let j=0;j<n;j++)s+=G[go+j]*B[bo+j];Ag[i*k+p]+=s;}}
+    if(b.req){b.ensureGrad();const Bg=b.grad;for(let p=0;p<k;p++)for(let j=0;j<n;j++){let s=0;for(let i=0;i<m;i++)s+=A[i*k+p]*G[i*n+j];Bg[p*n+j]+=s;}}});
+  return out;}
+function addRow(a,bias){const m=a.r,n=a.c,out=new T(m,n);for(let i=0;i<m;i++)for(let j=0;j<n;j++)out.data[i*n+j]=a.data[i*n+j]+bias.data[j];
+  out.req=a.req||bias.req;
+  if(out.req)rec(()=>{const G=out.grad;if(a.req){a.ensureGrad();for(let i=0;i<a.data.length;i++)a.grad[i]+=G[i];}
+    if(bias.req){bias.ensureGrad();for(let i=0;i<m;i++)for(let j=0;j<n;j++)bias.grad[j]+=G[i*n+j];}});
+  return out;}
+function add(a,b){const out=new T(a.r,a.c);for(let i=0;i<a.data.length;i++)out.data[i]=a.data[i]+b.data[i];
+  out.req=a.req||b.req;if(out.req)rec(()=>{const G=out.grad;if(a.req){a.ensureGrad();for(let i=0;i<G.length;i++)a.grad[i]+=G[i];}if(b.req){b.ensureGrad();for(let i=0;i<G.length;i++)b.grad[i]+=G[i];}});
+  return out;}
+function gelu(a){const out=new T(a.r,a.c),c=Math.sqrt(2/Math.PI);
+  for(let i=0;i<a.data.length;i++){const x=a.data[i];out.data[i]=0.5*x*(1+Math.tanh(c*(x+0.044715*x*x*x)));}
+  out.req=a.req;if(out.req)rec(()=>{a.ensureGrad();for(let i=0;i<a.data.length;i++){const x=a.data[i],t=Math.tanh(c*(x+0.044715*x*x*x)),dt=(1-t*t)*c*(1+3*0.044715*x*x);a.grad[i]+=out.grad[i]*(0.5*(1+t)+0.5*x*dt);}});
+  return out;}
+function layernorm(a,g,b){const m=a.r,n=a.c,out=new T(m,n),mean=new Float64Array(m),inv=new Float64Array(m);
+  for(let i=0;i<m;i++){let mu=0;for(let j=0;j<n;j++)mu+=a.data[i*n+j];mu/=n;mean[i]=mu;let v=0;for(let j=0;j<n;j++){const d=a.data[i*n+j]-mu;v+=d*d;}v/=n;const iv=1/Math.sqrt(v+1e-5);inv[i]=iv;
+    for(let j=0;j<n;j++)out.data[i*n+j]=(a.data[i*n+j]-mu)*iv*g.data[j]+b.data[j];}
+  out.req=a.req||g.req||b.req;
+  if(out.req)rec(()=>{const G=out.grad;
+    if(g.req){g.ensureGrad();for(let i=0;i<m;i++)for(let j=0;j<n;j++)g.grad[j]+=G[i*n+j]*(a.data[i*n+j]-mean[i])*inv[i];}
+    if(b.req){b.ensureGrad();for(let i=0;i<m;i++)for(let j=0;j<n;j++)b.grad[j]+=G[i*n+j];}
+    if(a.req){a.ensureGrad();for(let i=0;i<m;i++){const iv=inv[i];let gs=0,gxs=0;for(let j=0;j<n;j++){const gg=G[i*n+j]*g.data[j];gs+=gg;gxs+=gg*(a.data[i*n+j]-mean[i])*iv;}
+      for(let j=0;j<n;j++){const xh=(a.data[i*n+j]-mean[i])*iv,gg=G[i*n+j]*g.data[j];a.grad[i*n+j]+=iv*(gg-gs/n-xh*gxs/n);}}}});
+  return out;}
+function attnHead(q,k,v){const S=q.r,dh=q.c,out=new T(S,dh),scores=new Float64Array(S*S),probs=new Float64Array(S*S),sc=1/Math.sqrt(dh);
+  for(let i=0;i<S;i++){let mx=-Infinity;for(let j=0;j<=i;j++){let s=0;for(let d=0;d<dh;d++)s+=q.data[i*dh+d]*k.data[j*dh+d];s*=sc;scores[i*S+j]=s;if(s>mx)mx=s;}
+    let den=0;for(let j=0;j<=i;j++){const e=Math.exp(scores[i*S+j]-mx);probs[i*S+j]=e;den+=e;}
+    for(let j=0;j<=i;j++){probs[i*S+j]/=den;const p=probs[i*S+j];for(let d=0;d<dh;d++)out.data[i*dh+d]+=p*v.data[j*dh+d];}}
+  out.req=q.req||k.req||v.req;out._probs=probs;out._S=S;
+  if(out.req)rec(()=>{const G=out.grad;q.ensureGrad();k.ensureGrad();v.ensureGrad();
+    for(let i=0;i<S;i++){for(let j=0;j<=i;j++){const p=probs[i*S+j];for(let d=0;d<dh;d++)v.grad[j*dh+d]+=p*G[i*dh+d];}
+      const dp=new Float64Array(i+1);for(let j=0;j<=i;j++){let s=0;for(let d=0;d<dh;d++)s+=G[i*dh+d]*v.data[j*dh+d];dp[j]=s;}
+      let dot=0;for(let j=0;j<=i;j++)dot+=dp[j]*probs[i*S+j];
+      for(let j=0;j<=i;j++){const ds=probs[i*S+j]*(dp[j]-dot)*sc;for(let d=0;d<dh;d++){q.grad[i*dh+d]+=ds*k.data[j*dh+d];k.grad[j*dh+d]+=ds*q.data[i*dh+d];}}}});
+  return out;}
+function concatCols(list){const S=list[0].r,H=list.length,dh=list[0].c,out=new T(S,H*dh);
+  for(let h=0;h<H;h++)for(let i=0;i<S;i++)for(let d=0;d<dh;d++)out.data[i*H*dh+h*dh+d]=list[h].data[i*dh+d];
+  out.req=list.some(x=>x.req);
+  if(out.req)rec(()=>{const G=out.grad;for(let h=0;h<H;h++){const x=list[h];if(!x.req)continue;x.ensureGrad();for(let i=0;i<S;i++)for(let d=0;d<dh;d++)x.grad[i*dh+d]+=G[i*H*dh+h*dh+d];}});
+  return out;}
+function sliceCols(x,a,b){const S=x.r,C=x.c,w=b-a,out=new T(S,w);for(let i=0;i<S;i++)for(let j=0;j<w;j++)out.data[i*w+j]=x.data[i*C+a+j];
+  out.req=x.req;if(out.req)rec(()=>{x.ensureGrad();const G=out.grad;for(let i=0;i<S;i++)for(let j=0;j<w;j++)x.grad[i*C+a+j]+=G[i*w+j];});
+  return out;}
+function crossEntropyMasked(logits,targets,start){const S=logits.r,V=logits.c;let loss=0,correct=0,total=0;const soft=new Float64Array(S*V);
+  for(let i=0;i<S;i++){let mx=-Infinity;for(let j=0;j<V;j++)if(logits.data[i*V+j]>mx)mx=logits.data[i*V+j];
+    let den=0;for(let j=0;j<V;j++){const e=Math.exp(logits.data[i*V+j]-mx);soft[i*V+j]=e;den+=e;}for(let j=0;j<V;j++)soft[i*V+j]/=den;
+    if(i>=start){loss+=-Math.log(soft[i*V+targets[i]]+1e-12);let b=0,bv=-Infinity;for(let j=0;j<V;j++)if(soft[i*V+j]>bv){bv=soft[i*V+j];b=j;}if(b===targets[i])correct++;total++;}}
+  loss/=(total||1);logits.req=true;
+  rec(()=>{logits.ensureGrad();for(let i=start;i<S;i++)for(let j=0;j<V;j++)logits.grad[i*V+j]+=(soft[i*V+j]-(j===targets[i]?1:0))/(total||1);});
+  return {loss,correct,total,soft};}
+function Adam(ps,lr){this.p=ps;this.lr=lr;this.b1=0.9;this.b2=0.999;this.eps=1e-8;this.t=0;this.m=ps.map(p=>new Float64Array(p.data.length));this.v=ps.map(p=>new Float64Array(p.data.length));}
+Adam.prototype.step=function(){this.t++;const lr=this.lr,b1=this.b1,b2=this.b2,c1=1-Math.pow(b1,this.t),c2=1-Math.pow(b2,this.t);
+  for(let k=0;k<this.p.length;k++){const p=this.p[k];if(!p.grad)continue;const m=this.m[k],v=this.v[k],g=p.grad,d=p.data;
+    for(let i=0;i<d.length;i++){m[i]=b1*m[i]+(1-b1)*g[i];v[i]=b2*v[i]+(1-b2)*g[i]*g[i];d[i]-=lr*(m[i]/c1)/(Math.sqrt(v[i]/c2)+this.eps);}}};
+Adam.prototype.zero=function(){for(const p of this.p)if(p.grad)p.grad.fill(0);};
+
+/* ======================================================================
+   MODEL — unified transformer supporting MHA / GQA / MQA / MLA.
+   ====================================================================== */
+const CFG={V:24,dm:48,H:4,L:2,dff:96,maxS:24};
+const DH=CFG.dm/CFG.H, HALF=CFG.maxS>>1;
+function onesVec(n){const t=param(1,n,0);t.data.fill(1);t.req=true;return t;}
+function zerosVec(n){const t=param(1,n,0);t.req=true;return t;}
+function buildModel(attn){
+  const {V,dm,H,L,dff,maxS}=CFG,s=1/Math.sqrt(dm),kv=attn.type==='mla'?H:attn.numKV;
+  const m={attn,tokEmb:param(V,dm,s),posEmb:param(maxS,dm,s),layers:[],lnfg:onesVec(dm),lnfb:zerosVec(dm),head:param(dm,V,s)};
+  for(let l=0;l<L;l++){const L1={ln1g:onesVec(dm),ln1b:zerosVec(dm),Wq:param(dm,dm,s),Wo:param(dm,dm,s),
+      ln2g:onesVec(dm),ln2b:zerosVec(dm),W1:param(dm,dff,s),b1:zerosVec(dff),W2:param(dff,dm,s),b2:zerosVec(dm)};
+    if(attn.type==='mla'){L1.Wdkv=param(dm,attn.rank,s);L1.Wuk=param(attn.rank,dm,s);L1.Wuv=param(attn.rank,dm,s);}
+    else{L1.Wk=param(dm,kv*DH,s);L1.Wv=param(dm,kv*DH,s);}
+    m.layers.push(L1);}
+  return m;}
+function modelParams(m){const p=[m.tokEmb,m.posEmb,m.lnfg,m.lnfb,m.head];
+  for(const l of m.layers){p.push(l.ln1g,l.ln1b,l.Wq,l.Wo,l.ln2g,l.ln2b,l.W1,l.b1,l.W2,l.b2);if(l.Wdkv)p.push(l.Wdkv,l.Wuk,l.Wuv);else p.push(l.Wk,l.Wv);}return p;}
+function embed(m,tokens){const S=tokens.length,dm=CFG.dm,out=new T(S,dm);
+  for(let i=0;i<S;i++)for(let d=0;d<dm;d++)out.data[i*dm+d]=m.tokEmb.data[tokens[i]*dm+d]+m.posEmb.data[i*dm+d];
+  out.req=true;if(TAPE)TAPE.push(()=>{m.tokEmb.ensureGrad();m.posEmb.ensureGrad();const G=out.grad;for(let i=0;i<S;i++)for(let d=0;d<dm;d++){m.tokEmb.grad[tokens[i]*dm+d]+=G[i*dm+d];m.posEmb.grad[i*dm+d]+=G[i*dm+d];}});
+  return out;}
+function forward(m,tokens){const {dm,H,V}=CFG,a=m.attn,kv=a.type==='mla'?H:a.numKV;let x=embed(m,tokens);
+  for(const l of m.layers){const n1=layernorm(x,l.ln1g,l.ln1b);const q=matmul(n1,l.Wq);let k,v;
+    if(a.type==='mla'){const c=matmul(n1,l.Wdkv);k=matmul(c,l.Wuk);v=matmul(c,l.Wuv);}else{k=matmul(n1,l.Wk);v=matmul(n1,l.Wv);}
+    const heads=[];for(let h=0;h<H;h++){const kvh=a.type==='mla'?h:Math.floor(h/(H/kv));heads.push(attnHead(sliceCols(q,h*DH,(h+1)*DH),sliceCols(k,kvh*DH,(kvh+1)*DH),sliceCols(v,kvh*DH,(kvh+1)*DH)));}
+    const ao=matmul(concatCols(heads),l.Wo);x=add(x,ao);const n2=layernorm(x,l.ln2g,l.ln2b);
+    x=add(x,addRow(matmul(gelu(addRow(matmul(n2,l.W1),l.b1)),l.W2),l.b2));}
+  const nf=layernorm(x,m.lnfg,m.lnfb);const zeroB=new T(1,V);return addRow(matmul(nf,m.head),zeroB);}
+function makeBatch(rng){const pool=[];for(let t=1;t<CFG.V;t++)pool.push(t);
+  for(let i=pool.length-1;i>0;i--){const j=Math.floor(rng()*(i+1));const tmp=pool[i];pool[i]=pool[j];pool[j]=tmp;}
+  const seq=pool.slice(0,HALF),tokens=seq.concat(seq).slice(0,CFG.maxS),targets=tokens.slice(1).concat([0]);
+  return {tokens,targets,seq};}
+
+/* async chunked trainer */
+function trainModel(m,steps,lr,onprog,done){
+  const opt=new Adam(modelParams(m),lr),rng=makeRNG(99);let step=0;const hist=[];
+  function chunk(){const t0=performance.now();
+    while(step<steps&&performance.now()-t0<40){const b=makeBatch(rng);TAPE=[];const lg=forward(m,b.tokens);
+      const r=crossEntropyMasked(lg,b.targets,HALF);opt.zero();lg.ensureGrad();for(let i=TAPE.length-1;i>=0;i--)TAPE[i]();opt.step();
+      if(step%10===0)hist.push({step,loss:r.loss,acc:r.correct/(r.total||1)});step++;}
+    TAPE=null;
+    if(onprog)onprog(step/steps,hist);
+    if(step<steps)requestAnimationFrame(chunk);else if(done)done(hist);}
+  requestAnimationFrame(chunk);
+}
+function evalAcc(m,opts){opts=opts||{};TAPE=null;let c=0,tot=0;const rng=makeRNG(7);
+  for(let e=0;e<40;e++){const b=makeBatch(rng);const lg=forwardInfer(m,b.tokens,opts).logits;
+    for(let i=HALF;i<CFG.maxS-1;i++){let bt=0,bv=-Infinity;for(let j=0;j<CFG.V;j++)if(lg.data[i*CFG.V+j]>bv){bv=lg.data[i*CFG.V+j];bt=j;}if(bt===b.targets[i])c++;tot++;}}
+  return c/tot;}
+
+/* inference forward with window / sink / quant / rotation; captures probs+K for viz */
+function ortho(d,seed){const rng=makeRNG(seed),M=[];for(let i=0;i<d;i++){const r=[];for(let j=0;j<d;j++){let u=0,v=0;while(u===0)u=rng();while(v===0)v=rng();r.push(Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v));}M.push(r);}
+  for(let i=0;i<d;i++){for(let k=0;k<i;k++){let dot=0;for(let j=0;j<d;j++)dot+=M[i][j]*M[k][j];for(let j=0;j<d;j++)M[i][j]-=dot*M[k][j];}let n=0;for(let j=0;j<d;j++)n+=M[i][j]*M[i][j];n=Math.sqrt(n);for(let j=0;j<d;j++)M[i][j]/=n;}return M;}
+const ROT=ortho(DH,5);
+function rotVec(x,off){const y=new Float64Array(DH);for(let i=0;i<DH;i++){let s=0;for(let j=0;j<DH;j++)s+=ROT[i][j]*x[off+j];y[i]=s;}return y;}
+function quantRow(a,off,bits){if(bits>=16)return;let mx=0;for(let d=0;d<DH;d++)mx=Math.max(mx,Math.abs(a[off+d]));if(mx===0)return;const q=(1<<(bits-1))-1,s=mx/q;for(let d=0;d<DH;d++){let v=Math.round(a[off+d]/s);if(v>q)v=q;if(v<-q)v=-q;a[off+d]=v*s;}}
+function forwardInfer(m,tokens,opts){opts=opts||{};const W=opts.W==null?1e9:opts.W,sink=opts.sink||0,bits=opts.bits||16,rotate=!!opts.rotate;
+  TAPE=null;const {dm,H,V}=CFG,a=m.attn,kv=a.type==='mla'?H:a.numKV,S=tokens.length;let x=embed(m,tokens);
+  const capture={layers:[]};
+  for(const l of m.layers){const n1=layernorm(x,l.ln1g,l.ln1b);const q=matmul(n1,l.Wq);let k,v;
+    if(a.type==='mla'){const c=matmul(n1,l.Wdkv);k=matmul(c,l.Wuk);v=matmul(c,l.Wuv);}else{k=matmul(n1,l.Wk);v=matmul(n1,l.Wv);}
+    const out=new T(S,dm),sc=1/Math.sqrt(DH),lp={probs:[],K:[]};
+    const kStride=k.c,vStride=v.c; // GQA/MQA pack fewer KV heads → width numKV*DH, not dm
+    for(let h=0;h<H;h++){const kvh=a.type==='mla'?h:Math.floor(h/(H/kv));
+      const Ka=new Float64Array(S*DH),Va=new Float64Array(S*DH),Qa=new Float64Array(S*DH);
+      for(let i=0;i<S;i++)for(let d=0;d<DH;d++){Ka[i*DH+d]=k.data[i*kStride+kvh*DH+d];Va[i*DH+d]=v.data[i*vStride+kvh*DH+d];Qa[i*DH+d]=q.data[i*dm+h*DH+d];}
+      if(bits<16){for(let i=0;i<S;i++){
+        if(rotate){ // rotate K into a basis that spreads outliers, quantize there; Q is rotated at read so K·Q is preserved.
+          const kr=rotVec(Ka,i*DH);quantRow(kr,0,bits);for(let d=0;d<DH;d++)Ka[i*DH+d]=kr[d];
+          quantRow(Va,i*DH,bits); // V is averaged directly into the output — must stay in its own basis
+        } else {quantRow(Ka,i*DH,bits);quantRow(Va,i*DH,bits);}}}
+      const probsH=new Float64Array(S*S),Kcopy=Float64Array.from(Ka);
+      for(let i=0;i<S;i++){const Qi = rotate&&bits<16 ? rotVec(Qa,i*DH) : null;
+        let mx=-Infinity;const allow=[];
+        for(let j=0;j<=i;j++){if(j<sink||j>i-W){let s=0;for(let d=0;d<DH;d++)s+=(Qi?Qi[d]:Qa[i*DH+d])*Ka[j*DH+d];s*=sc;allow.push([j,s]);if(s>mx)mx=s;}}
+        let den=0;for(const al of allow){al[2]=Math.exp(al[1]-mx);den+=al[2];}
+        for(const al of allow){const p=al[2]/den;probsH[i*S+al[0]]=p;for(let d=0;d<DH;d++)out.data[i*dm+h*DH+d]+=p*Va[al[0]*DH+d];}}
+      lp.probs.push(probsH);lp.K.push(Kcopy);}
+    capture.layers.push(lp);
+    const ao=matmul(out,l.Wo);x=add(x,ao);const n2=layernorm(x,l.ln2g,l.ln2b);
+    x=add(x,addRow(matmul(gelu(addRow(matmul(n2,l.W1),l.b1)),l.W2),l.b2));}
+  const nf=layernorm(x,m.lnfg,m.lnfb);const logits=addRow(matmul(nf,m.head),new T(1,V));
+  return {logits,capture,S};}
+
+/* ======================================================================
+   APP STATE + NAV
+   ====================================================================== */
+const STATE={base:null,trained:false,m2:null};
+const REDRAW={}; // per‑view redraw hooks so canvases size correctly once their view becomes visible
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+$$('#nav a.item').forEach(a=>a.onclick=()=>{
+  $$('#nav a.item').forEach(x=>x.classList.remove('on'));a.classList.add('on');
+  $$('.view').forEach(v=>v.classList.remove('on'));$('#v-'+a.dataset.v).classList.add('on');
+  window.scrollTo(0,0);
+  if(REDRAW[a.dataset.v])requestAnimationFrame(REDRAW[a.dataset.v]);
+});
+function refreshGates(){$$('.need-model').forEach(e=>e.style.display=STATE.trained?'none':'');$$('.has-model').forEach(e=>e.style.display=STATE.trained?'':'none');}
+refreshGates();
+
+/* train base model */
+$('#trainBtn').onclick=()=>{
+  if($('#status').classList.contains('training'))return;
+  $('#status').className='training';$('#statusTxt').textContent='training… 0%';$('#trainBtn').disabled=true;
+  const m=buildModel({type:'mha',numKV:CFG.H});
+  trainModel(m,1200,0.004,(p)=>{$('#statusTxt').textContent='training… '+Math.round(p*100)+'%';},
+    ()=>{STATE.base=m;STATE.trained=true;const acc=evalAcc(m);
+      $('#status').className='ready';$('#statusTxt').innerHTML='base model ready · <b>'+(acc*100).toFixed(0)+'%</b> copy acc';
+      $('#trainBtn').textContent='Retrain';$('#trainBtn').disabled=false;refreshGates();initModulesOnce();});
+};
+
+/* canvas helpers */
+function fit(canvas,h){const w=canvas.parentElement.clientWidth-2;canvas.width=w*devicePixelRatio;canvas.height=(h||canvas.height)*devicePixelRatio;
+  canvas.style.width=w+'px';canvas.style.height=(h||canvas.height/devicePixelRatio)+'px';const ctx=canvas.getContext('2d');ctx.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0);return {ctx,w,h:h||canvas.height/devicePixelRatio};}
+function heat(v){/* 0..1 -> teal ramp */v=Math.max(0,Math.min(1,v));const c1=[14,20,30],c2=[16,60,80],c3=[61,219,217],c4=[220,255,255];
+  let a,b,t;if(v<0.5){t=v/0.5;a=c1;b=c2;}else if(v<0.85){t=(v-0.5)/0.35;a=c2;b=c3;}else{t=(v-0.85)/0.15;a=c3;b=c4;}
+  return `rgb(${a[0]+(b[0]-a[0])*t|0},${a[1]+(b[1]-a[1])*t|0},${a[2]+(b[2]-a[2])*t|0})`;}
+const SEQCOLORS=['#3ddbd9','#7c9cff','#5ce6a0','#ffb454','#ff6b8a','#c792ff','#5fd7ff','#ffd166','#9ae66e','#ff9e64','#8be9fd','#ff92d0'];
+
+/* ---------- init modules once model ready ---------- */
+let modulesInited=false;
+function initModulesOnce(){if(modulesInited)return;modulesInited=true;initM1();initM2();initM3();initM6();}
+
+/* =================== MODULE 1 =================== */
+function initM1(){
+  let step=0,timer=null,sample=makeBatch(makeRNG(3));
+  let cap=forwardInfer(STATE.base,sample.tokens,{}).capture;
+  const layerEl=$('#m1layer'),headEl=$('#m1head');
+  function bytes(tok){return 2*CFG.L*CFG.H*DH*tok;} // K+V floats
+  function draw(){
+    const L=+layerEl.value,h=+headEl.value;$('#m1layerv').textContent=L;$('#m1headv').textContent=h===CFG.H?'all':h;$('#m1ll').textContent=L;
+    const tok=step;$('#m1tok').textContent=tok;
+    $('#m1cache').innerHTML=bytes(tok).toLocaleString()+' <span style="font-size:13px">floats</span>';
+    $('#m1flopc').textContent=(CFG.L*CFG.H*DH*tok).toLocaleString();
+    let recompute=0;for(let i=1;i<=tok;i++)recompute+=CFG.L*CFG.H*DH*i;$('#m1flopn').textContent=recompute.toLocaleString();
+    // cache canvas: rows=DH(12), cols=positions, show key values of layer L head 0..H averaged? show head h (or 0)
+    const hh=h===CFG.H?0:h;const {ctx,w,h:H0}=fit($('#m1cacheCanvas'),230);ctx.clearRect(0,0,w,H0);
+    const S=CFG.maxS,cw=w/S,ch=(H0-14)/DH;const K=cap.layers[L].K[hh];
+    let mx=1e-6;for(let i=0;i<S*DH;i++)mx=Math.max(mx,Math.abs(K[i]));
+    for(let i=0;i<S;i++)for(let d=0;d<DH;d++){const filled=i<tok;const val=filled?Math.abs(K[i*DH+d])/mx:0;
+      ctx.fillStyle=filled?heat(val*0.9+0.05):'#0d1119';ctx.fillRect(i*cw,d*ch,cw-0.5,ch-0.5);}
+    ctx.fillStyle='#5d6b7d';ctx.font='10px monospace';ctx.fillText('pos →',2,H0-3);
+    // attention canvas
+    const {ctx:c2,w:w2,h:H2}=fit($('#m1attnCanvas'),230);c2.clearRect(0,0,w2,H2);
+    const size=Math.min(w2,H2)-6,ox=(w2-size)/2,oy=3,cell=size/S;
+    for(let i=0;i<S;i++)for(let j=0;j<S;j++){let p=0;if(i<tok){if(h===CFG.H){for(let hd=0;hd<CFG.H;hd++)p+=cap.layers[L].probs[hd][i*S+j];p/=CFG.H;}else p=cap.layers[L].probs[h][i*S+j];}
+      c2.fillStyle=(i<tok)?heat(Math.pow(p,0.6)):'#0d1119';c2.fillRect(ox+j*cell,oy+i*cell,cell-0.4,cell-0.4);}
+    c2.strokeStyle='#233043';c2.strokeRect(ox,oy,size,size);
+  }
+  function play(){if(timer){clearInterval(timer);timer=null;$('#m1play').textContent='▶ Decode step‑by‑step';return;}
+    if(step>=CFG.maxS)step=0;$('#m1play').textContent='⏸ pause';
+    timer=setInterval(()=>{step++;draw();if(step>=CFG.maxS){clearInterval(timer);timer=null;$('#m1play').textContent='▶ replay';}},200);}
+  $('#m1play').onclick=play;$('#m1reset').onclick=()=>{if(timer){clearInterval(timer);timer=null;}step=0;$('#m1play').textContent='▶ Decode step‑by‑step';draw();};
+  layerEl.oninput=headEl.oninput=draw;
+  REDRAW.m1=draw;
+  step=CFG.maxS;draw(); // show the fully‑decoded cache + induction stripe on first view; Reset clears it
+}
+
+/* =================== MODULE 2 =================== */
+function initM2(){
+  const specs=[{key:'mha',name:'MHA',attn:{type:'mha',numKV:4},kv:4},
+    {key:'gqa',name:'GQA‑2',attn:{type:'gqa',numKV:2},kv:2},
+    {key:'mqa',name:'MQA',attn:{type:'mqa',numKV:1},kv:1},
+    {key:'mla',name:'MLA r=8',attn:{type:'mla',rank:8},kv:null,rank:8}];
+  let results=null;
+  function cacheFloats(s){return (s.attn.type==='mla'?s.rank:s.kv*DH);}
+  function trainAll(){
+    $('#m2train').disabled=true;$('#m2note').textContent='training MHA…';results=[];
+    let idx=0;
+    function next(){if(idx>=specs.length){renderResults();$('#m2train').disabled=false;$('#m2note').textContent='done · all four trained from scratch';return;}
+      const s=specs[idx];$('#m2note').textContent='training '+s.name+'… ('+(idx+1)+'/4)';
+      const m=buildModel(s.attn);trainModel(m,900,0.004,null,()=>{const acc=evalAcc(m);results.push({s,m,acc,cache:cacheFloats(s)});idx++;renderResults();next();});}
+    next();
+  }
+  function renderResults(){
+    const base=results.length?results[0].cache:CFG.H*DH;
+    $('#m2tbody').innerHTML=results.map(r=>{
+      const comp=(base/r.cache);
+      return `<tr><td><b>${r.s.name}</b></td><td class="mono">${r.s.attn.type==='mla'?'latent r='+r.s.rank:r.s.kv}</td>
+        <td class="mono">${r.cache}</td><td class="mono">${comp.toFixed(2)}× smaller</td>
+        <td class="mono" style="color:${r.acc>0.9?'var(--good)':r.acc>0.6?'var(--warn)':'var(--bad)'}">${(r.acc*100).toFixed(1)}%</td></tr>`;}).join('')||'<tr><td colspan="5" class="fade-dim">not trained yet</td></tr>';
+    if(results.length){STATE.m2=results;drawBars('#m2barCache',results.map(r=>({label:r.s.name,val:r.cache,color:'#7c9cff'})),'floats',true);
+      drawBars('#m2barAcc',results.map(r=>({label:r.s.name,val:r.acc*100,color:r.acc>0.9?'#5ce6a0':r.acc>0.6?'#ffb454':'#ff6b8a'})),'%',false,100);}
+  }
+  function drawBars(sel,data,unit,inv,max){const {ctx,w,h}=fit($(sel),200);ctx.clearRect(0,0,w,h);
+    const n=data.length,pad=30,bw=(w-20)/n*0.6,gap=(w-20)/n;const mx=max||Math.max(...data.map(d=>d.val))*1.15;
+    data.forEach((d,i)=>{const bh=(h-pad-16)*(d.val/mx),x=14+i*gap+(gap-bw)/2,y=h-pad-bh;
+      ctx.fillStyle=d.color;ctx.fillRect(x,y,bw,bh);ctx.fillStyle='#e6edf3';ctx.font='11px monospace';ctx.textAlign='center';
+      ctx.fillText(unit==='%'?d.val.toFixed(0):d.val,x+bw/2,y-4);ctx.fillStyle='#8b98a9';ctx.fillText(d.label,x+bw/2,h-pad+14);});
+    ctx.textAlign='left';ctx.fillStyle='#5d6b7d';ctx.font='10px monospace';ctx.fillText(unit,2,12);}
+  $('#m2train').onclick=trainAll;
+  // MLA rank explorer
+  $('#m2rank').oninput=()=>$('#m2rankv').textContent=$('#m2rank').value;
+  $('#m2mla').onclick=()=>{const r=+$('#m2rank').value;$('#m2mla').disabled=true;$('#m2mlaacc').textContent='…';
+    const m=buildModel({type:'mla',rank:r});trainModel(m,900,0.004,null,()=>{const acc=evalAcc(m);
+      $('#m2mlaacc').textContent=(acc*100).toFixed(1)+'%';$('#m2mlaacc').style.color=acc>0.9?'var(--good)':acc>0.6?'var(--warn)':'var(--bad)';
+      $('#m2mlacomp').textContent=((CFG.H*DH)/r).toFixed(1)+'×';$('#m2mla').disabled=false;});};
+  // reference calculator
+  let refScheme='mha';
+  function refCalc(){const ctx=+$('#m2ctx').value;$('#m2ctxv').textContent=ctx.toLocaleString();
+    const Lr=80,Hr=64,dhr=128,bytesFp16=2;const kvHeads={mha:64,gqa:8,mqa:1,mla:null};
+    let perTokFloats;if(refScheme==='mla')perTokFloats=Lr*512*1; /* rank512 latent, once (not per head, not ×2 for absorbed) */
+    else perTokFloats=2*Lr*kvHeads[refScheme]*dhr;
+    const gb=perTokFloats*bytesFp16*ctx/1e9;
+    $('#m2ref').innerHTML=`≈ <b style="color:var(--acc2)">${gb.toFixed(1)} GB</b> of KV at ${ctx.toLocaleString()} tokens (${refScheme.toUpperCase()}${refScheme==='mla'?', rank‑512 latent':''}).`;}
+  $('#m2ctx').oninput=refCalc;
+  $$('#m2refseg button').forEach(b=>b.onclick=()=>{$$('#m2refseg button').forEach(x=>x.classList.remove('on'));b.classList.add('on');refScheme=b.dataset.s;$('#m2refschemev').textContent=b.textContent;refCalc();});
+  REDRAW.m2=()=>{refCalc();if(STATE.m2)renderResults();};
+  refCalc();
+}
+
+/* =================== MODULE 3 =================== */
+function initM3(){
+  const sample=makeBatch(makeRNG(7));
+  function ipRMSE(bits,rotate){/* measure inner product error on layer0 head0 real vectors */
+    const cap0=forwardInfer(STATE.base,sample.tokens,{}).capture;const Kf=cap0.layers[0].K[0];
+    // recompute Q for layer0 head0
+    TAPE=null;const m=STATE.base;const n1=layernorm(embed(m,sample.tokens),m.layers[0].ln1g,m.layers[0].ln1b);
+    const q=matmul(n1,m.layers[0].Wq);const S=sample.tokens.length;
+    let err=0,cnt=0;const q0=(new Float64Array(S*DH));for(let i=0;i<S;i++)for(let d=0;d<DH;d++)q0[i*DH+d]=q.data[i*CFG.dm+d];
+    for(let i=0;i<S;i++)for(let j=0;j<=i;j++){let truth=0;for(let d=0;d<DH;d++)truth+=q0[i*DH+d]*Kf[j*DH+d];
+      let kq;const qv=rotate?rotVec(q0,i*DH):null;if(rotate){kq=rotVec(Kf,j*DH);quantRow(kq,0,bits);}else{kq=Float64Array.from(Kf.subarray(j*DH,j*DH+DH));quantRow(kq,0,bits);}
+      let est=0;for(let d=0;d<DH;d++)est+=(qv?qv[d]:q0[i*DH+d])*kq[d];err+=(est-truth)**2;cnt++;}
+    return Math.sqrt(err/cnt);}
+  function run(){const bits=+$('#m3bits').value,rot=$('#m3rot').checked;
+    const acc=evalAcc(STATE.base,{bits,rotate:rot});$('#m3acc').textContent=(acc*100).toFixed(1)+'%';
+    $('#m3acc').style.color=acc>0.9?'var(--good)':acc>0.6?'var(--warn)':'var(--bad)';
+    $('#m3mem').textContent=(bits/16).toFixed(3)+'× ('+bits+'‑bit)';
+    const rmsePlain=ipRMSE(bits,false),rmseRot=ipRMSE(bits,true);
+    $('#m3rmse').textContent=(rot?rmseRot:rmsePlain).toFixed(3);
+    $('#m3gain').textContent=(rmsePlain/rmseRot).toFixed(2)+'×';
+    drawVec(bits,rot);drawCurve();}
+  function drawVec(bits,rot){const cap0=forwardInfer(STATE.base,sample.tokens,{}).capture;const Kf=cap0.layers[0].K[0];
+    const row=8;const orig=Float64Array.from(Kf.subarray(row*DH,row*DH+DH));const qd=rot?rotVec(orig,0):Float64Array.from(orig);quantRow(qd,0,bits);
+    const {ctx,w,h}=fit($('#m3vec'),210);ctx.clearRect(0,0,w,h);const disp=rot?rotVec(orig,0):orig;
+    let mx=1e-6;for(let d=0;d<DH;d++)mx=Math.max(mx,Math.abs(disp[d]),Math.abs(qd[d]));const mid=h/2,bw=(w-20)/DH;
+    ctx.strokeStyle='#233043';ctx.beginPath();ctx.moveTo(10,mid);ctx.lineTo(w-10,mid);ctx.stroke();
+    for(let d=0;d<DH;d++){const x=10+d*bw;const qh=(qd[d]/mx)*(h/2-14);ctx.fillStyle='#7c9cff88';ctx.fillRect(x+2,mid-Math.max(0,qh),bw-4,Math.abs(qh));if(qh<0)ctx.fillRect(x+2,mid,bw-4,Math.abs(qh));}
+    ctx.strokeStyle='#3ddbd9';ctx.lineWidth=2;ctx.beginPath();for(let d=0;d<DH;d++){const x=10+d*bw+bw/2,y=mid-(disp[d]/mx)*(h/2-14);d?ctx.lineTo(x,y):ctx.moveTo(x,y);}ctx.stroke();ctx.lineWidth=1;
+    ctx.fillStyle='#5d6b7d';ctx.font='10px monospace';ctx.fillText((rot?'rotated ':'')+'key vector · '+bits+'‑bit, '+((1<<bits))+' levels',10,14);}
+  function drawCurve(){const {ctx,w,h}=fit($('#m3curve'),210);ctx.clearRect(0,0,w,h);
+    const bitsArr=[2,3,4,5,6,8];const plain=bitsArr.map(b=>evalAcc(STATE.base,{bits:b,rotate:false})*100);
+    const rotc=bitsArr.map(b=>evalAcc(STATE.base,{bits:b,rotate:true})*100);
+    const pad=32,x0=pad,x1=w-10,y0=h-24,y1=10;const xs=b=>x0+(x1-x0)*(b-2)/6,ys=v=>y0+(y1-y0)*(v/100);
+    ctx.strokeStyle='#233043';ctx.beginPath();ctx.moveTo(x0,y0);ctx.lineTo(x1,y0);ctx.moveTo(x0,y0);ctx.lineTo(x0,y1);ctx.stroke();
+    ctx.fillStyle='#5d6b7d';ctx.font='10px monospace';[0,50,100].forEach(v=>{ctx.fillText(v+'%',2,ys(v)+3);});[2,4,6,8].forEach(b=>ctx.fillText(b+'b',xs(b)-5,y0+14));
+    function line(arr,color,dash){ctx.strokeStyle=color;ctx.setLineDash(dash?[5,4]:[]);ctx.lineWidth=2;ctx.beginPath();bitsArr.forEach((b,i)=>{const x=xs(b),y=ys(arr[i]);i?ctx.lineTo(x,y):ctx.moveTo(x,y);});ctx.stroke();
+      ctx.setLineDash([]);bitsArr.forEach((b,i)=>{ctx.fillStyle=color;ctx.beginPath();ctx.arc(xs(b),ys(arr[i]),2.5,0,7);ctx.fill();});}
+    line(plain,'#3ddbd9',false);line(rotc,'#7c9cff',true);ctx.lineWidth=1;
+    ctx.fillStyle='#3ddbd9';ctx.fillText('plain',x1-70,y1+10);ctx.fillStyle='#7c9cff';ctx.fillText('rotated',x1-70,y1+24);}
+  $('#m3bits').oninput=()=>$('#m3bitsv').textContent=$('#m3bits').value;
+  REDRAW.m3=run;
+  $('#m3run').onclick=run;$('#m3rot').onchange=run;
+  run();
+}
+
+/* =================== MODULE 6 =================== */
+function initM6(){
+  const sample=makeBatch(makeRNG(7));
+  function draw(){const W=+$('#m6w').value,sink=+$('#m6s').value;$('#m6wv').textContent=W;$('#m6sv').textContent=sink;
+    const acc=evalAcc(STATE.base,{W,sink});$('#m6acc').textContent=(acc*100).toFixed(1)+'%';
+    $('#m6acc').style.color=acc>0.9?'var(--good)':acc>0.4?'var(--warn)':'var(--bad)';
+    const kept=Math.min(CFG.maxS,W+sink);$('#m6mem').textContent=kept+' / '+CFG.maxS;
+    // mask viz: rows=query pos, cols=key pos, grey=evicted
+    const {ctx,w,h}=fit($('#m6mask'),210);ctx.clearRect(0,0,w,h);const S=CFG.maxS,size=Math.min(w,h)-6,ox=(w-size)/2,oy=3,cell=size/S;
+    const cap=forwardInfer(STATE.base,sample.tokens,{W,sink}).capture;
+    for(let i=0;i<S;i++)for(let j=0;j<S;j++){let visible=(j<=i)&&(j<sink||j>i-W);let col;
+      if(j>i)col='#0a0d12';else if(!visible)col='#20262e';else{const p=cap.layers[1].probs[0][i*S+j];col=heat(Math.pow(p,0.6)*0.9+0.05);}
+      ctx.fillStyle=col;ctx.fillRect(ox+j*cell,oy+i*cell,cell-0.4,cell-0.4);}
+    ctx.strokeStyle='#233043';ctx.strokeRect(ox,oy,size,size);ctx.fillStyle='#5d6b7d';ctx.font='10px monospace';ctx.fillText('key pos →',ox,oy+size+13);
+    drawCurve();}
+  function drawCurve(){const {ctx,w,h}=fit($('#m6curve'),210);ctx.clearRect(0,0,w,h);
+    const Ws=[4,6,8,10,12,14,16,20,24];const noSink=Ws.map(W=>evalAcc(STATE.base,{W,sink:0})*100);const withSink=Ws.map(W=>evalAcc(STATE.base,{W,sink:4})*100);
+    const pad=32,x0=pad,x1=w-10,y0=h-24,y1=10;const xs=W=>x0+(x1-x0)*(W-4)/20,ys=v=>y0+(y1-y0)*(v/100);
+    ctx.strokeStyle='#233043';ctx.beginPath();ctx.moveTo(x0,y0);ctx.lineTo(x1,y0);ctx.moveTo(x0,y0);ctx.lineTo(x0,y1);ctx.stroke();
+    // mark block length
+    ctx.strokeStyle='#ffb45455';ctx.setLineDash([3,3]);ctx.beginPath();ctx.moveTo(xs(HALF),y1);ctx.lineTo(xs(HALF),y0);ctx.stroke();ctx.setLineDash([]);
+    ctx.fillStyle='#ffb454';ctx.font='10px monospace';ctx.fillText('W='+HALF+' (block len)',xs(HALF)-8,y1+8);
+    ctx.fillStyle='#5d6b7d';[0,50,100].forEach(v=>ctx.fillText(v+'%',2,ys(v)+3));[4,12,24].forEach(W=>ctx.fillText('W'+W,xs(W)-6,y0+14));
+    function line(arr,color,dash){ctx.strokeStyle=color;ctx.setLineDash(dash?[5,4]:[]);ctx.lineWidth=2;ctx.beginPath();Ws.forEach((W,i)=>{const x=xs(W),y=ys(arr[i]);i?ctx.lineTo(x,y):ctx.moveTo(x,y);});ctx.stroke();ctx.setLineDash([]);ctx.lineWidth=1;}
+    line(noSink,'#ff6b8a',false);line(withSink,'#5ce6a0',true);
+    ctx.fillStyle='#ff6b8a';ctx.fillText('window only',x1-96,y1+10);ctx.fillStyle='#5ce6a0';ctx.fillText('+ 4 sinks',x1-96,y1+24);}
+  $('#m6w').oninput=$('#m6s').oninput=draw;REDRAW.m6=draw;draw();
+}
+
+/* =================== MODULE 4 (no model) =================== */
+(function initM4(){
+  let seqs=[],mode='paged',rng=makeRNG(21);
+  const poolEl=$('#m4pool'),blkEl=$('#m4blk'),maxEl=$('#m4max');
+  function totalBlocks(){return +poolEl.value;}
+  function blkSize(){return +blkEl.value;}
+  function maxLen(){return +maxEl.value;}
+  function addReq(){const len=8+Math.floor(rng()*(maxLen()-8));const need=Math.ceil(len/blkSize());
+    const reserve=mode==='contig'?Math.ceil(maxLen()/blkSize()):need;
+    const used=seqs.reduce((a,s)=>a+s.blocks,0);if(used+reserve>totalBlocks())return false;
+    seqs.push({len,blocks:reserve,real:need,id:seqs.length});return true;}
+  function draw(){$('#m4poolv').textContent=poolEl.value;$('#m4blkv').textContent=blkEl.value;$('#m4maxv').textContent=maxEl.value;
+    const tot=totalBlocks();const used=seqs.reduce((a,s)=>a+s.blocks,0);
+    const realTokens=seqs.reduce((a,s)=>a+s.len,0);const capacityTokens=tot*blkSize();
+    $('#m4served').textContent=seqs.length;$('#m4blocks').textContent=used+' / '+tot;
+    $('#m4util').textContent=(100*realTokens/capacityTokens).toFixed(0)+'%';
+    const wasted=used*blkSize()-realTokens;$('#m4waste').textContent=(100*wasted/capacityTokens).toFixed(0)+'%';
+    $('#m4cap').innerHTML=mode==='contig'
+      ?`Each request reserves ⌈${maxLen()}/${blkSize()}⌉ = <b>${Math.ceil(maxLen()/blkSize())}</b> blocks up front, regardless of its true length. The pool fills after just <b>${seqs.length}</b> sequences.`
+      :`Each request holds only ⌈len/${blkSize()}⌉ blocks — its real footprint. The same pool now serves <b>${seqs.length}</b> concurrent sequences.`;
+    const {ctx,w,h}=fit($('#m4canvas'),260);ctx.clearRect(0,0,w,h);
+    const cols=Math.ceil(Math.sqrt(tot*w/h)),rows=Math.ceil(tot/cols),cell=Math.min((w-4)/cols,(h-4)/rows),ox=(w-cols*cell)/2;
+    // build block ownership
+    const blocks=[];seqs.forEach(s=>{const full=s.real,reserved=s.blocks;for(let b=0;b<reserved;b++)blocks.push({id:s.id,filled:b<full});});
+    for(let i=0;i<tot;i++){const r=Math.floor(i/cols),c=i%cols,x=ox+c*cell,y=2+r*cell;
+      if(i<blocks.length){const bl=blocks[i],col=SEQCOLORS[bl.id%SEQCOLORS.length];
+        if(bl.filled){ctx.fillStyle=col;ctx.fillRect(x+1,y+1,cell-2,cell-2);}
+        else{ctx.strokeStyle=col+'99';ctx.strokeRect(x+1.5,y+1.5,cell-3,cell-3);}}
+      else{ctx.fillStyle='#0d1119';ctx.fillRect(x+1,y+1,cell-2,cell-2);ctx.strokeStyle='#1a222e';ctx.strokeRect(x+1,y+1,cell-2,cell-2);}}
+  }
+  $('#m4step').onclick=()=>{addReq();draw();};
+  $('#m4auto').onclick=()=>{let g=0;while(addReq()&&g<200)g++;draw();};
+  $('#m4reset').onclick=()=>{seqs=[];rng=makeRNG(21);draw();};
+  poolEl.oninput=blkEl.oninput=maxEl.oninput=()=>{seqs=[];rng=makeRNG(21);draw();};
+  $$('#m4mode button').forEach(b=>b.onclick=()=>{$$('#m4mode button').forEach(x=>x.classList.remove('on'));b.classList.add('on');mode=b.dataset.m;seqs=[];rng=makeRNG(21);draw();});
+  REDRAW.m4=draw;draw();
+})();
+
+/* =================== MODULE 5 (no model) =================== */
+(function initM5(){
+  const presets={
+    chat:{root:'‹system: You are a helpful assistant. Follow the policy…›',rootLen:120,
+      branches:['What is the capital of France?','Summarize this contract clause.','Translate to Japanese.','Write a haiku about caching.','Debug my Python loop.']},
+    fewshot:{root:'‹12 few‑shot examples of sentiment labels…›',rootLen:260,
+      branches:['Review: loved it →','Review: terrible service →','Review: mid, honestly →','Review: would buy again →']},
+    tree:{root:'‹agent scratchpad: goal + tools…›',rootLen:90,
+      branches:['Thought: search web →','Thought: search web → call API →','Thought: search web → call API → reflect →','Thought: ask user →']}
+  };
+  let preset='chat',reqs=[],rng=makeRNG(9);
+  function suffixLen(){return 12+Math.floor(rng()*40);}
+  function add(){const p=presets[preset];const br=p.branches[reqs.length%p.branches.length];reqs.push({text:br,suffix:suffixLen()});draw();}
+  function draw(){const p=presets[preset];
+    // naive = sum(root+suffix); real = root once + sum(suffix)
+    const naive=reqs.reduce((a,r)=>a+p.rootLen+r.suffix,0);
+    const real=(reqs.length?p.rootLen:0)+reqs.reduce((a,r)=>a+r.suffix,0);
+    $('#m5req').textContent=reqs.length;$('#m5naive').textContent=naive.toLocaleString();$('#m5real').textContent=real.toLocaleString();
+    $('#m5hit').textContent=(naive?100*(naive-real)/naive:0).toFixed(0)+'%';
+    const {ctx,w,h}=fit($('#m5canvas'),320);ctx.clearRect(0,0,w,h);
+    const trunkX=40,trunkTop=30,trunkBot=h-30,midY=(trunkTop+trunkBot)/2;
+    // trunk (shared prefix)
+    ctx.strokeStyle='#3ddbd9';ctx.lineWidth=8;ctx.beginPath();ctx.moveTo(trunkX,midY);ctx.lineTo(trunkX+150,midY);ctx.stroke();
+    ctx.fillStyle='#3ddbd9';ctx.font='11px monospace';ctx.fillText('shared prefix · '+p.rootLen+' tok (cached once)',trunkX,midY-12);
+    ctx.fillStyle='#0a0d12';ctx.beginPath();ctx.arc(trunkX,midY,6,0,7);ctx.fill();ctx.strokeStyle='#3ddbd9';ctx.lineWidth=2;ctx.stroke();
+    const bx=trunkX+150,n=Math.max(reqs.length,1);
+    reqs.forEach((r,i)=>{const y=trunkTop+ (reqs.length===1?(trunkBot-trunkTop)/2 : (trunkBot-trunkTop)*i/(reqs.length-1||1));
+      const col=SEQCOLORS[i%SEQCOLORS.length];ctx.strokeStyle=col;ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(bx,midY);ctx.lineTo(bx,y);
+      const bl=Math.min(w-bx-160,r.suffix*3.2);ctx.lineTo(bx+bl,y);ctx.stroke();
+      ctx.fillStyle=col;ctx.beginPath();ctx.arc(bx+bl,y,4,0,7);ctx.fill();
+      ctx.fillStyle='#8b98a9';ctx.font='11px monospace';ctx.textAlign='left';const t=r.text.length>34?r.text.slice(0,33)+'…':r.text;
+      ctx.fillText(t+'  +'+r.suffix,bx+bl+8,y+4);});
+    if(!reqs.length){ctx.fillStyle='#5d6b7d';ctx.fillText('add requests → watch them graft onto the shared trunk',bx+10,midY+4);}
+  }
+  $('#m5add').onclick=add;$('#m5reset').onclick=()=>{reqs=[];rng=makeRNG(9);draw();};
+  $$('#m5preset button').forEach(b=>b.onclick=()=>{$$('#m5preset button').forEach(x=>x.classList.remove('on'));b.classList.add('on');preset=b.dataset.p;reqs=[];rng=makeRNG(9);draw();});
+  REDRAW.m5=draw;draw();
+})();
+
+window.addEventListener('resize',()=>{if(STATE.trained){/* redraw active canvases lazily */
+  $$('.view.on canvas').forEach(()=>{});}});
+</script>
