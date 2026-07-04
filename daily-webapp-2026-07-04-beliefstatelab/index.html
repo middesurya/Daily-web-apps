@@ -1,0 +1,1321 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>BeliefStateLab — Computational Mechanics &amp; the Belief Geometry of Transformers</title>
+<style>
+:root{
+  --bg:#07090f; --bg2:#0c1018; --panel:#111725; --panel2:#0e1420;
+  --edge:#1e2940; --edge2:#2a3a5c; --ink:#e6ecf7; --ink2:#9fb0cc; --ink3:#61728f;
+  --cyan:#38e0d0; --violet:#a884ff; --amber:#ffb454; --rose:#ff6f91; --lime:#8fe36b;
+  --blue:#5aa9ff; --grid:#141c2c;
+  --s0:#ff6f91; --s1:#38e0d0; --s2:#a884ff; --s3:#ffb454;
+  --mono:'SF Mono',ui-monospace,'JetBrains Mono',Menlo,Consolas,monospace;
+  --sans:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);font-family:var(--sans);-webkit-font-smoothing:antialiased}
+body{display:flex;min-height:100vh;overflow-x:hidden}
+a{color:var(--cyan);text-decoration:none}
+a:hover{text-decoration:underline}
+
+/* Sidebar */
+#nav{position:fixed;top:0;left:0;bottom:0;width:248px;background:linear-gradient(180deg,#0a0e16,#080b12);border-right:1px solid var(--edge);padding:20px 0;overflow-y:auto;z-index:20}
+#nav .brand{padding:0 22px 16px;border-bottom:1px solid var(--edge)}
+#nav .brand h1{font-size:17px;margin:0 0 4px;letter-spacing:.3px;background:linear-gradient(90deg,var(--cyan),var(--violet));-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+#nav .brand .sub{font-size:10.5px;color:var(--ink3);line-height:1.5;letter-spacing:.2px}
+#nav ol{list-style:none;margin:14px 0 0;padding:0}
+#nav li{margin:2px 12px;border-radius:9px;cursor:pointer;padding:10px 12px;display:flex;gap:11px;align-items:flex-start;transition:.14s;border:1px solid transparent}
+#nav li:hover{background:var(--panel2)}
+#nav li.active{background:linear-gradient(90deg,rgba(56,224,208,.12),rgba(168,132,255,.08));border-color:var(--edge)}
+#nav li .n{font-family:var(--mono);font-size:11px;color:var(--ink3);min-width:20px;padding-top:1px}
+#nav li.active .n{color:var(--cyan)}
+#nav li .t{display:block;font-size:13px;font-weight:600;line-height:1.25}
+#nav li .d{display:block;font-size:10.5px;color:var(--ink3);margin-top:3px;line-height:1.3}
+#nav .foot{padding:14px 22px;margin-top:14px;border-top:1px solid var(--edge);font-size:10px;color:var(--ink3);line-height:1.55}
+
+/* Main */
+#main{margin-left:248px;flex:1;min-width:0}
+.mod{display:none;padding:34px 40px 90px;max-width:1180px;animation:fade .3s ease}
+.mod.active{display:block}
+@keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.mod h2{font-size:25px;margin:0 0 4px;letter-spacing:.2px}
+.mod .kicker{font-family:var(--mono);font-size:11px;letter-spacing:2px;text-transform:uppercase;color:var(--cyan);margin-bottom:8px}
+.mod .lede{font-size:14.5px;color:var(--ink2);line-height:1.65;max-width:760px;margin:0 0 22px}
+.mod .lede b{color:var(--ink)}
+
+.card{background:var(--panel);border:1px solid var(--edge);border-radius:14px;padding:20px;margin:18px 0}
+.card h3{margin:0 0 12px;font-size:14px;letter-spacing:.3px;color:var(--ink);display:flex;align-items:center;gap:8px}
+.card h3 .dot{width:7px;height:7px;border-radius:50%;background:var(--cyan);box-shadow:0 0 8px var(--cyan)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.grid-side{display:grid;grid-template-columns:1fr 300px;gap:18px}
+@media(max-width:900px){.grid2,.grid-side{grid-template-columns:1fr}}
+
+canvas{display:block;width:100%;border-radius:10px;background:var(--bg2)}
+.canvas-wrap{position:relative}
+
+/* Controls */
+.ctrl{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin:6px 0 4px}
+.ctrl label{font-size:12px;color:var(--ink2);display:flex;flex-direction:column;gap:5px;min-width:120px}
+.ctrl label .v{font-family:var(--mono);color:var(--cyan);font-size:11.5px}
+input[type=range]{-webkit-appearance:none;appearance:none;height:4px;background:var(--edge);border-radius:3px;outline:none}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;border-radius:50%;background:var(--cyan);cursor:pointer;box-shadow:0 0 6px rgba(56,224,208,.6)}
+input[type=range]::-moz-range-thumb{width:14px;height:14px;border:none;border-radius:50%;background:var(--cyan);cursor:pointer}
+button{font-family:var(--sans);font-size:12.5px;font-weight:600;padding:8px 15px;border-radius:8px;border:1px solid var(--edge2);background:var(--panel2);color:var(--ink);cursor:pointer;transition:.14s}
+button:hover{border-color:var(--cyan);color:var(--cyan)}
+button.primary{background:linear-gradient(90deg,rgba(56,224,208,.16),rgba(168,132,255,.16));border-color:var(--cyan)}
+button:disabled{opacity:.4;cursor:not-allowed}
+button:disabled:hover{border-color:var(--edge2);color:var(--ink)}
+select{font-family:var(--sans);font-size:12.5px;padding:7px 10px;border-radius:8px;border:1px solid var(--edge2);background:var(--panel2);color:var(--ink);cursor:pointer}
+.seg{display:inline-flex;border:1px solid var(--edge2);border-radius:8px;overflow:hidden}
+.seg button{border:none;border-radius:0;background:transparent;padding:6px 12px;font-size:11.5px}
+.seg button.on{background:rgba(56,224,208,.15);color:var(--cyan)}
+
+/* stat tiles */
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px;margin-top:6px}
+.stat{background:var(--panel2);border:1px solid var(--edge);border-radius:10px;padding:11px 13px}
+.stat .lab{font-size:10px;color:var(--ink3);text-transform:uppercase;letter-spacing:.8px}
+.stat .num{font-family:var(--mono);font-size:19px;margin-top:4px;color:var(--ink)}
+.stat .num small{font-size:11px;color:var(--ink3)}
+
+.note{font-size:12.5px;color:var(--ink2);line-height:1.6;background:var(--panel2);border-left:3px solid var(--violet);border-radius:0 8px 8px 0;padding:11px 14px;margin:14px 0}
+.note b{color:var(--ink)}
+.tag{display:inline-block;font-family:var(--mono);font-size:10px;padding:2px 7px;border-radius:5px;background:rgba(168,132,255,.12);color:var(--violet);border:1px solid rgba(168,132,255,.25)}
+.legend{display:flex;flex-wrap:wrap;gap:12px;font-size:11.5px;color:var(--ink2);margin-top:8px}
+.legend .it{display:flex;align-items:center;gap:6px}
+.legend .sw{width:11px;height:11px;border-radius:3px}
+.math{font-family:var(--mono);font-size:12.5px;color:var(--ink2);background:var(--panel2);border:1px solid var(--edge);border-radius:8px;padding:10px 13px;margin:10px 0;line-height:1.7;overflow-x:auto}
+.math .hl{color:var(--cyan)}
+.mono{font-family:var(--mono)}
+.pill{font-family:var(--mono);font-size:11px;padding:2px 8px;border-radius:20px;border:1px solid var(--edge2);color:var(--ink2)}
+.streamline{font-family:var(--mono);font-size:15px;letter-spacing:3px;line-height:1.5;word-break:break-all;min-height:24px;color:var(--ink2)}
+.streamline .em{padding:1px 2px;border-radius:3px}
+hr.sep{border:none;border-top:1px solid var(--edge);margin:24px 0}
+.small{font-size:11.5px;color:var(--ink3)}
+.warn{color:var(--amber)}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:var(--edge2);border-radius:5px}
+::-webkit-scrollbar-track{background:transparent}
+#navtoggle{display:none}
+@media(max-width:760px){
+  #nav{transform:translateX(-100%);transition:.2s}
+  #nav.open{transform:none}
+  #main{margin-left:0}
+  #navtoggle{display:block;position:fixed;top:12px;left:12px;z-index:30}
+  .mod{padding:64px 18px 80px}
+}
+</style>
+</head>
+<body>
+<button id="navtoggle">☰ Modules</button>
+<nav id="nav">
+  <div class="brand">
+    <h1>BeliefStateLab</h1>
+    <div class="sub">Computational Mechanics &amp; the belief-state geometry of transformers · zero&nbsp;dependencies · trains live in your browser</div>
+  </div>
+  <ol id="navlist"></ol>
+  <div class="foot">
+    A daily webapp · reproduces <i>Transformers Represent Belief State Geometry in their Residual Stream</i> (NeurIPS 2024) from scratch.
+  </div>
+</nav>
+<div id="main"></div>
+
+<script>
+"use strict";
+/* ============================================================================
+   BeliefStateLab
+   A zero-dependency interactive laboratory for computational mechanics and the
+   belief-state geometry of transformers.
+   Everything is real computation:
+     - exact hidden-Markov generators (epsilon-machines)
+     - exact Bayesian belief updating (Mixed-State Presentation)
+     - the fractal belief simplex via the chaos game + BFS
+     - exact block-entropy / entropy-rate / excess-entropy information theory
+     - a tiny transformer trained live on a hand-written reverse-mode autodiff
+     - PCA of its residual stream, revealing the belief fractal in activations
+   ========================================================================== */
+
+/* ------------------------------------------------------------------ utils */
+const $ = (s,r=document)=>r.querySelector(s);
+const $$ = (s,r=document)=>Array.from(r.querySelectorAll(s));
+const clamp=(x,a,b)=>x<a?a:x>b?b:x;
+const fmt=(x,d=3)=>{ if(!isFinite(x))return "—"; return x.toFixed(d); };
+const H2=(p)=>{ let h=0; for(const q of p){ if(q>1e-12) h-=q*Math.log2(q);} return h; };
+// a tiny deterministic RNG so runs are reproducible-ish but varied
+let _seed=1234567;
+function rng(){ _seed=(_seed*1103515245+12345)&0x7fffffff; return _seed/0x7fffffff; }
+function seedRng(s){ _seed=s>>>0 || 1; }
+function sampleCat(p){ let r=rng(), c=0; for(let i=0;i<p.length;i++){ c+=p[i]; if(r<=c) return i; } return p.length-1; }
+
+function hidpi(canvas, h){
+  const dpr=Math.min(window.devicePixelRatio||1,2);
+  const w=canvas.clientWidth||canvas.parentElement.clientWidth;
+  canvas.width=Math.round(w*dpr); canvas.height=Math.round(h*dpr);
+  canvas.style.height=h+"px";
+  const ctx=canvas.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0);
+  return {ctx,w,h};
+}
+
+/* ============================================================================
+   1. PROCESS LIBRARY  (epsilon-machines / hidden Markov generators)
+   A process is given by a tensor T[e][i][j] = P(emit e, move to state j | state i).
+   Rows sum to 1 over (e,j).
+   ========================================================================== */
+function normTensor(T){ // ensure each from-state i sums to 1 over (e,j)
+  const nE=T.length, nS=T[0].length;
+  for(let i=0;i<nS;i++){
+    let s=0; for(let e=0;e<nE;e++) for(let j=0;j<nS;j++) s+=T[e][i][j];
+    if(s>0) for(let e=0;e<nE;e++) for(let j=0;j<nS;j++) T[e][i][j]/=s;
+  }
+  return T;
+}
+function zeros3(nE,nS){ return Array.from({length:nE},()=>Array.from({length:nS},()=>new Array(nS).fill(0))); }
+
+/* Mess3: the canonical fractal process. 3 states, 3 symbols, S3-symmetric.
+   Proper Moore-HMM presentation: the chain first transitions with a sticky matrix
+   A (stay 1-2x, slip x to each other state) — this COUPLES states across time — then
+   emits a noisy readout B of the state it arrived in (own symbol w.p. a, else b).
+   T[e][i→j] = A[i→j]·B[j][e].  The belief update b'∝B[:,e]⊙(bA) is a genuine
+   history-dependent contraction, so the causal states form a fractal. */
+function mess3(x=0.15, a=0.6){
+  const T=zeros3(3,3);
+  const b=(1-a)/2;
+  const A=(i,j)=> i===j? 1-2*x : x;      // sticky transition
+  const B=(j,e)=> j===e? a : b;          // noisy emission of arrived state
+  for(let e=0;e<3;e++) for(let i=0;i<3;i++) for(let j=0;j<3;j++) T[e][i][j]=A(i,j)*B(j,e);
+  return {name:'Mess3', nS:3, nE:3, T, sym:['0','1','2'], desc:'Fractal · S₃-symmetric · infinite causal states'};
+}
+/* RRXOR: emit two uniformly-random bits then their XOR. 5 causal states. */
+function rrxor(p=0.5){
+  // states: S0(start) -> emit r1 -> S1r1 -> emit r2 -> S2(r1,r2) -> emit xor -> back to S0
+  // encode 5 states: 0:start, 1:got0, 2:got1, 3:(0,x2)?; use explicit deterministic machine
+  // states: 0 start; 1 saw first=0; 2 saw first=1; 3 saw 0,then any second -> must emit xor; ...
+  // Simpler exact machine (6 states):
+  // s0: emit 0 or1 uniformly -> s1(bit)
+  // s1a(first=0): emit 0->s2_00, emit1->s2_01
+  // s1b(first=1): emit 0->s2_10, emit1->s2_11
+  // s2_xy: emit x XOR y deterministically -> s0
+  const idx={s0:0,f0:1,f1:2,g00:3,g01:4,g10:5,g11:6};
+  const nS=7; const T=zeros3(2,nS);
+  // s0 -> emit bit uniformly
+  T[0][idx.s0][idx.f0]=0.5; T[1][idx.s0][idx.f1]=0.5;
+  // f0 (first=0): emit second uniformly
+  T[0][idx.f0][idx.g00]=0.5; T[1][idx.f0][idx.g01]=0.5;
+  // f1 (first=1)
+  T[0][idx.f1][idx.g10]=0.5; T[1][idx.f1][idx.g11]=0.5;
+  // g_xy: emit xor deterministically back to s0
+  T[0][idx.g00][idx.s0]=1.0; // 0 xor0=0
+  T[1][idx.g01][idx.s0]=1.0; // 0 xor1=1
+  T[1][idx.g10][idx.s0]=1.0; // 1 xor0=1
+  T[0][idx.g11][idx.s0]=1.0; // 1 xor1=0
+  return {name:'RRXOR', nS, nE:2, T, sym:['0','1'], desc:'Random-Random-XOR · 5 recurrent causal states'};
+}
+/* Golden-Mean: no two consecutive 0s. 2 states. */
+function goldenMean(p=0.5){
+  const T=zeros3(2,2);
+  // state A: can emit 1 (->A) w.p. p, or 0 (->B) w.p. 1-p ; state B: must emit 1 (->A)
+  T[1][0][0]=p; T[0][0][1]=1-p;
+  T[1][1][0]=1.0;
+  return {name:'Golden-Mean', nS:2, nE:2, T, sym:['0','1'], desc:'No two consecutive 0s · 2 causal states'};
+}
+/* Even process: 0s come in even-length blocks between 1s. 2 states, infinite Markov order. */
+function evenProc(p=0.5){
+  const T=zeros3(2,2);
+  // state A (even/ready): emit1->A w.p p ; emit0->B w.p 1-p
+  // state B (odd 0-count): must emit0->A
+  T[1][0][0]=p; T[0][0][1]=1-p;
+  T[0][1][0]=1.0;
+  return {name:'Even', nS:2, nE:2, T, sym:['0','1'], desc:'Even blocks of 0 · infinite-order, 2 causal states'};
+}
+/* Noisy-Cycle: a 3-state clock that advances (1-x) or slips (x), observed through an
+   ambiguous 2-symbol sensor (state 0 tends to read '0', states 1,2 read '1'). The
+   sensor can't disambiguate states 1 and 2, so optimal prediction must integrate
+   history — a nontrivial belief geometry through a Moore-HMM. */
+function noisyCycle(x=0.15){
+  const T=zeros3(2,3);
+  const n=0.12; // sensor noise
+  const A=(i,j)=> j===(i+1)%3? 1-x : (j===i? x : 0);
+  const B=(j,e)=>{ if(e===0) return j===0? 1-n : n; else return j===0? n : 1-n; };
+  for(let e=0;e<2;e++) for(let i=0;i<3;i++) for(let j=0;j<3;j++) T[e][i][j]=A(i,j)*B(j,e);
+  return {name:'Noisy-Cycle', nS:3, nE:2, T, sym:['0','1'], desc:'3-state clock (advance/slip) seen through an ambiguous 2-symbol sensor'};
+}
+
+const PROCESSES = {
+  mess3:{make:mess3, params:[{k:'x',lo:0.01,hi:0.2,step:0.005,def:0.05,label:'x (slip)'},{k:'a',lo:0.5,hi:0.95,step:0.01,def:0.8,label:'a (emission fidelity)'}]},
+  rrxor:{make:rrxor, params:[]},
+  golden:{make:goldenMean, params:[{k:'p',lo:0.2,hi:0.8,step:0.02,def:0.5,label:'p (emit 1)'}]},
+  even:{make:evenProc, params:[{k:'p',lo:0.2,hi:0.8,step:0.02,def:0.5,label:'p (emit 1)'}]},
+  noisy:{make:noisyCycle, params:[{k:'x',lo:0.02,hi:0.45,step:0.01,def:0.15,label:'x (slip)'}]},
+};
+const PROC_ORDER=['mess3','rrxor','noisy','golden','even'];
+const PROC_LABEL={mess3:'Mess3 (fractal)',rrxor:'RRXOR',noisy:'Noisy-Cycle',golden:'Golden-Mean',even:'Even'};
+
+/* -------- process math -------- */
+function totalMatrix(P){ // T_total[i][j] = sum_e T[e][i][j]
+  const nS=P.nS, M=Array.from({length:nS},()=>new Array(nS).fill(0));
+  for(let e=0;e<P.nE;e++) for(let i=0;i<nS;i++) for(let j=0;j<nS;j++) M[i][j]+=P.T[e][i][j];
+  return M;
+}
+function stationary(P){
+  const M=totalMatrix(P), nS=P.nS;
+  let pi=new Array(nS).fill(1/nS);
+  for(let it=0;it<3000;it++){
+    const np=new Array(nS).fill(0);
+    for(let i=0;i<nS;i++) for(let j=0;j<nS;j++) np[j]+=pi[i]*M[i][j];
+    let s=np.reduce((a,b)=>a+b,0); for(let j=0;j<nS;j++) np[j]/=s;
+    let diff=0; for(let j=0;j<nS;j++) diff+=Math.abs(np[j]-pi[j]);
+    pi=np; if(diff<1e-14) break;
+  }
+  return pi;
+}
+// probability of emitting e given belief b: sum_i b_i sum_j T[e][i][j]
+function probEmit(P,b,e){ let s=0; for(let i=0;i<P.nS;i++){ let r=0; for(let j=0;j<P.nS;j++) r+=P.T[e][i][j]; s+=b[i]*r; } return s; }
+// belief update: b' ∝ b·T[e]
+function beliefUpdate(P,b,e){
+  const nS=P.nS, nb=new Array(nS).fill(0); let s=0;
+  for(let j=0;j<nS;j++){ let v=0; for(let i=0;i<nS;i++) v+=b[i]*P.T[e][i][j]; nb[j]=v; s+=v; }
+  if(s>0) for(let j=0;j<nS;j++) nb[j]/=s; else for(let j=0;j<nS;j++) nb[j]=1/nS;
+  return {b:nb, pe:s};
+}
+function emitDist(P,b){ const d=new Array(P.nE); for(let e=0;e<P.nE;e++) d[e]=probEmit(P,b,e); return d; }
+function sampleSeq(P,len,startBelief){
+  // sample using generator states for correctness (belief-agnostic sampling)
+  const pi=stationary(P); let st=sampleCat(pi); const out=[];
+  for(let t=0;t<len;t++){
+    // choose (e,j) ~ T[.][st][.]
+    const flat=[]; for(let e=0;e<P.nE;e++) for(let j=0;j<P.nS;j++) flat.push(P.T[e][st][j]);
+    const k=sampleCat(flat); const e=Math.floor(k/P.nS), j=k%P.nS;
+    out.push(e); st=j;
+  }
+  return out;
+}
+
+/* block entropies (exact) via matrix products */
+function blockEntropies(P,Lmax){
+  const pi=stationary(P), nS=P.nS, nE=P.nE;
+  // enumerate words length L; probability = sum_j (pi * prod T[e])_j
+  const Hs=[0];
+  for(let L=1;L<=Lmax;L++){
+    let H=0;
+    const total=Math.pow(nE,L);
+    if(total>200000){ Hs.push(NaN); continue; }
+    for(let w=0; w<total; w++){
+      // decode word digits
+      let ww=w; const digs=[]; for(let t=0;t<L;t++){ digs.push(ww%nE); ww=Math.floor(ww/nE); }
+      // vector = pi
+      let vec=pi.slice();
+      let ok=true;
+      for(let t=0;t<L;t++){
+        const e=digs[t]; const nv=new Array(nS).fill(0);
+        for(let j=0;j<nS;j++){ let v=0; for(let i=0;i<nS;i++) v+=vec[i]*P.T[e][i][j]; nv[j]=v; }
+        vec=nv;
+      }
+      let pw=0; for(let j=0;j<nS;j++) pw+=vec[j];
+      if(pw>1e-15) H-=pw*Math.log2(pw);
+    }
+    Hs.push(H);
+  }
+  return Hs; // Hs[L] = block entropy of length L, Hs[0]=0
+}
+// entropy rate via chaos-game Monte Carlo over belief states (works for fractal processes)
+function entropyRateMC(P, steps=20000){
+  const pi=stationary(P); let b=pi.slice(); let acc=0, n=0;
+  for(let t=0;t<steps;t++){
+    const d=emitDist(P,b); acc+=H2(d); n++;
+    const e=sampleCat(d); b=beliefUpdate(P,b,e).b;
+  }
+  return acc/n;
+}
+
+/* ============================================================================
+   2. BELIEF SIMPLEX GEOMETRY  (chaos game + BFS for the fractal)
+   For nS=3 we render in the 2-simplex triangle. For nS>3 we PCA the belief cloud.
+   ========================================================================== */
+function simplexVerts(nS){
+  // for triangle
+  if(nS===3) return [[0.5,0.06],[0.05,0.95],[0.95,0.95]];
+  if(nS===2) return [[0.08,0.5],[0.92,0.5]];
+  // general: place on a circle
+  const v=[]; for(let i=0;i<nS;i++){ const a=-Math.PI/2+2*Math.PI*i/nS; v.push([0.5+0.44*Math.cos(a),0.5+0.44*Math.sin(a)]); }
+  return v;
+}
+function beliefToXY(b,verts){ let x=0,y=0; for(let i=0;i<b.length;i++){ x+=b[i]*verts[i][0]; y+=b[i]*verts[i][1]; } return [x,y]; }
+function beliefColor(b){
+  // map up to 3 comps to RGB; for nS>3 blend cyclically
+  let r=0,g=0,bl=0;
+  const cols=[[255,111,145],[56,224,208],[168,132,255],[255,180,84],[143,227,107],[90,169,255]];
+  for(let i=0;i<b.length;i++){ const c=cols[i%cols.length]; r+=b[i]*c[0]; g+=b[i]*c[1]; bl+=b[i]*c[2]; }
+  return `rgb(${r|0},${g|0},${bl|0})`;
+}
+// chaos game: sample belief points under the natural measure
+function chaosGame(P, n, burn=30){
+  const pi=stationary(P); let b=pi.slice(); const pts=[];
+  for(let t=0;t<burn;t++){ const d=emitDist(P,b); b=beliefUpdate(P,b,sampleCat(d)).b; }
+  for(let t=0;t<n;t++){
+    const d=emitDist(P,b); const e=sampleCat(d);
+    b=beliefUpdate(P,b,e).b; pts.push({b:b.slice(),e});
+  }
+  return pts;
+}
+// BFS reachable belief states to depth D (deduped) — reveals whether finite or fractal
+function mspBFS(P, depth, cap=8000){
+  const pi=stationary(P);
+  const key=b=>b.map(x=>Math.round(x*1000)).join(',');
+  const seen=new Map(); const nodes=[];
+  let frontier=[{b:pi.slice(),d:0,par:-1,via:-1}];
+  seen.set(key(pi),0); nodes.push({b:pi.slice(),d:0,par:-1,via:-1});
+  while(frontier.length && nodes.length<cap){
+    const nf=[];
+    for(const node of frontier){
+      if(node.d>=depth) continue;
+      for(let e=0;e<P.nE;e++){
+        if(probEmit(P,node.b,e)<1e-6) continue;
+        const nb=beliefUpdate(P,node.b,e).b; const k=key(nb);
+        if(!seen.has(k)){ const id=nodes.length; seen.set(k,id); const nn={b:nb,d:node.d+1,par:node.id,via:e}; nn.id=id; nodes.push(nn); nf.push(nn); }
+      }
+    }
+    // assign ids lazily
+    for(let i=0;i<nodes.length;i++) nodes[i].id=i;
+    frontier=nf;
+  }
+  for(let i=0;i<nodes.length;i++) nodes[i].id=i;
+  return {nodes, distinct:seen.size};
+}
+
+/* PCA (top-k) via power iteration + deflation on a centered data matrix (rows=samples) */
+function pca(rows, k=2){
+  const n=rows.length, d=rows[0].length;
+  const mean=new Array(d).fill(0);
+  for(const r of rows) for(let j=0;j<d;j++) mean[j]+=r[j];
+  for(let j=0;j<d;j++) mean[j]/=n;
+  const X=rows.map(r=>r.map((v,j)=>v-mean[j]));
+  // covariance implicitly via X^T X applied to vector
+  const comps=[]; const evals=[];
+  let residual=X.map(r=>r.slice());
+  for(let c=0;c<k;c++){
+    let v=new Array(d).fill(0).map(()=>rng()-0.5);
+    let norm=Math.hypot(...v); for(let j=0;j<d;j++) v[j]/=norm;
+    let lambda=0;
+    for(let it=0;it<120;it++){
+      // w = X^T X v
+      const Xv=residual.map(r=>{ let s=0; for(let j=0;j<d;j++) s+=r[j]*v[j]; return s; });
+      const w=new Array(d).fill(0);
+      for(let i=0;i<n;i++){ const xv=Xv[i]; const r=residual[i]; for(let j=0;j<d;j++) w[j]+=r[j]*xv; }
+      norm=Math.hypot(...w); if(norm<1e-12) break;
+      for(let j=0;j<d;j++) w[j]/=norm;
+      let diff=0; for(let j=0;j<d;j++) diff+=Math.abs(w[j]-v[j]);
+      v=w; lambda=norm/n; if(diff<1e-9) break;
+    }
+    comps.push(v); evals.push(lambda);
+    // deflate
+    const proj=residual.map(r=>{ let s=0; for(let j=0;j<d;j++) s+=r[j]*v[j]; return s; });
+    for(let i=0;i<n;i++){ const p=proj[i]; for(let j=0;j<d;j++) residual[i][j]-=p*v[j]; }
+  }
+  // project
+  const scores=X.map(r=>comps.map(c=>{ let s=0; for(let j=0;j<d;j++) s+=r[j]*c[j]; return s; }));
+  return {scores, comps, mean, evals};
+}
+// linear-probe R^2: least squares Y≈XW (X rows=samples with bias). returns per-target R2 and overall
+function linearProbeR2(X, Y){
+  const n=X.length, d=X[0].length, m=Y[0].length;
+  // augment bias
+  const A=X.map(r=>r.concat([1])); const dd=d+1;
+  // normal equations (A^T A) W = A^T Y ; solve via ridge for stability
+  const AtA=Array.from({length:dd},()=>new Array(dd).fill(0));
+  const AtY=Array.from({length:dd},()=>new Array(m).fill(0));
+  for(let i=0;i<n;i++){ const a=A[i], y=Y[i];
+    for(let p=0;p<dd;p++){ const ap=a[p]; for(let q=0;q<dd;q++) AtA[p][q]+=ap*a[q]; for(let t=0;t<m;t++) AtY[p][t]+=ap*y[t]; }
+  }
+  const lam=1e-3; for(let p=0;p<dd;p++) AtA[p][p]+=lam;
+  const W=solveMulti(AtA,AtY); // dd x m
+  // predictions & R2
+  const ybar=new Array(m).fill(0); for(const y of Y) for(let t=0;t<m;t++) ybar[t]+=y[t]; for(let t=0;t<m;t++) ybar[t]/=n;
+  let ssRes=0, ssTot=0;
+  for(let i=0;i<n;i++){ const a=A[i];
+    for(let t=0;t<m;t++){ let pr=0; for(let p=0;p<dd;p++) pr+=a[p]*W[p][t]; const e=Y[i][t]-pr; ssRes+=e*e; const d2=Y[i][t]-ybar[t]; ssTot+=d2*d2; }
+  }
+  return {r2: 1-ssRes/(ssTot+1e-12), W};
+}
+function solveMulti(A,B){ // solve A X = B, A is n x n, B is n x m -> Gaussian elimination
+  const n=A.length, m=B[0].length;
+  const M=A.map((r,i)=>r.concat(B[i]));
+  for(let c=0;c<n;c++){
+    let piv=c; for(let r=c+1;r<n;r++) if(Math.abs(M[r][c])>Math.abs(M[piv][c])) piv=r;
+    [M[c],M[piv]]=[M[piv],M[c]];
+    const d=M[c][c]||1e-9;
+    for(let k=c;k<n+m;k++) M[c][k]/=d;
+    for(let r=0;r<n;r++){ if(r===c) continue; const f=M[r][c]; if(f===0)continue; for(let k=c;k<n+m;k++) M[r][k]-=f*M[c][k]; }
+  }
+  const X=Array.from({length:n},(_,i)=>M[i].slice(n));
+  return X;
+}
+
+/* ============================================================================
+   3. TENSOR AUTODIFF  (reverse-mode, dense 2D matrices, Float64)
+   ========================================================================== */
+class T2 {
+  constructor(rows,cols,data){ this.r=rows; this.c=cols; this.data=data||new Float64Array(rows*cols); this.grad=new Float64Array(rows*cols); this._back=null; this._prev=[]; }
+  static from(rows,cols,fn){ const t=new T2(rows,cols); for(let i=0;i<rows*cols;i++) t.data[i]=fn(i); return t; }
+}
+const G={ tape:[], recording:true };
+function rec(node){ if(G.recording) G.tape.push(node); return node; }
+function zeroGrads(params){ for(const p of params) p.grad.fill(0); }
+
+function matmul(a,b){ // a:[m,k] b:[k,n]
+  const m=a.r,k=a.c,n=b.c; const out=new T2(m,n);
+  for(let i=0;i<m;i++) for(let p=0;p<k;p++){ const av=a.data[i*k+p]; if(av===0)continue; const bo=p*n, oo=i*n; for(let j=0;j<n;j++) out.data[oo+j]+=av*b.data[bo+j]; }
+  out._prev=[a,b];
+  out._back=()=>{
+    for(let i=0;i<m;i++) for(let j=0;j<n;j++){ const go=out.grad[i*n+j]; if(go===0)continue; for(let p=0;p<k;p++){ a.grad[i*k+p]+=go*b.data[p*n+j]; b.grad[p*n+j]+=go*a.data[i*k+p]; } }
+  };
+  return rec(out);
+}
+function addBias(a,b){ // a:[m,n], b:[1,n]
+  const m=a.r,n=a.c; const out=new T2(m,n);
+  for(let i=0;i<m;i++) for(let j=0;j<n;j++) out.data[i*n+j]=a.data[i*n+j]+b.data[j];
+  out._prev=[a,b];
+  out._back=()=>{ for(let i=0;i<m;i++) for(let j=0;j<n;j++){ const g=out.grad[i*n+j]; a.grad[i*n+j]+=g; b.grad[j]+=g; } };
+  return rec(out);
+}
+function mulRow(a,g){ // a:[m,n]*g:[1,n] elementwise broadcast
+  const m=a.r,n=a.c; const out=new T2(m,n);
+  for(let i=0;i<m;i++) for(let j=0;j<n;j++) out.data[i*n+j]=a.data[i*n+j]*g.data[j];
+  out._prev=[a,g];
+  out._back=()=>{ for(let i=0;i<m;i++) for(let j=0;j<n;j++){ const go=out.grad[i*n+j]; a.grad[i*n+j]+=go*g.data[j]; g.grad[j]+=go*a.data[i*n+j]; } };
+  return rec(out);
+}
+function addT(a,b){ // same shape
+  const N=a.r*a.c; const out=new T2(a.r,a.c);
+  for(let i=0;i<N;i++) out.data[i]=a.data[i]+b.data[i];
+  out._prev=[a,b];
+  out._back=()=>{ for(let i=0;i<N;i++){ a.grad[i]+=out.grad[i]; b.grad[i]+=out.grad[i]; } };
+  return rec(out);
+}
+function relu(a){ const N=a.r*a.c; const out=new T2(a.r,a.c);
+  for(let i=0;i<N;i++) out.data[i]=a.data[i]>0?a.data[i]:0;
+  out._prev=[a];
+  out._back=()=>{ for(let i=0;i<N;i++) if(a.data[i]>0) a.grad[i]+=out.grad[i]; };
+  return rec(out);
+}
+function lnNorm(a){ // normalize each row to mean0 var1 (no affine)
+  const m=a.r,n=a.c; const out=new T2(m,n); const eps=1e-5;
+  const mu=new Float64Array(m), inv=new Float64Array(m);
+  for(let i=0;i<m;i++){ let s=0; for(let j=0;j<n;j++) s+=a.data[i*n+j]; const u=s/n; mu[i]=u;
+    let v=0; for(let j=0;j<n;j++){ const d=a.data[i*n+j]-u; v+=d*d; } v/=n; const is=1/Math.sqrt(v+eps); inv[i]=is;
+    for(let j=0;j<n;j++) out.data[i*n+j]=(a.data[i*n+j]-u)*is;
+  }
+  out._prev=[a];
+  out._back=()=>{
+    for(let i=0;i<m;i++){ const is=inv[i]; let gsum=0,gysum=0;
+      for(let j=0;j<n;j++){ const g=out.grad[i*n+j]; gsum+=g; gysum+=g*out.data[i*n+j]; }
+      const gm=gsum/n, gy=gysum/n;
+      for(let j=0;j<n;j++){ a.grad[i*n+j]+=is*(out.grad[i*n+j]-gm-out.data[i*n+j]*gy); }
+    }
+  };
+  return rec(out);
+}
+function transpose(a){ const m=a.r,n=a.c; const out=new T2(n,m);
+  for(let i=0;i<m;i++) for(let j=0;j<n;j++) out.data[j*m+i]=a.data[i*n+j];
+  out._prev=[a];
+  out._back=()=>{ for(let i=0;i<m;i++) for(let j=0;j<n;j++) a.grad[i*n+j]+=out.grad[j*m+i]; };
+  return rec(out);
+}
+function scale(a,s){ const N=a.r*a.c; const out=new T2(a.r,a.c);
+  for(let i=0;i<N;i++) out.data[i]=a.data[i]*s;
+  out._prev=[a]; out._back=()=>{ for(let i=0;i<N;i++) a.grad[i]+=out.grad[i]*s; };
+  return rec(out);
+}
+function softmaxCausal(a){ // a:[L,L] scores; softmax over each row with j>i masked
+  const L=a.r; const out=new T2(L,L);
+  for(let i=0;i<L;i++){ let mx=-1e30; for(let j=0;j<=i;j++) mx=Math.max(mx,a.data[i*L+j]);
+    let s=0; for(let j=0;j<=i;j++){ const ex=Math.exp(a.data[i*L+j]-mx); out.data[i*L+j]=ex; s+=ex; }
+    for(let j=0;j<=i;j++) out.data[i*L+j]/=s;
+  }
+  out._prev=[a];
+  out._back=()=>{
+    for(let i=0;i<L;i++){ let dot=0; for(let j=0;j<=i;j++) dot+=out.grad[i*L+j]*out.data[i*L+j];
+      for(let j=0;j<=i;j++){ const s=out.data[i*L+j]; a.grad[i*L+j]+=s*(out.grad[i*L+j]-dot); }
+    }
+  };
+  return rec(out);
+}
+// embed rows: pick rows of E[V,D] by tokens -> [L,D]; backward scatters
+function embedRows(E, tokens){
+  const L=tokens.length, D=E.c; const out=new T2(L,D);
+  for(let t=0;t<L;t++){ const tok=tokens[t]; for(let j=0;j<D;j++) out.data[t*D+j]=E.data[tok*D+j]; }
+  out._prev=[E];
+  out._back=()=>{ for(let t=0;t<L;t++){ const tok=tokens[t]; for(let j=0;j<D;j++) E.grad[tok*D+j]+=out.grad[t*D+j]; } };
+  return rec(out);
+}
+// positional rows: first L rows of Pmat[Lmax,D]
+function posRows(Pm, L){ const D=Pm.c; const out=new T2(L,D);
+  for(let t=0;t<L;t++) for(let j=0;j<D;j++) out.data[t*D+j]=Pm.data[t*D+j];
+  out._prev=[Pm];
+  out._back=()=>{ for(let t=0;t<L;t++) for(let j=0;j<D;j++) Pm.grad[t*D+j]+=out.grad[t*D+j]; };
+  return rec(out);
+}
+// cross entropy over positions 0..L-2 predicting tokens[t+1] from logits row t
+function ceLoss(logits, tokens){
+  const L=logits.r, V=logits.c; const out=new T2(1,1); let loss=0; const cnt=L-1;
+  const probs=new Float64Array(L*V);
+  for(let t=0;t<L-1;t++){ let mx=-1e30; for(let j=0;j<V;j++) mx=Math.max(mx,logits.data[t*V+j]);
+    let s=0; for(let j=0;j<V;j++){ const ex=Math.exp(logits.data[t*V+j]-mx); probs[t*V+j]=ex; s+=ex; }
+    for(let j=0;j<V;j++) probs[t*V+j]/=s;
+    const tgt=tokens[t+1]; loss+=-Math.log(probs[t*V+tgt]+1e-12);
+  }
+  out.data[0]=loss/cnt;
+  out._prev=[logits];
+  out._back=()=>{ const g=out.grad[0]/cnt;
+    for(let t=0;t<L-1;t++){ const tgt=tokens[t+1]; for(let j=0;j<V;j++){ logits.grad[t*V+j]+=g*(probs[t*V+j]-(j===tgt?1:0)); } }
+  };
+  return rec(out);
+}
+function backward(loss){ loss.grad[0]=1; for(let i=G.tape.length-1;i>=0;i--){ const n=G.tape[i]; if(n._back) n._back(); } }
+
+/* ============================================================================
+   4. TINY TRANSFORMER  (single head, N layers, trained via grad-accumulation)
+   ========================================================================== */
+class Transformer{
+  constructor(V, D=48, layers=2, mlp=4, Lmax=12){
+    this.V=V; this.D=D; this.L=layers; this.Lmax=Lmax; this.mlpDim=mlp*D;
+    const r=()=>(rng()*2-1);
+    const sc=Math.sqrt(1/D);
+    this.P={};
+    this.P.embed=T2.from(V,D,()=>r()*0.2);
+    this.P.pos=T2.from(Lmax,D,()=>r()*0.02);
+    this.blocks=[];
+    for(let l=0;l<layers;l++){
+      const b={};
+      b.Wq=T2.from(D,D,()=>r()*sc); b.Wk=T2.from(D,D,()=>r()*sc); b.Wv=T2.from(D,D,()=>r()*sc); b.Wo=T2.from(D,D,()=>r()*sc);
+      b.g1=T2.from(1,D,()=>1); b.b1=T2.from(1,D,()=>0);
+      b.g2=T2.from(1,D,()=>1); b.b2=T2.from(1,D,()=>0);
+      b.W1=T2.from(D,this.mlpDim,()=>r()*sc); b.bm1=T2.from(1,this.mlpDim,()=>0);
+      b.W2=T2.from(this.mlpDim,D,()=>r()*Math.sqrt(1/this.mlpDim)); b.bm2=T2.from(1,D,()=>0);
+      this.blocks.push(b);
+    }
+    this.P.gf=T2.from(1,D,()=>1); this.P.bf=T2.from(1,D,()=>0);
+    this.P.Wu=T2.from(D,V,()=>r()*sc); this.P.bu=T2.from(1,V,()=>0);
+    // adam state
+    this.params=this.collect();
+    this.mAdam=this.params.map(p=>new Float64Array(p.data.length));
+    this.vAdam=this.params.map(p=>new Float64Array(p.data.length));
+    this.tStep=0;
+    this.lastResidual=null;
+  }
+  collect(){ const ps=[this.P.embed,this.P.pos]; for(const b of this.blocks){ ps.push(b.Wq,b.Wk,b.Wv,b.Wo,b.g1,b.b1,b.g2,b.b2,b.W1,b.bm1,b.W2,b.bm2); } ps.push(this.P.gf,this.P.bf,this.P.Wu,this.P.bu); return ps; }
+  forward(tokens, capture){
+    const D=this.D, L=tokens.length;
+    let x=addT(embedRows(this.P.embed,tokens), posRows(this.P.pos,L));
+    for(const b of this.blocks){
+      const ln1=addBias(mulRow(lnNorm(x),b.g1),b.b1);
+      const Q=matmul(ln1,b.Wq), K=matmul(ln1,b.Wk), Vv=matmul(ln1,b.Wv);
+      let scores=matmul(Q,transpose(K)); scores=scale(scores,1/Math.sqrt(D));
+      const att=softmaxCausal(scores);
+      const ctx=matmul(att,Vv);
+      const attn=matmul(ctx,b.Wo);
+      x=addT(x,attn);
+      const ln2=addBias(mulRow(lnNorm(x),b.g2),b.b2);
+      const h=relu(addBias(matmul(ln2,b.W1),b.bm1));
+      const mlp=addBias(matmul(h,b.W2),b.bm2);
+      x=addT(x,mlp);
+    }
+    const xf=addBias(mulRow(lnNorm(x),this.P.gf),this.P.bf);
+    if(capture){ this.lastResidual=xf; }
+    const logits=addBias(matmul(xf,this.P.Wu),this.P.bu);
+    return logits;
+  }
+  // one optimization step over a minibatch of sequences (grad accumulation)
+  trainStep(batch, lr=3e-3){
+    zeroGrads(this.params);
+    let totalLoss=0;
+    for(const seq of batch){
+      G.tape=[]; G.recording=true;
+      const logits=this.forward(seq,false);
+      const loss=ceLoss(logits,seq);
+      backward(loss);
+      totalLoss+=loss.data[0];
+    }
+    G.recording=false; G.tape=[];
+    const inv=1/batch.length;
+    // adam
+    this.tStep++;
+    const b1=0.9,b2=0.999,eps=1e-8;
+    const bc1=1-Math.pow(b1,this.tStep), bc2=1-Math.pow(b2,this.tStep);
+    for(let pi=0;pi<this.params.length;pi++){ const p=this.params[pi], m=this.mAdam[pi], v=this.vAdam[pi];
+      for(let i=0;i<p.data.length;i++){ let g=p.grad[i]*inv;
+        m[i]=b1*m[i]+(1-b1)*g; v[i]=b2*v[i]+(1-b2)*g*g;
+        const mh=m[i]/bc1, vh=v[i]/bc2;
+        p.data[i]-=lr*mh/(Math.sqrt(vh)+eps);
+      }
+    }
+    return totalLoss/batch.length;
+  }
+  // inference: predicted next-token distribution for a context; also returns final residual
+  predict(tokens){
+    G.recording=false; G.tape=[];
+    const logits=this.forward(tokens,true);
+    const V=this.V, L=tokens.length; const row=(L-1)*V;
+    let mx=-1e30; for(let j=0;j<V;j++) mx=Math.max(mx,logits.data[row+j]);
+    let s=0; const p=new Array(V); for(let j=0;j<V;j++){ p[j]=Math.exp(logits.data[row+j]-mx); s+=p[j]; }
+    for(let j=0;j<V;j++) p[j]/=s;
+    const D=this.D; const res=new Array(D); for(let j=0;j<D;j++) res[j]=this.lastResidual.data[(L-1)*D+j];
+    return {p, residual:res};
+  }
+}
+
+/* ============================================================================
+   5. APP STATE + UI
+   ========================================================================== */
+const APP={
+  procKey:'mess3', params:{}, P:null,
+  model:null, training:false, trainHandle:null, trainHist:[], trainStep:0,
+};
+function buildProcess(){
+  const spec=PROCESSES[APP.procKey];
+  const args=spec.params.map(pr=> (APP.params[pr.k]!==undefined?APP.params[pr.k]:pr.def));
+  APP.P=spec.make(...args);
+  return APP.P;
+}
+function resetParamsFor(key){ APP.params={}; for(const pr of (PROCESSES[key].params||[])) APP.params[pr.k]=pr.def; }
+
+/* ---- nav / module scaffolding ---- */
+const MODULES=[
+  {id:'gen', n:'01', t:'The Generator', d:'ε-machines & HMMs', render:renderGenerator},
+  {id:'belief', n:'02', t:'Belief Updating', d:'the Mixed-State Presentation', render:renderBelief},
+  {id:'fractal', n:'03', t:'Belief Geometry', d:'the fractal simplex', render:renderFractal},
+  {id:'info', n:'04', t:'Complexity', d:'entropy rate & memory', render:renderInfo},
+  {id:'neural', n:'05', t:'Transformer Learns It', d:'belief geometry in activations', render:renderNeural},
+  {id:'arena', n:'06', t:'Prediction Arena', d:'optimal vs learned', render:renderArena},
+];
+function buildNav(){
+  const ol=$('#navlist');
+  MODULES.forEach((m,i)=>{
+    const li=document.createElement('li'); li.dataset.id=m.id; if(i===0) li.classList.add('active');
+    li.innerHTML=`<span class="n">${m.n}</span><span><span class="t">${m.t}</span><span class="d">${m.d}</span></span>`;
+    li.onclick=()=>selectModule(m.id);
+    ol.appendChild(li);
+    const sec=document.createElement('section'); sec.className='mod'+(i===0?' active':''); sec.id='mod-'+m.id;
+    $('#main').appendChild(sec);
+  });
+}
+let _rendered={};
+function selectModule(id){
+  $$('#navlist li').forEach(li=>li.classList.toggle('active',li.dataset.id===id));
+  $$('.mod').forEach(s=>s.classList.toggle('active',s.id==='mod-'+id));
+  const m=MODULES.find(x=>x.id===id);
+  m.render($('#mod-'+id));
+  if(window.innerWidth<=760) $('#nav').classList.remove('open');
+  window.scrollTo(0,0);
+}
+$('#navtoggle').onclick=()=>$('#nav').classList.toggle('open');
+
+/* process picker fragment reused across modules */
+function processPicker(onchange){
+  const wrap=document.createElement('div'); wrap.className='card';
+  wrap.innerHTML=`<h3><span class="dot"></span>Generating process</h3>`;
+  const row=document.createElement('div'); row.className='ctrl';
+  const sel=document.createElement('select');
+  PROC_ORDER.forEach(k=>{ const o=document.createElement('option'); o.value=k; o.textContent=PROC_LABEL[k]; if(k===APP.procKey)o.selected=true; sel.appendChild(o); });
+  const lab=document.createElement('label'); lab.style.minWidth='200px'; lab.innerHTML='<span>Process</span>'; lab.appendChild(sel);
+  row.appendChild(lab);
+  const paramHost=document.createElement('div'); paramHost.className='ctrl'; paramHost.style.flex='1';
+  function rebuildParams(){
+    paramHost.innerHTML='';
+    for(const pr of (PROCESSES[APP.procKey].params||[])){
+      const l=document.createElement('label');
+      const val=APP.params[pr.k]!==undefined?APP.params[pr.k]:pr.def;
+      l.innerHTML=`<span>${pr.label} <span class="v">${val}</span></span>`;
+      const inp=document.createElement('input'); inp.type='range'; inp.min=pr.lo; inp.max=pr.hi; inp.step=pr.step; inp.value=val;
+      inp.oninput=()=>{ APP.params[pr.k]=parseFloat(inp.value); l.querySelector('.v').textContent=inp.value; buildProcess(); onchange&&onchange(); };
+      l.appendChild(inp); paramHost.appendChild(l);
+    }
+  }
+  sel.onchange=()=>{ APP.procKey=sel.value; resetParamsFor(APP.procKey); buildProcess(); rebuildParams(); onchange&&onchange(); };
+  rebuildParams();
+  wrap.appendChild(row); wrap.appendChild(paramHost);
+  const desc=document.createElement('div'); desc.className='small'; desc.style.marginTop='8px';
+  wrap.appendChild(desc);
+  wrap._updateDesc=()=>{ desc.innerHTML=`<span class="tag">${APP.P.name}</span> &nbsp;${APP.P.desc} · ${APP.P.nS} generator states · alphabet {${APP.P.sym.join(', ')}}`; };
+  wrap._updateDesc();
+  return wrap;
+}
+
+/* draw the state-transition diagram of the machine */
+function drawMachine(canvas, P){
+  const {ctx,w,h}=hidpi(canvas,260);
+  ctx.clearRect(0,0,w,h);
+  const nS=P.nS; const cx=w/2, cy=h/2, R=Math.min(w,h)*0.34;
+  const pos=[]; for(let i=0;i<nS;i++){ const a=-Math.PI/2+2*Math.PI*i/nS; pos.push([cx+R*Math.cos(a),cy+R*Math.sin(a)]); }
+  const symCols=['#ff6f91','#38e0d0','#a884ff','#ffb454','#8fe36b'];
+  // edges
+  for(let i=0;i<nS;i++) for(let j=0;j<nS;j++){
+    // aggregate emissions on edge i->j
+    const labels=[]; let tot=0;
+    for(let e=0;e<P.nE;e++){ const p=P.T[e][i][j]; if(p>1e-4){ labels.push({e,p}); tot+=p; } }
+    if(tot<1e-4) continue;
+    const [x1,y1]=pos[i],[x2,y2]=pos[j];
+    ctx.lineWidth=clamp(tot*5,0.6,5);
+    if(i===j){
+      // self loop
+      const a=-Math.PI/2+2*Math.PI*i/nS;
+      const lx=cx+ (R+34)*Math.cos(a), ly=cy+(R+34)*Math.sin(a);
+      ctx.beginPath(); ctx.strokeStyle='rgba(160,180,210,.5)';
+      ctx.arc(lx,ly,20,0,Math.PI*2); ctx.stroke();
+      ctx.fillStyle='#9fb0cc'; ctx.font='11px monospace'; ctx.textAlign='center';
+      ctx.fillText(labels.map(l=>P.sym[l.e]).join(','), lx, ly-26);
+    } else {
+      const dx=x2-x1,dy=y2-y1, len=Math.hypot(dx,dy); const ux=dx/len,uy=dy/len;
+      // offset for bidirectional
+      const ox=-uy*8, oy=ux*8;
+      const sx=x1+ux*26+ox, sy=y1+uy*26+oy, ex=x2-ux*26+ox, ey=y2-uy*26+oy;
+      ctx.beginPath(); ctx.strokeStyle='rgba(120,150,190,.55)'; ctx.moveTo(sx,sy); ctx.lineTo(ex,ey); ctx.stroke();
+      // arrowhead
+      const ah=7; ctx.beginPath(); ctx.fillStyle='rgba(120,150,190,.7)';
+      ctx.moveTo(ex,ey); ctx.lineTo(ex-ux*ah-uy*ah*0.6, ey-uy*ah+ux*ah*0.6); ctx.lineTo(ex-ux*ah+uy*ah*0.6, ey-uy*ah-ux*ah*0.6); ctx.closePath(); ctx.fill();
+      const mx=(sx+ex)/2, my=(sy+ey)/2;
+      ctx.fillStyle='#c8d6ee'; ctx.font='11px monospace'; ctx.textAlign='center';
+      ctx.fillText(labels.map(l=>`${P.sym[l.e]}:${l.p.toFixed(2)}`).join(' '), mx, my-4);
+    }
+  }
+  // nodes
+  const pi=stationary(P);
+  for(let i=0;i<nS;i++){ const [x,y]=pos[i];
+    ctx.beginPath(); ctx.fillStyle='#0e1420'; ctx.strokeStyle=symCols[i%symCols.length]; ctx.lineWidth=2;
+    ctx.arc(x,y,22,0,Math.PI*2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle=symCols[i%symCols.length]; ctx.font='bold 13px monospace'; ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.fillText('S'+i,x,y-4);
+    ctx.fillStyle='#61728f'; ctx.font='9px monospace'; ctx.fillText('π='+pi[i].toFixed(2),x,y+9);
+  }
+  ctx.textBaseline='alphabetic';
+}
+
+/* draw simplex + points */
+function drawSimplex(canvas, P, pts, opts={}){
+  const H=opts.height||420;
+  const {ctx,w,h}=hidpi(canvas,H);
+  ctx.clearRect(0,0,w,h);
+  const nS=P.nS;
+  const pad=44; const size=Math.min(w,h)-pad*2; const ox=(w-size)/2, oy=(h-size)/2;
+  const verts=simplexVerts(nS);
+  const toPix=(xy)=>[ox+xy[0]*size, oy+xy[1]*size];
+  // simplex outline
+  ctx.strokeStyle='rgba(120,140,180,.35)'; ctx.lineWidth=1.2;
+  if(nS<=3){
+    ctx.beginPath();
+    for(let i=0;i<verts.length;i++){ const p=toPix(verts[i]); if(i===0)ctx.moveTo(p[0],p[1]); else ctx.lineTo(p[0],p[1]); }
+    ctx.closePath(); ctx.stroke();
+    // vertex labels
+    const symCols=['#ff6f91','#38e0d0','#a884ff','#ffb454','#8fe36b'];
+    for(let i=0;i<verts.length;i++){ const p=toPix(verts[i]); ctx.fillStyle=symCols[i%5]; ctx.font='11px monospace'; ctx.textAlign='center';
+      ctx.fillText('S'+i+' certain', p[0], p[1]+(verts[i][1]<0.3?-8:16)); }
+  }
+  // points
+  const size2=size;
+  for(const pt of pts){
+    let xy;
+    if(pt.xy){ xy=pt.xy; } else { xy=beliefToXY(pt.b,verts); }
+    const px=ox+xy[0]*size2, py=oy+xy[1]*size2;
+    ctx.fillStyle=pt.color||beliefColor(pt.b);
+    const r=pt.r||1.1;
+    ctx.fillRect(px-r,py-r,r*2,r*2);
+  }
+  return {toPix:(b)=>{ const xy=beliefToXY(b,verts); return [ox+xy[0]*size2, oy+xy[1]*size2]; }, ox,oy,size:size2,verts};
+}
+
+/* ============================================================================
+   MODULE 01 — The Generator
+   ========================================================================== */
+function renderGenerator(host){
+  host.innerHTML=`<div class="kicker">Module 01 · Computational Mechanics</div>
+  <h2>The Generator</h2>
+  <p class="lede">Every stochastic process that a sequence model could learn is produced by a hidden machine — an <b>ε-machine</b>. It has hidden <b>states</b>, and at each tick it emits a symbol and moves, according to a fixed transition tensor <span class="mono">T[e][i→j] = P(emit&nbsp;e, go&nbsp;to&nbsp;j | state&nbsp;i)</span>. You never see the states — only the emissions. The whole point of prediction is to <i>infer the hidden state from the symbols</i>. We start with the machine itself.</p>`;
+  const picker=processPicker(update); host.appendChild(picker);
+
+  const grid=document.createElement('div'); grid.className='grid2';
+  const c1=document.createElement('div'); c1.className='card'; c1.innerHTML=`<h3><span class="dot"></span>State-transition diagram</h3><div class="canvas-wrap"><canvas id="genMachine"></canvas></div><div class="legend"><div class="it"><span class="sw" style="background:#ff6f91"></span>S0</div><div class="it"><span class="sw" style="background:#38e0d0"></span>S1</div><div class="it"><span class="sw" style="background:#a884ff"></span>S2</div></div><p class="small" style="margin-top:8px">Edge labels are <span class="mono">symbol : P</span>. Node π is the stationary occupancy.</p>`;
+  const c2=document.createElement('div'); c2.className='card'; c2.innerHTML=`<h3><span class="dot"></span>Live emission stream</h3>
+    <div class="ctrl"><button id="genPlay" class="primary">▶ Stream</button><button id="genStep">Step ×20</button><button id="genClear">Clear</button></div>
+    <div class="streamline" id="genStream"></div>
+    <div class="stats" id="genStats" style="margin-top:14px"></div>`;
+  grid.appendChild(c1); grid.appendChild(c2); host.appendChild(grid);
+
+  const note=document.createElement('div'); note.className='note';
+  note.innerHTML=`<b>Why some machines are hard.</b> The <span class="mono">Golden-Mean</span> and <span class="mono">Even</span> processes both have only 2 states, yet the Even process has <i>infinite Markov order</i>: to predict it you must remember the parity of an arbitrarily long run of 0s. <span class="mono">Mess3</span> has 3 states but <i>infinitely many causal states</i> — its belief geometry is a fractal (Module 03). Emission statistics alone can't reveal this; you need the belief dynamics.`;
+  host.appendChild(note);
+
+  let streamSeq=[]; let playing=false, raf=null;
+  function stats(){
+    const P=APP.P; const counts=new Array(P.nE).fill(0); for(const e of streamSeq) counts[e]++;
+    const n=Math.max(1,streamSeq.length);
+    const host2=$('#genStats'); host2.innerHTML='';
+    for(let e=0;e<P.nE;e++){ const d=document.createElement('div'); d.className='stat'; d.innerHTML=`<div class="lab">freq &laquo;${P.sym[e]}&raquo;</div><div class="num">${(counts[e]/n).toFixed(3)}</div>`; host2.appendChild(d); }
+    const dd=document.createElement('div'); dd.className='stat'; dd.innerHTML=`<div class="lab">length</div><div class="num">${streamSeq.length}</div>`; host2.appendChild(dd);
+  }
+  function pushSteps(k){
+    const P=APP.P; const more=sampleSeq(P,k); streamSeq=streamSeq.concat(more); if(streamSeq.length>600) streamSeq=streamSeq.slice(-600);
+    const el=$('#genStream'); const symCols=['#ff6f91','#38e0d0','#a884ff','#ffb454','#8fe36b'];
+    el.innerHTML=streamSeq.slice(-260).map(e=>`<span class="em" style="color:${symCols[e%5]}">${P.sym[e]}</span>`).join('');
+    stats();
+  }
+  function update(){
+    picker._updateDesc(); drawMachine($('#genMachine'),APP.P); streamSeq=[]; pushSteps(60);
+  }
+  $('#genPlay').onclick=function(){ playing=!playing; this.textContent=playing?'⏸ Pause':'▶ Stream';
+    const loop=()=>{ if(!playing)return; pushSteps(3); raf=requestAnimationFrame(loop); }; if(playing) loop(); };
+  $('#genStep').onclick=()=>pushSteps(20);
+  $('#genClear').onclick=()=>{ streamSeq=[]; $('#genStream').innerHTML=''; stats(); };
+  buildProcess(); update();
+}
+
+/* ============================================================================
+   MODULE 02 — Belief Updating (Mixed-State Presentation)
+   ========================================================================== */
+function renderBelief(host){
+  host.innerHTML=`<div class="kicker">Module 02 · The Optimal Predictor</div>
+  <h2>Belief Updating</h2>
+  <p class="lede">A perfect predictor doesn't need the hidden state — it needs its <b>belief</b> about the hidden state: a probability distribution over generator states, a point in the <b>simplex</b>. Every symbol it reads triggers one exact Bayesian update. The trajectory of that belief point <i>is</i> the computation of optimal prediction. This meta-dynamics is the <b>Mixed-State Presentation</b> (MSP).</p>`;
+  host.appendChild(processPicker(update));
+
+  const math=document.createElement('div'); math.className='math';
+  math.innerHTML=`belief update on symbol <span class="hl">e</span>:&nbsp;&nbsp; b′(j) = <span class="hl">Σᵢ b(i)·T[e][i→j]</span> ⁄ P(e | b) &nbsp;&nbsp;&nbsp; where&nbsp; P(e | b) = Σᵢ b(i) Σⱼ T[e][i→j]`;
+  host.appendChild(math);
+
+  const grid=document.createElement('div'); grid.className='grid-side';
+  const left=document.createElement('div'); left.className='card'; left.innerHTML=`<h3><span class="dot"></span>Belief trajectory in the simplex</h3><div class="canvas-wrap"><canvas id="belSimplex"></canvas></div><p class="small" style="margin-top:6px">The moving marker is the current belief. Faint trail = recent history. Corners = certainty about one state.</p>`;
+  const right=document.createElement('div');
+  right.innerHTML=`<div class="card"><h3><span class="dot"></span>Feed a symbol</h3><div id="belBtns" class="ctrl"></div>
+     <div class="ctrl"><button id="belAuto" class="primary">▶ Auto-observe</button><button id="belReset">Reset to π</button></div>
+     <p class="small">Current belief b:</p><div id="belBar"></div>
+     <p class="small" style="margin-top:10px">Next-symbol prediction P(e | b):</p><div id="belPred"></div>
+     <div class="stats" id="belStats" style="margin-top:12px"></div>
+  </div>`;
+  grid.appendChild(left); grid.appendChild(right); host.appendChild(grid);
+
+  const note=document.createElement('div'); note.className='note';
+  note.innerHTML=`<b>Read this carefully:</b> the belief marker is not decoration — it is the <i>sufficient statistic</i> for optimal prediction. Two different pasts that land on the same belief point are <b>predictively equivalent</b> (they define one <i>causal state</i>). In Module 05 we'll show a transformer builds exactly this coordinate inside its residual stream.`;
+  host.appendChild(note);
+
+  let belief=null, trail=[], auto=false, raf=null;
+  function barHTML(dist,syms){ const cols=['#ff6f91','#38e0d0','#a884ff','#ffb454','#8fe36b'];
+    return `<div style="display:flex;height:26px;border-radius:6px;overflow:hidden;border:1px solid var(--edge)">`+
+      dist.map((p,i)=>`<div title="${(p*100).toFixed(1)}%" style="width:${p*100}%;background:${cols[i%5]};min-width:${p>0.001?'2px':'0'}"></div>`).join('')+`</div>`+
+      `<div class="small" style="margin-top:4px;display:flex;gap:14px">`+dist.map((p,i)=>`<span class="mono" style="color:${cols[i%5]}">${syms?syms[i]:'S'+i}: ${p.toFixed(3)}</span>`).join('')+`</div>`;
+  }
+  function redraw(){
+    const P=APP.P;
+    const pts=trail.map((b,i)=>({b, r:1.4, color:`rgba(160,175,205,${0.06+0.5*i/Math.max(1,trail.length)})`}));
+    const info=drawSimplex($('#belSimplex'),P,pts,{height:430});
+    // current marker
+    const cv=$('#belSimplex'); const ctx=cv.getContext('2d'); const dpr=Math.min(window.devicePixelRatio||1,2);
+    const [px,py]=info.toPix(belief);
+    ctx.beginPath(); ctx.fillStyle=beliefColor(belief); ctx.strokeStyle='#fff'; ctx.lineWidth=2;
+    ctx.arc(px,py,7,0,Math.PI*2); ctx.fill(); ctx.stroke();
+    $('#belBar').innerHTML=barHTML(belief,P.sym.map((s,i)=>'S'+i));
+    const pred=emitDist(P,belief);
+    $('#belPred').innerHTML=barHTML(pred,P.sym);
+    const surprise=H2(pred);
+    $('#belStats').innerHTML=`<div class="stat"><div class="lab">pred. entropy</div><div class="num">${surprise.toFixed(3)}<small> bits</small></div></div>
+      <div class="stat"><div class="lab">observations</div><div class="num">${trail.length}</div></div>`;
+  }
+  function feed(e){ const P=APP.P; const r=beliefUpdate(P,belief,e); belief=r.b; trail.push(belief.slice()); if(trail.length>120)trail.shift(); redraw(); }
+  function buildButtons(){ const host2=$('#belBtns'); host2.innerHTML=''; const P=APP.P; const cols=['#ff6f91','#38e0d0','#a884ff','#ffb454','#8fe36b'];
+    for(let e=0;e<P.nE;e++){ const btn=document.createElement('button'); btn.textContent='observe '+P.sym[e]; btn.style.borderColor=cols[e%5]; btn.style.color=cols[e%5]; btn.onclick=()=>feed(e); host2.appendChild(btn); } }
+  function reset(){ belief=stationary(APP.P).slice(); trail=[belief.slice()]; redraw(); }
+  function update(){ buildButtons(); reset(); }
+  $('#belAuto').onclick=function(){ auto=!auto; this.textContent=auto?'⏸ Pause':'▶ Auto-observe';
+    const loop=()=>{ if(!auto)return; const P=APP.P; const e=sampleCat(emitDist(P,belief)); feed(e); setTimeout(()=>requestAnimationFrame(loop),140); }; if(auto) loop(); };
+  $('#belReset').onclick=reset;
+  buildProcess(); update();
+}
+
+/* ============================================================================
+   MODULE 03 — Belief Geometry (the fractal)
+   ========================================================================== */
+function renderFractal(host){
+  host.innerHTML=`<div class="kicker">Module 03 · The Punchline of Computational Mechanics</div>
+  <h2>The Belief Geometry is a Fractal</h2>
+  <p class="lede">Collect <i>every</i> belief the optimal predictor can ever hold — over all possible pasts — and plot them in the simplex. This set, the closure of the MSP, is the process's <b>belief-state geometry</b>. For finite-memory processes it's a handful of points. For <b>Mess3</b> it is a self-similar <b>fractal</b> — an infinite set of causal states generated by the belief-update maps acting as an iterated function system. This exact shape is what the paper predicts a transformer must build in its activations.</p>`;
+  host.appendChild(processPicker(update));
+
+  const grid=document.createElement('div'); grid.className='grid-side';
+  const left=document.createElement('div'); left.className='card'; left.innerHTML=`<h3><span class="dot"></span>Belief-state geometry</h3><div class="canvas-wrap"><canvas id="fracCanvas"></canvas></div>
+    <div class="legend"><div class="it"><span class="sw" style="background:linear-gradient(90deg,#ff6f91,#38e0d0,#a884ff)"></span>colored by belief (RGB = P over S0,S1,S2)</div></div>`;
+  const right=document.createElement('div');
+  right.innerHTML=`<div class="card"><h3><span class="dot"></span>Controls</h3>
+    <div class="ctrl"><label><span>Points <span class="v" id="fracNLab">60k</span></span><input id="fracN" type="range" min="5000" max="140000" step="5000" value="60000"></label></div>
+    <div class="ctrl"><span class="small">Color by:</span><div class="seg" id="fracColor"><button class="on" data-m="belief">belief</button><button data-m="symbol">last symbol</button><button data-m="depth">depth</button></div></div>
+    <div class="ctrl"><button id="fracRender" class="primary">↻ Regenerate</button><button id="fracBFS">Show BFS tree</button></div>
+    <div class="stats" id="fracStats" style="margin-top:12px"></div>
+    <p class="small" style="margin-top:10px" id="fracDesc"></p>
+  </div>`;
+  grid.appendChild(left); grid.appendChild(right); host.appendChild(grid);
+
+  const note=document.createElement('div'); note.className='note';
+  note.innerHTML=`<b>Iterated function system.</b> Each symbol <span class="mono">e</span> defines a map <span class="mono">Fₑ(b) = b·T[e] / P(e|b)</span> on the simplex. The belief geometry is the attractor of {F₀,F₁,…}. Drag Mess3's <span class="mono">x</span> toward 0 and the three sub-copies pull apart into a cleaner Sierpiński gasket; push it up and they merge. Switch to <span class="mono">RRXOR</span> or <span class="mono">Golden-Mean</span> to see the geometry collapse to finitely many points — those are exactly their (finite) causal states.`;
+  host.appendChild(note);
+
+  let colorMode='belief', showBFS=false;
+  function render(){
+    const P=APP.P; const N=parseInt($('#fracN').value);
+    let pts;
+    if(showBFS){
+      const depth = P.nS>3?9: (P.name==='Mess3'?11:14);
+      const res=mspBFS(P,depth, 9000);
+      pts=res.nodes.map(nd=>({b:nd.b, r:1.8, color: colorMode==='depth'? depthColor(nd.d,depth): colorMode==='symbol'? symColor(nd.via): beliefColor(nd.b)}));
+      $('#fracStats').innerHTML=`<div class="stat"><div class="lab">distinct beliefs</div><div class="num">${res.distinct}${res.distinct>=9000?'+':''}</div></div><div class="stat"><div class="lab">BFS depth</div><div class="num">${depth}</div></div>`;
+    } else {
+      const raw=chaosGame(P,N,40);
+      pts=raw.map((o,i)=>({b:o.b, r:0.9, color: colorMode==='symbol'? symColor(o.e): colorMode==='depth'? 'rgba(120,200,255,0.5)': beliefColor(o.b)}));
+      const distinctApprox=new Set(raw.map(o=>o.b.map(x=>Math.round(x*80)).join(','))).size;
+      $('#fracStats').innerHTML=`<div class="stat"><div class="lab">points</div><div class="num">${(N/1000).toFixed(0)}k</div></div><div class="stat"><div class="lab">distinct cells</div><div class="num">${distinctApprox}</div></div>`;
+    }
+    drawSimplex($('#fracCanvas'),P,pts,{height:480});
+    const fractalish = APP.P.name==='Mess3';
+    $('#fracDesc').innerHTML = fractalish
+      ? `<span class="warn">Fractal geometry.</span> Mess3 has <b>uncountably many causal states</b>. Statistical complexity is not a finite number of bits — it is the dimension of this attractor.`
+      : `Finite geometry: the distinct points above are this process's complete set of <b>causal states</b>. A finite ε-machine.`;
+  }
+  function depthColor(d,mx){ const t=d/mx; return `hsl(${200-t*180},80%,${45+t*20}%)`; }
+  function symColor(e){ const cols=['#ff6f91','#38e0d0','#a884ff','#ffb454','#8fe36b']; return cols[(e<0?0:e)%5]; }
+  function update(){ render(); }
+  $('#fracN').oninput=()=>{ $('#fracNLab').textContent=(parseInt($('#fracN').value)/1000)+'k'; };
+  $('#fracN').onchange=render;
+  $('#fracRender').onclick=()=>{ showBFS=false; render(); };
+  $('#fracBFS').onclick=()=>{ showBFS=!showBFS; render(); };
+  $$('#fracColor button').forEach(b=>b.onclick=()=>{ $$('#fracColor button').forEach(x=>x.classList.remove('on')); b.classList.add('on'); colorMode=b.dataset.m; render(); });
+  buildProcess(); update();
+}
+
+/* ============================================================================
+   MODULE 04 — Complexity & Prediction (information theory)
+   ========================================================================== */
+function renderInfo(host){
+  host.innerHTML=`<div class="kicker">Module 04 · Information Theory of Prediction</div>
+  <h2>Randomness, Memory &amp; Predictable Information</h2>
+  <p class="lede">Computational mechanics splits a process into three exact numbers. <b>Entropy rate</b> <span class="mono">h<sub>μ</sub></span> is the irreducible per-symbol randomness — the best possible loss of <i>any</i> predictor, the floor a transformer's cross-entropy is racing toward. <b>Excess entropy</b> <span class="mono">E</span> is the total <i>predictable</i> information the past carries about the future. And the block entropy curve <span class="mono">H(L)</span> makes both visible at once.</p>`;
+  host.appendChild(processPicker(update));
+
+  const grid=document.createElement('div'); grid.className='grid2';
+  const c1=document.createElement('div'); c1.className='card'; c1.innerHTML=`<h3><span class="dot"></span>Block entropy H(L)</h3><div class="canvas-wrap"><canvas id="infoHL"></canvas></div><p class="small" style="margin-top:6px">Slope → <span class="mono">h<sub>μ</sub></span> (randomness). Intercept of the asymptote → <span class="mono">E</span> (memory). Curvature is where prediction gets easier as context grows.</p>`;
+  const c2=document.createElement('div'); c2.className='card'; c2.innerHTML=`<h3><span class="dot"></span>Myopic entropy rate h(L)</h3><div class="canvas-wrap"><canvas id="infoHl"></canvas></div><p class="small" style="margin-top:6px">Per-symbol uncertainty using L−1 symbols of context. Shaded area above the floor = excess entropy <span class="mono">E</span>. A model with short context lives high on this curve.</p>`;
+  grid.appendChild(c1); grid.appendChild(c2); host.appendChild(grid);
+
+  const stat=document.createElement('div'); stat.className='card'; stat.innerHTML=`<h3><span class="dot"></span>The three numbers</h3><div class="stats" id="infoStats"></div>
+    <div class="math" id="infoMath" style="margin-top:14px"></div>`;
+  host.appendChild(stat);
+
+  const note=document.createElement('div'); note.className='note';
+  note.innerHTML=`<b>Why a transformer needs context.</b> A model that predicts from the last symbol only can do no better than <span class="mono">h(1)</span>. Every extra symbol of context it actually uses moves it down the h(L) curve toward <span class="mono">h<sub>μ</sub></span>. The <i>gap</i> it can still close is exactly the excess entropy <span class="mono">E</span> — the information the belief state stores. In Module 06 we'll watch a real model descend this curve.`;
+  host.appendChild(note);
+
+  function drawHL(canvas, Hs, hmu){
+    const {ctx,w,h}=hidpi(canvas,300); ctx.clearRect(0,0,w,h);
+    const pad=42; const Lmax=Hs.length-1; const maxH=Math.max(...Hs.filter(x=>isFinite(x)),0.1);
+    const X=l=>pad+(l/Lmax)*(w-pad*1.4); const Y=v=>h-pad-(v/maxH)*(h-pad*1.7);
+    // grid
+    ctx.strokeStyle='var(--grid)'; ctx.fillStyle='#61728f'; ctx.font='10px monospace'; ctx.lineWidth=1;
+    for(let g=0;g<=4;g++){ const v=maxH*g/4; ctx.strokeStyle='rgba(255,255,255,0.05)'; ctx.beginPath(); ctx.moveTo(pad,Y(v)); ctx.lineTo(w-8,Y(v)); ctx.stroke(); ctx.fillStyle='#61728f'; ctx.textAlign='right'; ctx.fillText(v.toFixed(1),pad-6,Y(v)+3); }
+    // asymptote slope hmu, intercept E: H(L) ~ E + hmu*L
+    const E= Hs[Lmax]-hmu*Lmax;
+    ctx.strokeStyle='rgba(168,132,255,.5)'; ctx.setLineDash([5,4]); ctx.beginPath();
+    ctx.moveTo(X(0),Y(E)); ctx.lineTo(X(Lmax),Y(E+hmu*Lmax)); ctx.stroke(); ctx.setLineDash([]);
+    // curve
+    ctx.strokeStyle='var(--cyan)'; ctx.lineWidth=2.4; ctx.beginPath();
+    for(let l=0;l<=Lmax;l++){ if(!isFinite(Hs[l]))break; const x=X(l),y=Y(Hs[l]); if(l===0)ctx.moveTo(x,y); else ctx.lineTo(x,y); }
+    ctx.stroke();
+    for(let l=0;l<=Lmax;l++){ if(!isFinite(Hs[l]))break; ctx.fillStyle='#38e0d0'; ctx.beginPath(); ctx.arc(X(l),Y(Hs[l]),3,0,7); ctx.fill(); }
+    ctx.fillStyle='#9fb0cc'; ctx.textAlign='center'; ctx.fillText('block length L',w/2,h-8);
+    ctx.save(); ctx.translate(12,h/2); ctx.rotate(-Math.PI/2); ctx.fillText('H(L) bits',0,0); ctx.restore();
+    ctx.fillStyle='#a884ff'; ctx.textAlign='left'; ctx.fillText('slope = hμ, intercept = E',X(0.3),Y(E)-6);
+  }
+  function drawHl(canvas, hs, hmu){
+    const {ctx,w,h}=hidpi(canvas,300); ctx.clearRect(0,0,w,h);
+    const pad=42; const Lmax=hs.length; const maxH=Math.max(...hs.filter(x=>isFinite(x)),hmu,0.1)*1.1;
+    const X=l=>pad+((l-1)/(Lmax-1))*(w-pad*1.4); const Y=v=>h-pad-(v/maxH)*(h-pad*1.7);
+    for(let g=0;g<=4;g++){ const v=maxH*g/4; ctx.strokeStyle='rgba(255,255,255,0.05)'; ctx.beginPath(); ctx.moveTo(pad,Y(v)); ctx.lineTo(w-8,Y(v)); ctx.stroke(); ctx.fillStyle='#61728f'; ctx.font='10px monospace'; ctx.textAlign='right'; ctx.fillText(v.toFixed(1),pad-6,Y(v)+3); }
+    // shaded excess area between h(L) and hmu
+    ctx.fillStyle='rgba(255,180,84,.12)'; ctx.beginPath(); ctx.moveTo(X(1),Y(hs[0]));
+    for(let l=1;l<=Lmax;l++) if(isFinite(hs[l-1])) ctx.lineTo(X(l),Y(hs[l-1]));
+    for(let l=Lmax;l>=1;l--) ctx.lineTo(X(l),Y(hmu)); ctx.closePath(); ctx.fill();
+    // floor
+    ctx.strokeStyle='var(--rose)'; ctx.setLineDash([6,4]); ctx.lineWidth=1.6; ctx.beginPath(); ctx.moveTo(X(1),Y(hmu)); ctx.lineTo(X(Lmax),Y(hmu)); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle='#ff6f91'; ctx.textAlign='left'; ctx.font='10px monospace'; ctx.fillText('hμ floor',X(Lmax)-52,Y(hmu)-6);
+    // curve
+    ctx.strokeStyle='var(--amber)'; ctx.lineWidth=2.4; ctx.beginPath();
+    for(let l=1;l<=Lmax;l++){ if(!isFinite(hs[l-1]))break; const x=X(l),y=Y(hs[l-1]); if(l===1)ctx.moveTo(x,y); else ctx.lineTo(x,y); } ctx.stroke();
+    for(let l=1;l<=Lmax;l++){ if(!isFinite(hs[l-1]))break; ctx.fillStyle='#ffb454'; ctx.beginPath(); ctx.arc(X(l),Y(hs[l-1]),3,0,7); ctx.fill(); }
+    ctx.fillStyle='#9fb0cc'; ctx.textAlign='center'; ctx.fillText('context length L',w/2,h-8);
+    ctx.save(); ctx.translate(12,h/2); ctx.rotate(-Math.PI/2); ctx.fillText('h(L) bits/symbol',0,0); ctx.restore();
+  }
+  function update(){
+    const P=APP.P; const Lmax = P.nE<=2?12:8;
+    const Hs=blockEntropies(P,Lmax);
+    // myopic entropy rate h(L)=H(L)-H(L-1)
+    const hs=[]; for(let l=1;l<=Lmax;l++){ if(isFinite(Hs[l])&&isFinite(Hs[l-1])) hs.push(Hs[l]-Hs[l-1]); else hs.push(NaN); }
+    const hmu = entropyRateMC(P, 40000);
+    // excess entropy E = sum_{L>=1}(h(L)-hmu)
+    let E=0; for(const v of hs){ if(isFinite(v)) E+=Math.max(0,v-hmu); }
+    const Cmu = H2(stationary(P)); // generator-state entropy
+    drawHL($('#infoHL'),Hs,hmu); drawHl($('#infoHl'),hs,hmu);
+    $('#infoStats').innerHTML=`
+      <div class="stat"><div class="lab">entropy rate hμ</div><div class="num" style="color:#ff6f91">${hmu.toFixed(3)}<small> bits/sym</small></div></div>
+      <div class="stat"><div class="lab">excess entropy E</div><div class="num" style="color:#ffb454">${E.toFixed(3)}<small> bits</small></div></div>
+      <div class="stat"><div class="lab">gen-state entropy</div><div class="num" style="color:#38e0d0">${Cmu.toFixed(3)}<small> bits</small></div></div>
+      <div class="stat"><div class="lab">single-symbol h(1)</div><div class="num">${isFinite(hs[0])?hs[0].toFixed(3):'—'}</div></div>`;
+    $('#infoMath').innerHTML=`h<sub>μ</sub> = lim<sub>L→∞</sub> H(L)/L &nbsp;=&nbsp; <span class="hl">${hmu.toFixed(3)}</span> bits/symbol &nbsp; · &nbsp; a Markov/bigram model is stuck at h(1)=<span class="hl">${isFinite(hs[0])?hs[0].toFixed(3):'—'}</span><br>E = Σ<sub>L≥1</sub>[h(L) − h<sub>μ</sub>] = <span class="hl">${E.toFixed(3)}</span> bits of memory the belief state must carry`;
+  }
+  buildProcess(); update();
+}
+
+/* ============================================================================
+   MODULE 05 — Transformer Learns the Belief Geometry
+   ========================================================================== */
+function renderNeural(host){
+  host.innerHTML=`<div class="kicker">Module 05 · The Main Result — trained live</div>
+  <h2>A Transformer Grows the Belief Fractal</h2>
+  <p class="lede">Now the payoff. We train a small transformer — real attention, real backprop, all in your browser — to predict the next symbol of the process. We never tell it about hidden states or beliefs. Then we take its <b>residual stream</b> over thousands of contexts, run PCA, and color each point by the <i>ground-truth</i> belief the optimal predictor would hold there. If the theory holds, the belief geometry — the very fractal from Module 03 — <b>emerges inside the network's activations</b>.</p>`;
+  const banner=document.createElement('div'); banner.className='note'; banner.style.borderColor='var(--cyan)'; banner.style.borderLeftColor='var(--cyan)';
+  banner.innerHTML=`<b>Tip:</b> Mess3 shows the most dramatic result (a fractal appearing from noise). Training runs at ~real-time; give it a few hundred steps. Everything is computed — no pre-baked data.`;
+  host.appendChild(banner);
+  host.appendChild(processPicker(()=>{ resetModel(); }));
+
+  const cfg=document.createElement('div'); cfg.className='card'; cfg.innerHTML=`<h3><span class="dot"></span>Model &amp; training</h3>
+    <div class="ctrl">
+      <label><span>d_model <span class="v" id="nmD">48</span></span><input id="cfgD" type="range" min="24" max="72" step="8" value="48"></label>
+      <label><span>layers <span class="v" id="nmL">2</span></span><input id="cfgL" type="range" min="1" max="3" step="1" value="2"></label>
+      <label><span>context <span class="v" id="nmC">12</span></span><input id="cfgC" type="range" min="6" max="16" step="1" value="12"></label>
+      <label><span>learning rate <span class="v" id="nmLR">3.0e-3</span></span><input id="cfgLR" type="range" min="1" max="8" step="0.5" value="3"></label>
+    </div>
+    <div class="ctrl"><button id="nmTrain" class="primary">▶ Train</button><button id="nmReset">Reset model</button><button id="nmProbe">Refresh projection</button></div>`;
+  host.appendChild(cfg);
+
+  const grid=document.createElement('div'); grid.className='grid2';
+  const cA=document.createElement('div'); cA.className='card'; cA.innerHTML=`<h3><span class="dot"></span>Training loss vs entropy-rate floor</h3><div class="canvas-wrap"><canvas id="nmLoss"></canvas></div><div class="stats" id="nmStats"></div>`;
+  const cB=document.createElement('div'); cB.className='card'; cB.innerHTML=`<h3><span class="dot"></span>Residual-stream PCA <span class="pill">colored by true belief</span></h3><div class="canvas-wrap"><canvas id="nmPCA"></canvas></div><p class="small" id="nmProbeR2" style="margin-top:6px"></p>`;
+  grid.appendChild(cA); grid.appendChild(cB); host.appendChild(grid);
+
+  const cmp=document.createElement('div'); cmp.className='card'; cmp.innerHTML=`<h3><span class="dot"></span>Side-by-side: ground-truth geometry vs. what the network built</h3>
+    <div class="grid2"><div><p class="small" style="text-align:center">Optimal belief geometry (theory)</p><div class="canvas-wrap"><canvas id="nmTruth"></canvas></div></div>
+    <div><p class="small" style="text-align:center">Transformer residual stream (PCA)</p><div class="canvas-wrap"><canvas id="nmActi"></canvas></div></div></div>`;
+  host.appendChild(cmp);
+
+  const note=document.createElement('div'); note.className='note';
+  note.innerHTML=`<b>What "colored by true belief" means.</b> For every context we feed the model, we <i>separately</i> run the exact belief update (Module 02) to get the optimal belief, and paint that context's activation point with that belief's RGB. The network never saw those colors. When the colors organize into the same shape as the left panel, the residual stream has <b>linearly encoded the belief simplex</b> — the paper's central claim, reproduced live.`;
+  host.appendChild(note);
+
+  function resetModel(){
+    const D=parseInt($('#cfgD').value), L=parseInt($('#cfgL').value), C=parseInt($('#cfgC').value);
+    seedRng(98765);
+    APP.model=new Transformer(APP.P.nE, D, L, 4, C);
+    APP.trainHist=[]; APP.trainStep=0; APP.training=false; APP.lossEMA=null;
+    if(APP.trainHandle){ cancelAnimationFrame(APP.trainHandle); APP.trainHandle=null; }
+    $('#nmTrain').textContent='▶ Train';
+    drawLoss(); refreshProjection(); drawStats();
+    drawTruth();
+  }
+  function drawStats(){
+    const hmu=entropyRateMC(APP.P,20000);
+    const last=APP.trainHist.length?APP.trainHist[APP.trainHist.length-1]:NaN;
+    const gap= isFinite(last)? (last/Math.LN2 - hmu):NaN; // convert nats? ceLoss is in nats
+    $('#nmStats').innerHTML=`<div class="stat"><div class="lab">step</div><div class="num">${APP.trainStep}</div></div>
+      <div class="stat"><div class="lab">loss (bits)</div><div class="num">${isFinite(last)?(last/Math.LN2).toFixed(3):'—'}</div></div>
+      <div class="stat"><div class="lab">hμ floor</div><div class="num" style="color:#ff6f91">${hmu.toFixed(3)}</div></div>
+      <div class="stat"><div class="lab">excess vs hμ</div><div class="num" style="color:${gap<0.1?'#8fe36b':'#ffb454'}">${isFinite(gap)?gap.toFixed(3):'—'}</div></div>`;
+  }
+  function drawLoss(){
+    const {ctx,w,h}=hidpi($('#nmLoss'),260); ctx.clearRect(0,0,w,h);
+    const pad=40; const hmu=entropyRateMC(APP.P,15000);
+    const hist=APP.trainHist.map(x=>x/Math.LN2); const n=hist.length;
+    const maxL=Math.max(hmu*1.3, ...(hist.length?hist:[1]) ,0.4); const minL=0;
+    const X=i=>pad+(i/Math.max(1,Math.max(n-1,60)))*(w-pad*1.3); const Y=v=>h-pad-((v-minL)/(maxL-minL))*(h-pad*1.6);
+    for(let g=0;g<=4;g++){ const v=maxL*g/4; ctx.strokeStyle='rgba(255,255,255,0.05)'; ctx.beginPath(); ctx.moveTo(pad,Y(v)); ctx.lineTo(w-6,Y(v)); ctx.stroke(); ctx.fillStyle='#61728f'; ctx.font='10px monospace'; ctx.textAlign='right'; ctx.fillText(v.toFixed(2),pad-6,Y(v)+3); }
+    // floor
+    ctx.strokeStyle='var(--rose)'; ctx.setLineDash([6,4]); ctx.beginPath(); ctx.moveTo(pad,Y(hmu)); ctx.lineTo(w-6,Y(hmu)); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle='#ff6f91'; ctx.font='10px monospace'; ctx.textAlign='left'; ctx.fillText('hμ = '+hmu.toFixed(3)+' bits (optimal)',pad+4,Y(hmu)-5);
+    // loss
+    ctx.strokeStyle='var(--cyan)'; ctx.lineWidth=2.2; ctx.beginPath();
+    hist.forEach((v,i)=>{ const x=X(i),y=Y(v); if(i===0)ctx.moveTo(x,y); else ctx.lineTo(x,y); }); ctx.stroke();
+    ctx.fillStyle='#9fb0cc'; ctx.textAlign='center'; ctx.fillText('training step',w/2,h-6);
+    ctx.save(); ctx.translate(11,h/2); ctx.rotate(-Math.PI/2); ctx.fillText('cross-entropy (bits)',0,0); ctx.restore();
+  }
+  // gather residuals over many contexts and the true belief for each
+  function gatherActivations(nCtx=900){
+    const P=APP.P, model=APP.model; const L=model.Lmax;
+    const pi=stationary(P);
+    const res=[], beliefs=[];
+    for(let k=0;k<nCtx;k++){
+      // sample a context of random length in [3,L]
+      const len=3+Math.floor(rng()*(L-3));
+      const seq=sampleSeq(P,len);
+      // true belief after seq
+      let b=pi.slice(); for(const e of seq) b=beliefUpdate(P,b,e).b;
+      const out=model.predict(seq);
+      res.push(out.residual); beliefs.push(b);
+    }
+    return {res, beliefs};
+  }
+  let lastProj=null;
+  function refreshProjection(){
+    if(!APP.model){ return; }
+    const {res, beliefs}=gatherActivations(900);
+    const pr=pca(res,2);
+    lastProj={pr,beliefs};
+    // linear probe R2: residual -> belief
+    const r2=linearProbeR2(res, beliefs).r2;
+    $('#nmProbeR2').innerHTML=`Linear-probe R² (residual → belief) = <span class="mono" style="color:${r2>0.8?'#8fe36b':r2>0.5?'#ffb454':'#ff6f91'}">${r2.toFixed(3)}</span> &nbsp;·&nbsp; ${r2>0.85?'belief is <b>linearly decodable</b> — the geometry is really there.':r2>0.5?'partially formed — keep training.':'not yet — train more.'}`;
+    drawPCA(); drawActi();
+  }
+  function drawPCA(){
+    const cv=$('#nmPCA'); const {ctx,w,h}=hidpi(cv,300); ctx.clearRect(0,0,w,h);
+    if(!lastProj){ ctx.fillStyle='#61728f'; ctx.font='12px monospace'; ctx.textAlign='center'; ctx.fillText('train, then project',w/2,h/2); return; }
+    const S=lastProj.pr.scores; let xmin=1e9,xmax=-1e9,ymin=1e9,ymax=-1e9;
+    for(const s of S){ xmin=Math.min(xmin,s[0]);xmax=Math.max(xmax,s[0]);ymin=Math.min(ymin,s[1]);ymax=Math.max(ymax,s[1]); }
+    const pad=24; const X=v=>pad+((v-xmin)/(xmax-xmin+1e-9))*(w-pad*2); const Y=v=>h-pad-((v-ymin)/(ymax-ymin+1e-9))*(h-pad*2);
+    for(let i=0;i<S.length;i++){ ctx.fillStyle=beliefColor(lastProj.beliefs[i]); const x=X(S[i][0]),y=Y(S[i][1]); ctx.fillRect(x-1.4,y-1.4,2.8,2.8); }
+    ctx.fillStyle='#61728f'; ctx.font='10px monospace'; ctx.textAlign='left'; ctx.fillText('PC1',w-34,h-8); ctx.save(); ctx.translate(12,16); ctx.fillText('PC2',0,0); ctx.restore();
+  }
+  function drawTruth(){ // ground-truth belief geometry in simplex (module 03 style) small
+    const pts=chaosGame(APP.P,20000,40).map(o=>({b:o.b,r:0.9,color:beliefColor(o.b)}));
+    drawSimplex($('#nmTruth'),APP.P,pts,{height:300});
+  }
+  function drawActi(){ // PCA colored by belief in its own space, mirrored layout
+    const cv=$('#nmActi'); const {ctx,w,h}=hidpi(cv,300); ctx.clearRect(0,0,w,h);
+    if(!lastProj){ ctx.fillStyle='#61728f'; ctx.font='12px monospace'; ctx.textAlign='center'; ctx.fillText('train the model →',w/2,h/2); return; }
+    const S=lastProj.pr.scores; let xmin=1e9,xmax=-1e9,ymin=1e9,ymax=-1e9;
+    for(const s of S){ xmin=Math.min(xmin,s[0]);xmax=Math.max(xmax,s[0]);ymin=Math.min(ymin,s[1]);ymax=Math.max(ymax,s[1]); }
+    const pad=20; const X=v=>pad+((v-xmin)/(xmax-xmin+1e-9))*(w-pad*2); const Y=v=>h-pad-((v-ymin)/(ymax-ymin+1e-9))*(h-pad*2);
+    for(let i=0;i<S.length;i++){ ctx.fillStyle=beliefColor(lastProj.beliefs[i]); const x=X(S[i][0]),y=Y(S[i][1]); ctx.fillRect(x-1.2,y-1.2,2.4,2.4); }
+  }
+  function trainLoop(){
+    if(!APP.training) return;
+    const lr=parseFloat($('#cfgLR').value)*1e-3;
+    const P=APP.P, model=APP.model, L=model.Lmax;
+    // a minibatch
+    const B=16; const batch=[]; for(let k=0;k<B;k++) batch.push(sampleSeq(P,L));
+    let l=0; const stepsPerFrame=3;
+    for(let s=0;s<stepsPerFrame;s++){ const bb=[]; for(let k=0;k<B;k++) bb.push(sampleSeq(P,L)); l=model.trainStep(bb,lr); APP.trainStep++;
+      APP.lossEMA = (APP.lossEMA==null)? l : 0.93*APP.lossEMA+0.07*l; }
+    APP.trainHist.push(APP.lossEMA); if(APP.trainHist.length>1200) APP.trainHist.shift();
+    if(APP.trainStep% 3===0){ drawLoss(); drawStats(); }
+    if(APP.trainStep% 30===0){ refreshProjection(); }
+    APP.trainHandle=requestAnimationFrame(trainLoop);
+  }
+  $('#nmTrain').onclick=function(){ APP.training=!APP.training; this.textContent=APP.training?'⏸ Pause':'▶ Train'; if(APP.training) trainLoop(); };
+  $('#nmReset').onclick=resetModel;
+  $('#nmProbe').onclick=refreshProjection;
+  ['cfgD','cfgL','cfgC'].forEach(id=>{ $('#'+id).oninput=()=>{ $('#nm'+({cfgD:'D',cfgL:'L',cfgC:'C'})[id]).textContent=$('#'+id).value; }; $('#'+id).onchange=resetModel; });
+  $('#cfgLR').oninput=()=>{ $('#nmLR').textContent=(parseFloat($('#cfgLR').value)).toFixed(1)+'e-3'; };
+  buildProcess(); resetModel();
+}
+
+/* ============================================================================
+   MODULE 06 — Prediction Arena
+   ========================================================================== */
+function renderArena(host){
+  host.innerHTML=`<div class="kicker">Module 06 · Optimality</div>
+  <h2>Prediction Arena</h2>
+  <p class="lede">Belief geometry isn't just pretty — it's <b>what optimal prediction requires</b>. Here four predictors race on the same stream: the <b>ε-machine oracle</b> (uses the exact belief state), the <b>trained transformer</b> from Module 05, a <b>bigram</b> Markov model, and a context-free <b>unigram</b> baseline. Only the predictors that track a belief state reach the entropy-rate floor.</p>`;
+  host.appendChild(processPicker(()=>{ if(APP.model && APP.model.V!==APP.P.nE){ APP.model=null; } reset(); }));
+
+  const c=document.createElement('div'); c.className='card'; c.innerHTML=`<h3><span class="dot"></span>Cumulative cross-entropy (lower = better)</h3>
+    <div class="ctrl"><button id="arRun" class="primary">▶ Run race</button><button id="arReset">Reset</button>
+      <label><span>test length <span class="v" id="arLenLab">4000</span></span><input id="arLen" type="range" min="1000" max="12000" step="1000" value="4000"></label></div>
+    <div class="canvas-wrap"><canvas id="arCanvas"></canvas></div>
+    <div class="legend" style="margin-top:10px">
+      <div class="it"><span class="sw" style="background:#8fe36b"></span>ε-machine oracle (belief)</div>
+      <div class="it"><span class="sw" style="background:#38e0d0"></span>trained transformer</div>
+      <div class="it"><span class="sw" style="background:#ffb454"></span>bigram</div>
+      <div class="it"><span class="sw" style="background:#ff6f91"></span>unigram</div>
+      <div class="it"><span class="sw" style="background:#a884ff;opacity:.6"></span>hμ floor</div>
+    </div>`;
+  host.appendChild(c);
+  const stats=document.createElement('div'); stats.className='card'; stats.innerHTML=`<h3><span class="dot"></span>Final average loss (bits/symbol)</h3><div class="stats" id="arStats"></div>`;
+  host.appendChild(stats);
+
+  const note=document.createElement('div'); note.className='note' ;
+  note.innerHTML=`<b>The moral.</b> The bigram model is capped at h(1) — it can't represent memory. The oracle sits on the hμ floor by construction. A transformer that has grown the belief geometry (Module 05) rides right on top of the oracle; one that hasn't, floats above it. <i>Belief-state geometry is the mechanism by which a good sequence model achieves optimal loss.</i> If you haven't trained a model yet, do so in Module 05 first — otherwise the transformer here starts from random weights.`;
+  host.appendChild(note);
+
+  // build bigram & unigram from a training sample
+  function fitMarkov(P,len=20000){
+    const seq=sampleSeq(P,len); const nE=P.nE;
+    const uni=new Array(nE).fill(1); const bi=Array.from({length:nE},()=>new Array(nE).fill(1));
+    for(let t=0;t<seq.length;t++){ uni[seq[t]]++; if(t>0) bi[seq[t-1]][seq[t]]++; }
+    const uniN=uni.reduce((a,b)=>a+b,0); const uniP=uni.map(x=>x/uniN);
+    const biP=bi.map(row=>{ const s=row.reduce((a,b)=>a+b,0); return row.map(x=>x/s); });
+    return {uniP,biP};
+  }
+  let running=false, raf=null;
+  function reset(){ drawRace(null); $('#arStats').innerHTML=''; }
+  function drawRace(data){
+    const {ctx,w,h}=hidpi($('#arCanvas'),320); ctx.clearRect(0,0,w,h);
+    const pad=44;
+    const hmu=entropyRateMC(APP.P,20000);
+    let maxY=Math.max(hmu*1.6,0.6); if(data){ for(const k of ['uni','bi','tf','or']) maxY=Math.max(maxY, data.run[k][data.run[k].length-1]||0); }
+    maxY*=1.05;
+    const N=data?data.N:100;
+    const X=i=>pad+(i/Math.max(1,N-1))*(w-pad*1.3); const Y=v=>h-pad-(v/maxY)*(h-pad*1.6);
+    for(let g=0;g<=4;g++){ const v=maxY*g/4; ctx.strokeStyle='rgba(255,255,255,0.05)'; ctx.beginPath(); ctx.moveTo(pad,Y(v)); ctx.lineTo(w-6,Y(v)); ctx.stroke(); ctx.fillStyle='#61728f'; ctx.font='10px monospace'; ctx.textAlign='right'; ctx.fillText(v.toFixed(2),pad-6,Y(v)+3); }
+    ctx.strokeStyle='rgba(168,132,255,.6)'; ctx.setLineDash([6,4]); ctx.beginPath(); ctx.moveTo(pad,Y(hmu)); ctx.lineTo(w-6,Y(hmu)); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle='#a884ff'; ctx.font='10px monospace'; ctx.textAlign='left'; ctx.fillText('hμ '+hmu.toFixed(3),pad+3,Y(hmu)-4);
+    if(data){ const cols={or:'#8fe36b',tf:'#38e0d0',bi:'#ffb454',uni:'#ff6f91'};
+      for(const k of ['uni','bi','tf','or']){ const arr=data.run[k]; ctx.strokeStyle=cols[k]; ctx.lineWidth=2; ctx.beginPath();
+        for(let i=0;i<arr.length;i++){ const x=X(i*(N-1)/(arr.length-1)),y=Y(arr[i]); if(i===0)ctx.moveTo(x,y); else ctx.lineTo(x,y); } ctx.stroke(); }
+    }
+    ctx.fillStyle='#9fb0cc'; ctx.textAlign='center'; ctx.fillText('symbols seen',w/2,h-6);
+    ctx.save(); ctx.translate(11,h/2); ctx.rotate(-Math.PI/2); ctx.fillText('avg cross-entropy (bits)',0,0); ctx.restore();
+  }
+  function run(){
+    const P=APP.P; const N=parseInt($('#arLen').value);
+    const mk=fitMarkov(P); const pi=stationary(P);
+    const seq=sampleSeq(P,N);
+    const model=(APP.model && APP.model.V===P.nE)?APP.model:null;
+    // running cumulative average CE for each
+    const sums={uni:0,bi:0,tf:0,or:0}; const run={uni:[],bi:[],tf:[],or:[]};
+    let belief=pi.slice();
+    const log2=Math.log2;
+    const sample=Math.max(1,Math.floor(N/200));
+    const tfCtx=[]; const Lmax=model?model.Lmax:12;
+    for(let t=0;t<N;t++){
+      const e=seq[t];
+      // unigram
+      sums.uni += -log2(mk.uniP[e]+1e-12);
+      // bigram
+      const bp = t>0? mk.biP[seq[t-1]] : mk.uniP; sums.bi += -log2(bp[e]+1e-12);
+      // oracle: belief predictive dist BEFORE seeing e
+      const od=emitDist(P,belief); sums.or += -log2(od[e]+1e-12);
+      belief=beliefUpdate(P,belief,e).b;
+      // transformer: predict from recent context
+      if(model){ const ctx2=tfCtx.slice(-Lmax); let tp;
+        if(ctx2.length===0){ tp=new Array(P.nE).fill(1/P.nE); } else { tp=model.predict(ctx2).p; }
+        sums.tf += -log2(tp[e]+1e-12);
+      } else { sums.tf += -log2(1/P.nE); }
+      tfCtx.push(e); if(tfCtx.length>Lmax+2) tfCtx.shift();
+      if(t%sample===0){ const n=t+1; run.uni.push(sums.uni/n); run.bi.push(sums.bi/n); run.tf.push(sums.tf/n); run.or.push(sums.or/n); }
+    }
+    const n=N; const fin={uni:sums.uni/n,bi:sums.bi/n,tf:sums.tf/n,or:sums.or/n};
+    drawRace({run,N});
+    const hmu=entropyRateMC(P,20000);
+    $('#arStats').innerHTML=`
+      <div class="stat"><div class="lab" style="color:#8fe36b">ε-machine oracle</div><div class="num">${fin.or.toFixed(3)}</div></div>
+      <div class="stat"><div class="lab" style="color:#38e0d0">transformer</div><div class="num">${model?fin.tf.toFixed(3):'no model'}</div></div>
+      <div class="stat"><div class="lab" style="color:#ffb454">bigram</div><div class="num">${fin.bi.toFixed(3)}</div></div>
+      <div class="stat"><div class="lab" style="color:#ff6f91">unigram</div><div class="num">${fin.uni.toFixed(3)}</div></div>
+      <div class="stat"><div class="lab" style="color:#a884ff">hμ floor</div><div class="num">${hmu.toFixed(3)}</div></div>`;
+  }
+  $('#arRun').onclick=run;
+  $('#arReset').onclick=reset;
+  $('#arLen').oninput=()=>{ $('#arLenLab').textContent=$('#arLen').value; };
+  buildProcess(); reset();
+}
+
+/* ============================================================================
+   BOOT
+   ========================================================================== */
+resetParamsFor('mess3'); buildProcess(); buildNav();
+MODULES[0].render($('#mod-gen'));
+window.addEventListener('resize',()=>{ const active=$('.mod.active'); if(active){ const id=active.id.replace('mod-',''); const m=MODULES.find(x=>x.id===id); /* re-render lightly */ } });
+</script>
+</body>
+</html>
