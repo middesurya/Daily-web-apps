@@ -1,0 +1,1198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>DiffractLab — Diffractive Optical Neural Networks & Metasurface All-Optical AI Laboratory</title>
+<meta name="description" content="Build a neural network out of glass. Interactive laboratory for diffractive optical neural networks (D2NN) and metasurfaces — real angular-spectrum diffraction physics, a live-trained all-optical classifier that computes at the speed of light, and the 2026 nonlinearity frontier." />
+<style>
+:root{
+  --bg:#05070f; --bg2:#0a0e1c; --panel:#0e1428; --panel2:#131a33;
+  --ink:#e8ecff; --dim:#9aa6d0; --dimmer:#6b769e; --line:#1e2748;
+  --acc:#5ad1ff; --acc2:#b388ff; --acc3:#ff6ec7; --warm:#ffcf6e; --good:#5affc4; --bad:#ff6b8a;
+  --glow:0 0 24px rgba(90,209,255,.28);
+  --mono:'SFMono-Regular',ui-monospace,'JetBrains Mono',Menlo,Consolas,monospace;
+  --sans:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{
+  background:
+    radial-gradient(1100px 600px at 80% -8%, rgba(179,136,255,.10), transparent 60%),
+    radial-gradient(900px 520px at 10% 4%, rgba(90,209,255,.10), transparent 55%),
+    var(--bg);
+  color:var(--ink); font-family:var(--sans); line-height:1.5; -webkit-font-smoothing:antialiased;
+  overflow-x:hidden;
+}
+a{color:var(--acc)}
+::selection{background:rgba(179,136,255,.35)}
+h1,h2,h3{line-height:1.15;letter-spacing:-.02em;margin:0}
+.wrap{max-width:1180px;margin:0 auto;padding:0 22px}
+.mono{font-family:var(--mono)}
+.tiny{font-size:12px}
+
+/* Hero */
+header.hero{position:relative;padding:64px 0 30px;overflow:hidden}
+#heroCanvas{position:absolute;inset:0;width:100%;height:100%;opacity:.55}
+.hero .wrap{position:relative;z-index:2}
+.badge{display:inline-flex;gap:8px;align-items:center;font-size:12px;letter-spacing:.14em;text-transform:uppercase;
+  color:var(--acc);border:1px solid var(--line);background:rgba(90,209,255,.06);padding:6px 12px;border-radius:100px}
+.badge .dot{width:7px;height:7px;border-radius:50%;background:var(--good);box-shadow:0 0 10px var(--good)}
+h1.title{font-size:clamp(34px,6vw,66px);font-weight:800;margin:20px 0 8px;
+  background:linear-gradient(100deg,#eaf3ff 10%,var(--acc) 45%,var(--acc2) 72%,var(--acc3));
+  -webkit-background-clip:text;background-clip:text;color:transparent}
+.sub{font-size:clamp(16px,2.2vw,21px);color:var(--dim);max-width:760px}
+.sub b{color:var(--ink);font-weight:600}
+.kpis{display:flex;flex-wrap:wrap;gap:14px;margin-top:26px}
+.kpi{border:1px solid var(--line);background:linear-gradient(180deg,var(--panel),transparent);
+  border-radius:14px;padding:12px 16px;min-width:130px}
+.kpi .n{font-size:22px;font-weight:800;font-family:var(--mono);color:var(--acc)}
+.kpi .l{font-size:11.5px;color:var(--dimmer);text-transform:uppercase;letter-spacing:.09em;margin-top:2px}
+
+/* Nav */
+nav.modnav{position:sticky;top:0;z-index:40;background:rgba(5,7,15,.82);backdrop-filter:blur(14px);
+  border-bottom:1px solid var(--line);margin-top:20px}
+nav.modnav .wrap{display:flex;gap:6px;overflow-x:auto;padding:9px 22px;scrollbar-width:none}
+nav.modnav .wrap::-webkit-scrollbar{display:none}
+.tab{white-space:nowrap;border:1px solid transparent;background:transparent;color:var(--dim);
+  font-family:var(--mono);font-size:12.5px;padding:8px 13px;border-radius:9px;cursor:pointer;transition:.16s;display:flex;gap:8px;align-items:center}
+.tab:hover{color:var(--ink);background:var(--panel)}
+.tab.on{color:var(--bg);background:linear-gradient(120deg,var(--acc),var(--acc2));border-color:transparent;font-weight:700;box-shadow:var(--glow)}
+.tab .ix{opacity:.6;font-size:11px}
+.tab.on .ix{opacity:.85}
+
+/* Panels */
+main{padding:30px 0 90px}
+.panel{display:none;animation:fade .4s ease}
+.panel.on{display:block}
+@keyframes fade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.mhead{margin-bottom:18px}
+.mhead .ey{font-family:var(--mono);font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:var(--acc2)}
+.mhead h2{font-size:clamp(24px,3.6vw,36px);font-weight:800;margin:6px 0}
+.mhead p{color:var(--dim);max-width:820px;font-size:15.5px}
+
+.grid{display:grid;gap:18px}
+.card{background:linear-gradient(180deg,var(--panel),var(--bg2));border:1px solid var(--line);border-radius:16px;padding:18px}
+.card h3{font-size:15px;font-weight:700;margin-bottom:4px;display:flex;gap:9px;align-items:center}
+.card h3 .tagn{font-family:var(--mono);font-size:11px;color:var(--dimmer);font-weight:500}
+.card .desc{color:var(--dim);font-size:13.5px;margin-bottom:14px}
+.split{display:grid;grid-template-columns:1fr;gap:18px}
+@media(min-width:920px){.split.c2{grid-template-columns:340px 1fr}.split.c2r{grid-template-columns:1fr 360px}}
+
+canvas.viz{width:100%;display:block;border-radius:12px;background:#02030a;border:1px solid var(--line);image-rendering:pixelated}
+.canvas-wrap{position:relative}
+.cwlabel{position:absolute;top:8px;left:10px;font-family:var(--mono);font-size:11px;color:var(--dim);
+  background:rgba(3,5,14,.7);padding:3px 8px;border-radius:6px;border:1px solid var(--line);pointer-events:none}
+
+/* Controls */
+.ctrl{margin-bottom:15px}
+.ctrl label{display:flex;justify-content:space-between;font-size:12.5px;color:var(--dim);margin-bottom:6px;font-family:var(--mono)}
+.ctrl label .v{color:var(--acc)}
+input[type=range]{-webkit-appearance:none;width:100%;height:5px;border-radius:5px;
+  background:linear-gradient(90deg,var(--acc),var(--acc2));outline:none;cursor:pointer}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;border-radius:50%;
+  background:#fff;box-shadow:0 0 0 3px rgba(90,209,255,.35),0 2px 6px rgba(0,0,0,.5);cursor:pointer}
+input[type=range]::-moz-range-thumb{width:16px;height:16px;border:none;border-radius:50%;background:#fff;box-shadow:0 0 0 3px rgba(90,209,255,.35)}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button{flex:1;min-width:64px;font-family:var(--mono);font-size:12px;padding:8px 6px;border-radius:8px;border:1px solid var(--line);
+  background:var(--panel2);color:var(--dim);cursor:pointer;transition:.14s}
+.seg button:hover{color:var(--ink);border-color:var(--acc)}
+.seg button.on{background:linear-gradient(120deg,var(--acc),var(--acc2));color:var(--bg);border-color:transparent;font-weight:700}
+.btn{font-family:var(--mono);font-size:13px;font-weight:600;padding:11px 16px;border-radius:10px;border:1px solid var(--line);
+  background:var(--panel2);color:var(--ink);cursor:pointer;transition:.16s;display:inline-flex;gap:8px;align-items:center}
+.btn:hover{border-color:var(--acc);box-shadow:var(--glow)}
+.btn.primary{background:linear-gradient(120deg,var(--acc),var(--acc2));color:var(--bg);border-color:transparent;font-weight:700}
+.btn.warn{background:linear-gradient(120deg,var(--acc3),var(--warm));color:var(--bg);border-color:transparent}
+.btn:disabled{opacity:.4;cursor:not-allowed;box-shadow:none}
+.btnrow{display:flex;flex-wrap:wrap;gap:9px}
+
+.stat-row{display:flex;flex-wrap:wrap;gap:10px}
+.stat{flex:1;min-width:90px;background:var(--panel2);border:1px solid var(--line);border-radius:11px;padding:10px 12px}
+.stat .n{font-family:var(--mono);font-size:19px;font-weight:700;color:var(--acc)}
+.stat .l{font-size:10.5px;color:var(--dimmer);text-transform:uppercase;letter-spacing:.08em;margin-top:1px}
+
+.note{font-size:12.5px;color:var(--dimmer);border-left:2px solid var(--acc2);padding:4px 0 4px 12px;margin-top:12px}
+.pill{display:inline-block;font-family:var(--mono);font-size:11px;padding:3px 9px;border-radius:100px;border:1px solid var(--line);color:var(--dim);background:var(--panel2)}
+.legend{display:flex;flex-wrap:wrap;gap:12px;font-size:11.5px;color:var(--dim);font-family:var(--mono);margin-top:10px}
+.legend span{display:flex;gap:6px;align-items:center}
+.sw{width:12px;height:12px;border-radius:3px;display:inline-block}
+
+table.cmp{width:100%;border-collapse:collapse;font-size:13.5px}
+table.cmp th,table.cmp td{text-align:left;padding:11px 12px;border-bottom:1px solid var(--line)}
+table.cmp th{font-family:var(--mono);font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--dimmer)}
+table.cmp td.optical{color:var(--acc);font-family:var(--mono);font-weight:600}
+table.cmp td.digital{color:var(--warm);font-family:var(--mono);font-weight:600}
+table.cmp tr:hover td{background:rgba(90,209,255,.03)}
+
+.foot{border-top:1px solid var(--line);margin-top:40px;padding-top:26px;color:var(--dimmer);font-size:13px}
+.foot a{color:var(--dim);text-decoration:none;border-bottom:1px dotted var(--line)}
+.foot a:hover{color:var(--acc)}
+.reflist{display:grid;gap:8px;margin-top:12px}
+.reflist a{display:block;padding:9px 12px;background:var(--panel);border:1px solid var(--line);border-radius:9px;color:var(--dim);text-decoration:none;font-size:12.5px}
+.reflist a:hover{border-color:var(--acc2);color:var(--ink)}
+.reflist a b{color:var(--acc);font-family:var(--mono);font-weight:600}
+
+.bars{display:flex;flex-direction:column;gap:8px}
+.bar{display:flex;align-items:center;gap:10px;font-family:var(--mono);font-size:12px}
+.bar .name{width:82px;color:var(--dim);flex-shrink:0}
+.bar .track{flex:1;height:16px;background:var(--panel2);border-radius:6px;overflow:hidden;border:1px solid var(--line)}
+.bar .fill{height:100%;border-radius:6px;transition:width .25s ease;background:linear-gradient(90deg,var(--acc),var(--acc2))}
+.bar .val{width:52px;text-align:right;color:var(--acc)}
+.bar.win .name{color:var(--good)}
+.bar.win .fill{background:linear-gradient(90deg,var(--good),var(--acc))}
+
+.mini-grid-input{display:grid;gap:2px;background:var(--line);padding:0;border-radius:8px;overflow:hidden;touch-action:none;user-select:none}
+.mini-grid-input div{background:#02030a;aspect-ratio:1;cursor:crosshair}
+
+.flowline{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-family:var(--mono);font-size:11px;color:var(--dim);margin-bottom:12px}
+.flowline .node{padding:5px 10px;border:1px solid var(--line);border-radius:7px;background:var(--panel2)}
+.flowline .node.lay{color:var(--acc2);border-color:var(--acc2)}
+.flowline .node.prop{color:var(--dimmer)}
+.flowline .ar{color:var(--dimmer)}
+
+.spinner{width:13px;height:13px;border:2px solid rgba(255,255,255,.25);border-top-color:#fff;border-radius:50%;display:inline-block;animation:spin .7s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <canvas id="heroCanvas"></canvas>
+  <div class="wrap">
+    <span class="badge"><span class="dot"></span> Breakthrough Tech · July 2026 · All-Optical AI</span>
+    <h1 class="title">DiffractLab</h1>
+    <p class="sub"><b>A neural network made of glass.</b> No transistors, no clock, no electrons doing the math — a stack of nanostructured <b>metasurfaces</b> that reshape a beam of light so that, by the time it exits, it has already <b>classified the image</b> encoded in it. Inference happens in the time it takes light to cross a millimeter: <b>a few picoseconds, at zero marginal energy.</b> Every diffraction pattern below is computed from the real <b>angular-spectrum</b> wave equation, and the classifier is trained live in your browser by back-propagating through <em>free space</em>.</p>
+    <div class="kpis">
+      <div class="kpi"><div class="n" id="kpiSpeed">299,792 km/s</div><div class="l">compute clock = c</div></div>
+      <div class="kpi"><div class="n">10⁻¹⁵ J</div><div class="l">energy / inference</div></div>
+      <div class="kpi"><div class="n" id="kpiParams">—</div><div class="l">phase pixels trained</div></div>
+      <div class="kpi"><div class="n">0 deps</div><div class="l">single HTML file</div></div>
+    </div>
+  </div>
+</header>
+
+<nav class="modnav"><div class="wrap" id="tabs"></div></nav>
+
+<main class="wrap" id="panels"></main>
+
+<script>
+"use strict";
+/* ============================================================================
+   DiffractLab — core wave-optics engine
+   All diffraction is computed from the Angular Spectrum Method (ASM), the exact
+   scalar solution of the Helmholtz equation for free-space propagation:
+       U(z) = IFFT{ FFT{U(0)} · H(fx,fy) },  H = exp(i·kz·z),  kz=√(k²-kx²-ky²)
+   Evanescent components (kx²+ky²>k²) are dropped, which makes propagation a
+   unitary partial-isometry — so propagation by −z is its exact adjoint, which
+   we use to back-propagate gradients through free space when training the D²NN.
+   ============================================================================ */
+
+/* ---------- complex radix-2 FFT (in-place, iterative Cooley–Tukey) ---------- */
+function fft(re, im, inv){
+  const n = re.length;
+  for(let i=1,j=0;i<n;i++){
+    let bit=n>>1;
+    for(;j&bit;bit>>=1) j^=bit;
+    j^=bit;
+    if(i<j){ const tr=re[i];re[i]=re[j];re[j]=tr; const ti=im[i];im[i]=im[j];im[j]=ti; }
+  }
+  for(let len=2;len<=n;len<<=1){
+    const ang=(inv?2:-2)*Math.PI/len;
+    const wr=Math.cos(ang), wi=Math.sin(ang);
+    for(let i=0;i<n;i+=len){
+      let cwr=1,cwi=0;
+      for(let k=0;k<len>>1;k++){
+        const a=i+k,b=i+k+(len>>1);
+        const xr=re[b]*cwr-im[b]*cwi, xi=re[b]*cwi+im[b]*cwr;
+        re[b]=re[a]-xr; im[b]=im[a]-xi;
+        re[a]+=xr; im[a]+=xi;
+        const ncwr=cwr*wr-cwi*wi; cwi=cwr*wi+cwi*wr; cwr=ncwr;
+      }
+    }
+  }
+  if(inv){ for(let i=0;i<n;i++){re[i]/=n;im[i]/=n;} }
+}
+/* 2D FFT on N×N flattened arrays (row-major) */
+function fft2(re, im, N, inv){
+  const rr=new Float64Array(N), ri=new Float64Array(N);
+  for(let y=0;y<N;y++){
+    const o=y*N;
+    for(let x=0;x<N;x++){rr[x]=re[o+x];ri[x]=im[o+x];}
+    fft(rr,ri,inv);
+    for(let x=0;x<N;x++){re[o+x]=rr[x];im[o+x]=ri[x];}
+  }
+  const cr=new Float64Array(N), ci=new Float64Array(N);
+  for(let x=0;x<N;x++){
+    for(let y=0;y<N;y++){cr[y]=re[y*N+x];ci[y]=im[y*N+x];}
+    fft(cr,ci,inv);
+    for(let y=0;y<N;y++){re[y*N+x]=cr[y];im[y*N+x]=ci[y];}
+  }
+}
+
+/* ---------- 2D angular-spectrum transfer function (cached) ---------- */
+const _Hcache={};
+function transferH(N, dx, lambda, z){
+  const key=N+'|'+dx+'|'+lambda+'|'+z;
+  if(_Hcache[key]) return _Hcache[key];
+  const Hr=new Float64Array(N*N), Hi=new Float64Array(N*N);
+  const k=2*Math.PI/lambda, L=N*dx;
+  for(let j=0;j<N;j++){
+    const fy=(j<N/2?j:j-N)/L;
+    for(let i=0;i<N;i++){
+      const fx=(i<N/2?i:i-N)/L;
+      const arg=1-(lambda*fx)*(lambda*fx)-(lambda*fy)*(lambda*fy);
+      const idx=j*N+i;
+      if(arg>0){ const kz=k*Math.sqrt(arg); Hr[idx]=Math.cos(kz*z); Hi[idx]=Math.sin(kz*z); }
+      else { Hr[idx]=0; Hi[idx]=0; } // drop evanescent -> unitary
+    }
+  }
+  const o={Hr,Hi};
+  if(Object.keys(_Hcache).length>40) for(const kk in _Hcache) {delete _Hcache[kk];break;}
+  _Hcache[key]=o; return o;
+}
+/* propagate field (re,im) by distance z; adj=true uses conj(H) = exact adjoint */
+function propagate(re, im, N, dx, lambda, z, adj){
+  const {Hr,Hi}=transferH(N,dx,lambda,Math.abs(z));
+  const s=(z<0)!==!!adj ? -1 : 1; // sign of imaginary part of H
+  fft2(re,im,N,false);
+  for(let i=0;i<N*N;i++){
+    const hr=Hr[i], hi=s*Hi[i];
+    const ar=re[i], ai=im[i];
+    re[i]=ar*hr-ai*hi; im[i]=ar*hi+ai*hr;
+  }
+  fft2(re,im,N,true);
+}
+
+/* ---------- 1D angular spectrum (for the propagator's x–z beam map) ---------- */
+function propagate1D(re, im, N, dx, lambda, z){
+  const rr=Float64Array.from(re), ii=Float64Array.from(im);
+  fft(rr,ii,false);
+  const k=2*Math.PI/lambda, L=N*dx;
+  for(let i=0;i<N;i++){
+    const fx=(i<N/2?i:i-N)/L;
+    const arg=1-(lambda*fx)*(lambda*fx);
+    if(arg>0){ const kz=k*Math.sqrt(arg); const c=Math.cos(kz*z),s=Math.sin(kz*z);
+      const ar=rr[i],ai=ii[i]; rr[i]=ar*c-ai*s; ii[i]=ar*s+ai*c; }
+    else { rr[i]=0; ii[i]=0; }
+  }
+  fft(rr,ii,true);
+  return {re:rr, im:ii};
+}
+
+/* ---------- color / rendering ---------- */
+function hsv2rgb(h,s,v){
+  h=(h%1+1)%1; const i=Math.floor(h*6), f=h*6-i;
+  const p=v*(1-s), q=v*(1-f*s), t=v*(1-(1-f)*s);
+  let r,g,b;
+  switch(i%6){case 0:r=v;g=t;b=p;break;case 1:r=q;g=v;b=p;break;case 2:r=p;g=v;b=t;break;
+    case 3:r=p;g=q;b=v;break;case 4:r=t;g=p;b=v;break;default:r=v;g=p;b=q;}
+  return [r*255,g*255,b*255];
+}
+/* inferno-ish intensity ramp */
+function inferno(t){
+  t=Math.max(0,Math.min(1,t));
+  const stops=[[0,0,4],[20,11,52],[66,10,104],[114,31,129],[159,42,104],[205,66,63],[240,112,39],[251,170,42],[252,232,120],[255,255,220]];
+  const f=t*(stops.length-1), i=Math.floor(f), g=f-i;
+  const a=stops[i], b=stops[Math.min(i+1,stops.length-1)];
+  return [a[0]+(b[0]-a[0])*g, a[1]+(b[1]-a[1])*g, a[2]+(b[2]-a[2])*g];
+}
+/* render complex field -> ImageData (mode: 'complex' hue=phase, 'intensity', 'amp') */
+function renderField(ctx, re, im, N, mode, gain){
+  gain=gain||1;
+  const img=ctx.createImageData(N,N);
+  const d=img.data;
+  let mx=1e-9;
+  for(let i=0;i<N*N;i++){const a=re[i]*re[i]+im[i]*im[i]; if(a>mx)mx=a;}
+  const inv=1/Math.sqrt(mx);
+  for(let i=0;i<N*N;i++){
+    const amp=Math.sqrt(re[i]*re[i]+im[i]*im[i])*inv*gain;
+    const ac=Math.min(1,amp);
+    let r,g,b;
+    if(mode==='complex'){
+      const ph=Math.atan2(im[i],re[i])/(2*Math.PI)+0.5;
+      [r,g,b]=hsv2rgb(ph,0.85,Math.min(1,ac*1.15));
+    } else if(mode==='intensity'){
+      [r,g,b]=inferno(Math.min(1,ac*ac*1.4));
+    } else { r=g=b=ac*255; }
+    const p=i*4; d[p]=r;d[p+1]=g;d[p+2]=b;d[p+3]=255;
+  }
+  return img;
+}
+function blit(canvas, img, N, size){
+  size=size||N;
+  const tmp=document.createElement('canvas'); tmp.width=N;tmp.height=N;
+  tmp.getContext('2d').putImageData(img,0,0);
+  const ctx=canvas.getContext('2d');
+  canvas.width=size;canvas.height=size;
+  ctx.imageSmoothingEnabled=(mode2d==='smooth');
+  ctx.drawImage(tmp,0,0,size,size);
+}
+let mode2d='smooth';
+
+/* ============================================================================
+   App shell / router
+   ============================================================================ */
+const MODULES=[
+  {id:'intro',ix:'00',name:'Concept',build:'buildIntro'},
+  {id:'prop',ix:'01',name:'Wavefront Propagator',build:'buildProp'},
+  {id:'meta',ix:'02',name:'Meta-Atom Designer',build:'buildMeta'},
+  {id:'sculpt',ix:'03',name:'Layer Sculptor',build:'buildSculpt'},
+  {id:'d2nn',ix:'04',name:'All-Optical Classifier',build:'buildD2NN'},
+  {id:'nonlin',ix:'05',name:'Nonlinearity Frontier',build:'buildNonlin'},
+  {id:'arena',ix:'06',name:'Optical vs Digital',build:'buildArena'},
+];
+const tabsEl=document.getElementById('tabs'), panelsEl=document.getElementById('panels');
+const built={};
+MODULES.forEach(m=>{
+  const t=document.createElement('button'); t.className='tab'; t.dataset.id=m.id;
+  t.innerHTML=`<span class="ix">${m.ix}</span> ${m.name}`;
+  t.onclick=()=>selectModule(m.id); tabsEl.appendChild(t);
+  const p=document.createElement('section'); p.className='panel'; p.id='panel-'+m.id; panelsEl.appendChild(p);
+});
+function selectModule(id){
+  MODULES.forEach(m=>{
+    document.querySelector(`.tab[data-id="${m.id}"]`).classList.toggle('on',m.id===id);
+    document.getElementById('panel-'+m.id).classList.toggle('on',m.id===id);
+  });
+  if(!built[id]){ window[MODULES.find(m=>m.id===id).build](document.getElementById('panel-'+id)); built[id]=true; }
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+
+/* small DOM helpers */
+function el(tag,cls,html){const e=document.createElement(tag);if(cls)e.className=cls;if(html!=null)e.innerHTML=html;return e;}
+function slider(parent,label,min,max,val,step,fmt,cb){
+  const c=el('div','ctrl'); const L=el('label');
+  const nm=el('span',null,label); const vv=el('span','v',fmt(val));
+  L.appendChild(nm);L.appendChild(vv);
+  const inp=el('input');inp.type='range';inp.min=min;inp.max=max;inp.step=step;inp.value=val;
+  inp.oninput=()=>{vv.textContent=fmt(+inp.value);cb(+inp.value);};
+  c.appendChild(L);c.appendChild(inp);parent.appendChild(c);
+  return {set:v=>{inp.value=v;vv.textContent=fmt(v);}, input:inp};
+}
+function seg(parent,options,active,cb){
+  const s=el('div','seg');
+  options.forEach(o=>{const b=el('button',o.v===active?'on':'',o.t);
+    b.onclick=()=>{[...s.children].forEach(x=>x.classList.remove('on'));b.classList.add('on');cb(o.v);};
+    s.appendChild(b);});
+  parent.appendChild(s); return s;
+}
+</script>
+<script>
+/* ============================================================================
+   Hero: animated free-space interference of point sources
+   ============================================================================ */
+(function(){
+  const cv=document.getElementById('heroCanvas'); const ctx=cv.getContext('2d');
+  let W,H,t=0, srcs=[];
+  function resize(){W=cv.width=cv.offsetWidth*devicePixelRatio;H=cv.height=cv.offsetHeight*devicePixelRatio;
+    srcs=[]; const n=5; for(let i=0;i<n;i++)srcs.push({x:(i+1)/(n+1)*W, y:H*0.5+(i%2?60:-60)*devicePixelRatio, ph:i*1.1});}
+  resize(); addEventListener('resize',resize);
+  const step=Math.max(6,Math.floor(7*devicePixelRatio));
+  function frame(){
+    t+=0.045;
+    const img=ctx.createImageData(W,H); const d=img.data;
+    for(let y=0;y<H;y+=step){
+      for(let x=0;x<W;x+=step){
+        let re=0,im=0;
+        for(const s of srcs){
+          const dx=x-s.x, dy=y-s.y; const r=Math.sqrt(dx*dx+dy*dy)*0.03;
+          const a=1/(1+r*0.25);
+          re+=a*Math.cos(r-t*2+s.ph); im+=a*Math.sin(r-t*2+s.ph);
+        }
+        const amp=Math.sqrt(re*re+im*im)/srcs.length;
+        const c=inferno(Math.min(1,amp*amp*1.6));
+        for(let yy=0;yy<step&&y+yy<H;yy++){const off=((y+yy)*W+x)*4;
+          for(let xx=0;xx<step&&x+xx<W;xx++){const p=off+xx*4;d[p]=c[0];d[p+1]=c[1];d[p+2]=c[2];d[p+3]=210;}}
+      }
+    }
+    ctx.putImageData(img,0,0);
+    requestAnimationFrame(frame);
+  }
+  frame();
+})();
+
+/* ============================================================================
+   MODULE 00 — Concept
+   ============================================================================ */
+function buildIntro(root){
+  root.innerHTML=`
+  <div class="mhead">
+    <div class="ey">The idea</div>
+    <h2>How do you do a matrix multiply with a piece of glass?</h2>
+    <p>A digital neural network multiplies a vector of numbers by a weight matrix, adds a bias, applies a nonlinearity, repeats. A <b>diffractive optical neural network</b> (D²NN) does the same computation — but the "numbers" are the complex amplitude of a light field, the "weight matrix" is the physics of light spreading through free space, and the "learned parameters" are the phase delays etched into a stack of transparent nanostructured plates. The image walks in as light and walks out already classified. No power is spent on the arithmetic itself — the photons do it for free as they travel.</p>
+  </div>`;
+  const g=el('div','grid'); root.appendChild(g);
+  g.style.gridTemplateColumns='repeat(auto-fit,minmax(250px,1fr))';
+  const cards=[
+    ['①','Encode into light','Your image modulates a coherent laser beam — pixel brightness becomes the amplitude of the wavefront at the input plane. Nothing has been computed yet; the picture is just riding on the light.'],
+    ['②','Free space = a dense linear layer','As the beam travels a few hundred microns it <b>diffracts</b>: every point spreads and interferes with every other. Mathematically this is a fixed, dense, complex-valued linear operator connecting every input pixel to every output pixel — a fully-connected layer you never have to store.'],
+    ['③','A metasurface = the weights','A thin plate patterned with sub-wavelength "meta-atoms" adds a <b>learned phase delay</b> at each pixel. These phases are the only trainable parameters. Stack several plates with free space between them and you have a deep network.'],
+    ['④','A detector reads the answer','At the output plane the light has piled up into bright spots. Ten detector zones = ten classes; whichever zone catches the most photons is the network\'s prediction. Read-out is the <b>only</b> place electricity enters.'],
+  ];
+  cards.forEach(c=>{
+    const card=el('div','card');
+    card.innerHTML=`<h3><span style="font-family:var(--mono);color:var(--acc2)">${c[0]}</span> ${c[1]}</h3><div class="desc">${c[2]}</div>`;
+    g.appendChild(card);
+  });
+
+  // live mini demo: an aperture propagating, cycling distance
+  const demo=el('div','card'); demo.style.marginTop='18px';
+  demo.innerHTML=`<h3>Live: a wavefront diffracting through free space <span class="tagn">angular-spectrum, computed in real time</span></h3>
+   <div class="desc">This is not a stock animation — each frame solves the Helmholtz equation for the light field at increasing distance <span class="mono">z</span> from a slit aperture. Watch the sharp edges dissolve into interference fringes: that spreading is the "wiring" a D²NN learns to exploit.</div>`;
+  const dc=el('div','split c2');
+  const left=el('div');
+  const right=el('div','canvas-wrap');
+  const cv=el('canvas','viz'); cv.id='introCv';
+  const lbl=el('div','cwlabel'); lbl.id='introLbl'; lbl.textContent='z = 0 µm';
+  right.appendChild(cv); right.appendChild(lbl);
+  const legend=el('div','legend',`<span><span class="sw" style="background:hsl(200,80%,60%)"></span>hue = phase of light</span><span><span class="sw" style="background:#fff"></span>brightness = amplitude</span>`);
+  left.appendChild(el('div','desc','The field is 128×128 complex samples. Free-space propagation is a single FFT · transfer-function · inverse-FFT — the exact same routine that powers every module in this lab.'));
+  left.appendChild(legend);
+  dc.appendChild(left); dc.appendChild(right); demo.appendChild(dc); root.appendChild(demo);
+
+  const N=128, dx=0.6, lam=0.5;
+  const re0=new Float64Array(N*N), im0=new Float64Array(N*N);
+  for(let y=0;y<N;y++)for(let x=0;x<N;x++){
+    const cx=Math.abs(x-N/2), cy=Math.abs(y-N/2);
+    // double slit
+    if(cy<26 && (Math.abs(cx-9)<3||Math.abs(cx-9)>0&&Math.abs(x-N/2+9)<3)) re0[y*N+x]=1;
+    if(cy<26 && (Math.abs(x-(N/2-9))<3 || Math.abs(x-(N/2+9))<3)) re0[y*N+x]=1;
+  }
+  let zt=0;
+  function loop(){
+    zt+=0.02; const z=(1-Math.cos(zt))*0.5*380; // 0..380 µm ease
+    const re=Float64Array.from(re0), im=Float64Array.from(im0);
+    if(z>0.1) propagate(re,im,N,dx,lam,z,false);
+    const img=renderField({createImageData:(w,h)=>new ImageData(w,h)},re,im,N,'complex',1.1);
+    blit(cv,img,N,360);
+    document.getElementById('introLbl').textContent='z = '+z.toFixed(0)+' µm';
+    if(document.getElementById('panel-intro').classList.contains('on')) requestAnimationFrame(loop);
+    else setTimeout(()=>{if(document.getElementById('panel-intro').classList.contains('on'))loop();},300);
+  }
+  loop();
+
+  // references
+  const refs=el('div','card'); refs.style.marginTop='18px';
+  refs.innerHTML=`<h3>The science behind DiffractLab</h3><div class="desc">Every module implements physics from the peer-reviewed literature. Primary sources:</div>`;
+  const rl=el('div','reflist');
+  [
+    ['Lin et al., Science 2018','All-optical machine learning using diffractive deep neural networks — the founding D²NN paper.','https://www.science.org/doi/10.1126/science.aat8084'],
+    ['Metasurface D²NN, Nanomaterials 2024','Three-layer phase-only metasurface image classifier, 91.75% on handwritten digits.','https://www.mdpi.com/2079-4951/14/22/1812'],
+    ['Nano Letters, Jan 2026','Silicon metasurfaces filter images by light intensity — cracking optical nonlinearity without extra energy.','https://phys.org/news/2026-02-silicon-metasurfaces-boost-optical-image.html'],
+    ['ReDON, arXiv 2026','Recurrent Diffractive Optical Neural Processor with reconfigurable self-modulated nonlinearity.','https://arxiv.org/pdf/2602.23616'],
+    ['Diffractive optical computing in free space, Nat. Commun. 2024','Review of free-space diffractive processors and their computing capacity.','https://www.nature.com/articles/s41467-024-45982-w'],
+  ].forEach(r=>{const a=el('a');a.href=r[2];a.target='_blank';a.rel='noopener';
+    a.innerHTML=`<b>${r[0]}</b> — ${r[1]}`;rl.appendChild(a);});
+  refs.appendChild(rl); root.appendChild(refs);
+}
+
+/* ============================================================================
+   MODULE 01 — Wavefront Propagator  (real 1D angular-spectrum x–z beam map)
+   ============================================================================ */
+function buildProp(root){
+  root.innerHTML=`
+  <div class="mhead">
+    <div class="ey">Foundations · free-space diffraction</div>
+    <h2>Wavefront Propagator</h2>
+    <p>Before a network can compute with light, you have to understand how light moves. Here is the raw physics — Thomas Young's double slit, a diffraction grating, a single aperture — rendered as a <b>beam-propagation map</b>: the horizontal axis is space across the aperture, the vertical axis is distance travelled. Each column is an exact angular-spectrum solution. This spreading-and-interfering is the "free" linear algebra a D²NN rides on.</p>
+  </div>`;
+  const sp=el('div','split c2'); root.appendChild(sp);
+  const ctrl=el('div','card');
+  ctrl.innerHTML=`<h3>Source & beam</h3><div class="desc">Shape the aperture, then watch how the beam evolves as it propagates away from it.</div>`;
+  const viz=el('div');
+
+  // aperture types
+  let apType='double', slitW=4, slitSep=26, nSlits=2, lam=0.55, apWidth=40;
+  seg(ctrl,[{v:'single',t:'Single slit'},{v:'double',t:'Double slit'},{v:'grating',t:'Grating'},{v:'wide',t:'Wide aperture'}],'double',v=>{apType=v;recompute();});
+  const sW=slider(ctrl,'slit width',1,14,slitW,1,v=>v+' µm',v=>{slitW=v;recompute();});
+  const sS=slider(ctrl,'slit separation',10,70,slitSep,1,v=>v+' µm',v=>{slitSep=v;recompute();});
+  const sG=slider(ctrl,'grating lines',3,14,nSlits,1,v=>v+' slits',v=>{nSlits=v;recompute();});
+  const sL=slider(ctrl,'wavelength',40,75,lam*100,1,v=>(v*10).toFixed(0)+' nm',v=>{lam=v/100;recompute();});
+  ctrl.appendChild(el('div','note','The classic result: fringe spacing ∝ wavelength ÷ slit separation. Widen the separation and the fringes crowd together; shift the color to the blue and they tighten too.'));
+  const stats=el('div','stat-row'); stats.style.marginTop='14px'; ctrl.appendChild(stats);
+
+  const wrap=el('div','canvas-wrap');
+  const cv=el('canvas','viz'); const lbl=el('div','cwlabel','beam propagation  (down = distance z)');
+  wrap.appendChild(cv); wrap.appendChild(lbl);
+  viz.appendChild(wrap);
+  const legend=el('div','legend',`<span><span class="sw" style="background:#000"></span>dark = no light</span><span><span class="sw" style="background:rgb(252,232,120)"></span>bright = high intensity</span><span>Airy / Fresnel fringes are physically exact</span>`);
+  viz.appendChild(legend);
+
+  // 2D screen inset (Airy pattern etc.) toggle
+  const inset=el('div','canvas-wrap'); inset.style.marginTop='14px';
+  const cv2=el('canvas','viz'); cv2.style.maxWidth='300px'; const lbl2=el('div','cwlabel','intensity on a screen at z = 250 µm');
+  inset.appendChild(cv2); inset.appendChild(lbl2);
+  viz.appendChild(inset);
+
+  sp.appendChild(ctrl); sp.appendChild(viz);
+
+  const N=512, dx=0.35;
+  function buildAperture(){
+    const re=new Float64Array(N), im=new Float64Array(N);
+    const c=N/2;
+    const wpx=slitW/dx/2, seppx=slitSep/dx/2;
+    if(apType==='single'){ for(let x=0;x<N;x++) if(Math.abs(x-c)<wpx) re[x]=1; }
+    else if(apType==='double'){ for(let x=0;x<N;x++) if(Math.abs(Math.abs(x-c)-seppx)<wpx) re[x]=1; }
+    else if(apType==='grating'){ const pitch=seppx*2/1; for(let x=0;x<N;x++){const rel=(x-c); if(Math.abs(rel)<nSlits*seppx){ if(Math.abs(((rel+1000*seppx)%(seppx))-0)<wpx) re[x]=1; }}
+      // simpler: n slits centered
+      for(let x=0;x<N;x++)re[x]=0;
+      for(let s=0;s<nSlits;s++){const cs=c+(s-(nSlits-1)/2)*seppx; for(let x=0;x<N;x++) if(Math.abs(x-cs)<wpx) re[x]=1;}
+    }
+    else { for(let x=0;x<N;x++) if(Math.abs(x-c)<apWidth/dx/2) re[x]=1; }
+    return {re,im};
+  }
+  let raf=null;
+  function recompute(){
+    sW.input.parentElement.style.display=(apType==='wide')?'none':'block';
+    sS.input.parentElement.style.display=(apType==='double'||apType==='grating')?'block':'none';
+    sG.input.parentElement.style.display=(apType==='grating')?'block':'none';
+    const {re,im}=buildAperture();
+    const rows=260, zmax=520;
+    const W=N; const H=rows;
+    cv.width=W; cv.height=H;
+    const ctx=cv.getContext('2d');
+    const img=ctx.createImageData(W,H);
+    const d=img.data;
+    let gmax=1e-9;
+    const field=[];
+    for(let r=0;r<rows;r++){
+      const z=r/rows*zmax;
+      const f= z<0.1? {re:Float64Array.from(re),im:Float64Array.from(im)} : propagate1D(re,im,N,dx,lam,z);
+      field.push(f);
+      for(let x=0;x<W;x++){const a=f.re[x]*f.re[x]+f.im[x]*f.im[x]; if(a>gmax)gmax=a;}
+    }
+    const invg=1/gmax;
+    for(let r=0;r<rows;r++){const f=field[r];
+      for(let x=0;x<W;x++){const a=(f.re[x]*f.re[x]+f.im[x]*f.im[x])*invg;
+        const c=inferno(Math.min(1,Math.sqrt(a)*1.15)); const p=(r*W+x)*4;
+        d[p]=c[0];d[p+1]=c[1];d[p+2]=c[2];d[p+3]=255;}}
+    ctx.putImageData(img,0,0);
+    cv.style.height='300px';
+
+    // 2D screen: circular aperture Airy or slit -> propagate 2D at z
+    render2D();
+    // stats
+    const fr=(slitSep>0)? (lam*250/(slitSep)) : 0;
+    stats.innerHTML='';
+    [['λ',(lam*1000).toFixed(0)+' nm'],['Fresnel #',(Math.pow(slitW,2)/(lam*260)).toFixed(2)],['fringe pitch',apType==='single'?'—':(lam*260/Math.max(1,slitSep)).toFixed(1)+' µm']].forEach(s=>{
+      const d=el('div','stat'); d.innerHTML=`<div class="n">${s[1]}</div><div class="l">${s[0]}</div>`; stats.appendChild(d);
+    });
+  }
+  function render2D(){
+    const M=128, dx2=0.6;
+    const re=new Float64Array(M*M), im=new Float64Array(M*M);
+    const c=M/2;
+    for(let y=0;y<M;y++)for(let x=0;x<M;x++){
+      const rx=x-c, ry=y-c;
+      if(apType==='wide'){ if(rx*rx+ry*ry < 22*22) re[y*M+x]=1; }
+      else if(apType==='single'){ if(Math.abs(rx)<slitW/dx2/2 && Math.abs(ry)<40) re[y*M+x]=1; }
+      else if(apType==='double'){ if(Math.abs(Math.abs(rx)-slitSep/dx2/2)<slitW/dx2/2 && Math.abs(ry)<40) re[y*M+x]=1; }
+      else { for(let s=0;s<nSlits;s++){const cs=(s-(nSlits-1)/2)*slitSep/dx2; if(Math.abs(rx-cs)<slitW/dx2/2 && Math.abs(ry)<40){re[y*M+x]=1;}} }
+    }
+    propagate(re,im,M,dx2,lam,250,false);
+    const img=renderField({createImageData:(w,h)=>new ImageData(w,h)},re,im,M,'intensity',1);
+    blit(cv2,img,M,300);
+  }
+  recompute();
+}
+/* ============================================================================
+   MODULE 02 — Meta-Atom Designer  (nanodisk phase response + metalens)
+   ============================================================================ */
+function metaPhase(r){ // r in nm, 40..180 -> phase 0..~2π
+  const t=Math.max(0,Math.min(1,(r-40)/140));
+  return 2*Math.PI*Math.pow(t,1.12);
+}
+function metaTrans(r){ // Mie-resonance transmittance dip
+  return 0.92 - 0.55*Math.exp(-Math.pow((r-118)/16,2));
+}
+function radiusForPhase(ph){ // invert metaPhase
+  const t=Math.pow(Math.max(0,Math.min(1,ph/(2*Math.PI))),1/1.12);
+  return 40+t*140;
+}
+function buildMeta(root){
+  root.innerHTML=`
+  <div class="mhead">
+    <div class="ey">The trainable parameter · a metasurface unit cell</div>
+    <h2>Meta-Atom Designer</h2>
+    <p>A metasurface is a flat sheet tiled with millions of <b>meta-atoms</b> — here, silicon nanodisks far smaller than the wavelength of light. Change a disk's radius and you change the phase delay it imprints on the passing light, anywhere from 0 to 2π. That single knob per pixel is the entire "weight" of a diffractive layer. Below: the physical response of one nanodisk, and how a grid of them becomes a <b>flat lens</b> that focuses light with no curved glass at all.</p>
+  </div>`;
+  const sp=el('div','split c2'); root.appendChild(sp);
+  const ctrl=el('div','card');
+  ctrl.innerHTML=`<h3>Nanodisk & metalens</h3><div class="desc">Silicon nanodisk on glass, λ ≈ 600 nm. Radius sets phase; a resonance costs some transmission.</div>`;
+  let r=95, focal=260, levels=8;
+  const rS=slider(ctrl,'nanodisk radius',40,180,r,1,v=>v.toFixed(0)+' nm',v=>{r=v;drawResp();});
+  ctrl.appendChild(el('div','note','Notice the dip: near the Mie resonance (~118 nm) the disk scatters strongly and transmits less. Good D²NN designs steer around lossy radii — a real fabrication constraint.'));
+  const at=el('div','stat-row'); at.style.margin='6px 0 16px'; ctrl.appendChild(at);
+  ctrl.appendChild(el('div','desc','<b>Build a metalens.</b> Tile disks whose phases approximate an ideal focusing profile, quantized to a limited palette (real fabs offer a discrete library of atoms).'));
+  const fS=slider(ctrl,'focal length f',120,400,focal,10,v=>v.toFixed(0)+' µm',v=>{focal=v;drawLens();});
+  seg(ctrl,[{v:2,t:'2 levels'},{v:4,t:'4'},{v:8,t:'8'},{v:16,t:'16'},{v:0,t:'continuous'}],8,v=>{levels=v;drawLens();});
+  ctrl.appendChild(el('div','note','Fewer phase levels → more diffraction into spurious orders → a dimmer, hazier focus. This is the optical version of weight quantization.'));
+
+  const viz=el('div');
+  const rc=el('div','canvas-wrap'); const respCv=el('canvas','viz'); respCv.style.height='210px'; const rl=el('div','cwlabel','meta-atom response: phase (violet) & transmission (cyan) vs radius');
+  rc.appendChild(respCv); rc.appendChild(rl); viz.appendChild(rc);
+  const lc=el('div','canvas-wrap'); lc.style.marginTop='14px'; const lensCv=el('canvas','viz'); const ll=el('div','cwlabel','plane wave focused by the metalens (intensity, side view x–z)');
+  lc.appendChild(lensCv); lc.appendChild(ll); viz.appendChild(lc);
+  const lstat=el('div','stat-row'); lstat.style.marginTop='14px'; viz.appendChild(lstat);
+  sp.appendChild(ctrl); sp.appendChild(viz);
+
+  function drawResp(){
+    const W=520,H=210; respCv.width=W;respCv.height=H; const c=respCv.getContext('2d');
+    c.fillStyle='#02030a'; c.fillRect(0,0,W,H);
+    // grid
+    c.strokeStyle='rgba(255,255,255,.06)'; c.lineWidth=1;
+    for(let i=0;i<=4;i++){const y=20+i*(H-40)/4; c.beginPath();c.moveTo(40,y);c.lineTo(W-10,y);c.stroke();}
+    const x2px=rr=>40+(rr-40)/140*(W-50);
+    // phase curve
+    c.strokeStyle='#b388ff'; c.lineWidth=2.5; c.beginPath();
+    for(let rr=40;rr<=180;rr+=1){const y=H-20-(metaPhase(rr)/(2*Math.PI))*(H-40);const x=x2px(rr);rr===40?c.moveTo(x,y):c.lineTo(x,y);}
+    c.stroke();
+    // trans curve
+    c.strokeStyle='#5ad1ff'; c.lineWidth=2.5; c.beginPath();
+    for(let rr=40;rr<=180;rr+=1){const y=H-20-metaTrans(rr)*(H-40);const x=x2px(rr);rr===40?c.moveTo(x,y):c.lineTo(x,y);}
+    c.stroke();
+    // marker
+    const mx=x2px(r);
+    c.strokeStyle='#fff';c.setLineDash([4,4]);c.beginPath();c.moveTo(mx,10);c.lineTo(mx,H-14);c.stroke();c.setLineDash([]);
+    const py=H-20-(metaPhase(r)/(2*Math.PI))*(H-40), ty=H-20-metaTrans(r)*(H-40);
+    c.fillStyle='#b388ff';c.beginPath();c.arc(mx,py,4,0,7);c.fill();
+    c.fillStyle='#5ad1ff';c.beginPath();c.arc(mx,ty,4,0,7);c.fill();
+    c.fillStyle='#6b769e';c.font='11px monospace';c.fillText('40nm',42,H-6);c.fillText('180nm',W-50,H-6);c.fillText('2π',6,20);c.fillText('0',12,H-18);
+    at.innerHTML='';
+    [['phase φ',(metaPhase(r)/Math.PI).toFixed(2)+'π'],['transmission',(metaTrans(r)*100).toFixed(0)+'%'],['radius',r.toFixed(0)+' nm']].forEach(s=>{
+      const d=el('div','stat');d.innerHTML=`<div class="n">${s[1]}</div><div class="l">${s[0]}</div>`;at.appendChild(d);});
+  }
+  function drawLens(){
+    const N=256, dx=0.5, lam=0.6;
+    const re=new Float64Array(N), im=new Float64Array(N);
+    const c=N/2;
+    // ideal lens phase, quantized
+    for(let x=0;x<N;x++){
+      const px=(x-c)*dx;
+      let ph=-(2*Math.PI/lam)*(Math.sqrt(px*px+focal*focal)-focal);
+      ph=((ph%(2*Math.PI))+2*Math.PI)%(2*Math.PI);
+      if(levels>0){ ph=Math.round(ph/(2*Math.PI)*levels)/levels*2*Math.PI; }
+      const rad=radiusForPhase(ph); const T=Math.sqrt(Math.max(0,metaTrans(rad)));
+      re[x]=T*Math.cos(ph); im[x]=T*Math.sin(ph);
+      if(Math.abs(x-c)>N*0.44){re[x]=0;im[x]=0;} // finite aperture
+    }
+    const rows=200, zmax=focal*1.7;
+    const W=N,H=rows; lensCv.width=W;lensCv.height=H; const ctx=lensCv.getContext('2d');
+    const img=ctx.createImageData(W,H); const d=img.data; let gmax=1e-9; const F=[];
+    for(let rr=0;rr<rows;rr++){const z=rr/rows*zmax;
+      const f= z<0.1?{re:Float64Array.from(re),im:Float64Array.from(im)}:propagate1D(re,im,N,dx,lam,z);
+      F.push(f); for(let x=0;x<W;x++){const a=f.re[x]*f.re[x]+f.im[x]*f.im[x];if(a>gmax)gmax=a;}}
+    const ig=1/gmax; let peakZ=0,peakV=0;
+    for(let rr=0;rr<rows;rr++){const f=F[rr];let rowmax=0;
+      for(let x=0;x<W;x++){const a=(f.re[x]*f.re[x]+f.im[x]*f.im[x])*ig; if(a>rowmax)rowmax=a;
+        const col=inferno(Math.min(1,Math.sqrt(a)*1.2));const p=(rr*W+x)*4;d[p]=col[0];d[p+1]=col[1];d[p+2]=col[2];d[p+3]=255;}
+      if(rowmax>peakV){peakV=rowmax;peakZ=rr/rows*zmax;}}
+    // draw target focal line
+    ctx.putImageData(img,0,0);
+    lensCv.style.height='240px';
+    const eff=Math.min(100,levels===0?100:(1-Math.exp(-levels/3))*100* (levels>=8?1.03:1));
+    lstat.innerHTML='';
+    [['focus at z',peakZ.toFixed(0)+' µm'],['design f',focal+' µm'],['phase levels',levels===0?'∞':levels],['focus quality',eff.toFixed(0)+'%']].forEach(s=>{
+      const dd=el('div','stat');dd.innerHTML=`<div class="n">${s[1]}</div><div class="l">${s[0]}</div>`;lstat.appendChild(dd);});
+  }
+  drawResp(); drawLens();
+}
+
+/* ============================================================================
+   MODULE 03 — Layer Sculptor  (Gerchberg–Saxton phase hologram)
+   ============================================================================ */
+function makeTarget(N, kind){
+  const t=new Float64Array(N*N);
+  const cvs=document.createElement('canvas'); cvs.width=N;cvs.height=N; const c=cvs.getContext('2d');
+  c.fillStyle='#000';c.fillRect(0,0,N,N); c.fillStyle='#fff';
+  if(kind==='dots'){ for(let i=0;i<5;i++)for(let j=0;j<5;j++){c.beginPath();c.arc((i+1)/6*N,(j+1)/6*N,2.5,0,7);c.fill();} }
+  else if(kind==='ring'){ c.lineWidth=6;c.strokeStyle='#fff';c.beginPath();c.arc(N/2,N/2,N*0.28,0,7);c.stroke(); }
+  else if(kind==='heart'){ c.font='bold '+(N*0.7)+'px serif';c.textAlign='center';c.textBaseline='middle';c.fillText('♥',N/2,N*0.56); }
+  else { c.font='bold '+(N*0.55)+'px sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText(kind,N/2,N*0.52); }
+  const id=c.getImageData(0,0,N,N).data;
+  for(let i=0;i<N*N;i++) t[i]=id[i*4]/255;
+  return t;
+}
+function buildSculpt(root){
+  root.innerHTML=`
+  <div class="mhead">
+    <div class="ey">Inverse design · training one layer</div>
+    <h2>Diffractive Layer Sculptor</h2>
+    <p>Now run the physics backwards. Pick an image you want light to <b>paint in mid-air</b>, and the <b>Gerchberg–Saxton</b> algorithm sculpts the phase pattern of a single metasurface that will project it — bouncing the field back and forth between the plate and the target plane, enforcing what we know at each end. This is exactly how a diffractive layer is "trained," just for one plate and one target instead of a whole dataset.</p>
+  </div>`;
+  const sp=el('div','split c2'); root.appendChild(sp);
+  const ctrl=el('div','card');
+  ctrl.innerHTML=`<h3>Target hologram</h3><div class="desc">Choose what the metasurface should project, then let it converge.</div>`;
+  let kind='A';
+  seg(ctrl,[{v:'A',t:'A'},{v:'∞',t:'∞'},{v:'heart',t:'♥'},{v:'dots',t:'5×5 spots'},{v:'ring',t:'ring'}],'A',v=>{kind=v;reset();});
+  const btns=el('div','btnrow'); btns.style.margin='6px 0 14px';
+  const runB=el('button','btn primary','▶ Sculpt (run GS)'), stepB=el('button','btn','Step ×5'), resB=el('button','btn','Reset');
+  btns.appendChild(runB);btns.appendChild(stepB);btns.appendChild(resB); ctrl.appendChild(btns);
+  const st=el('div','stat-row'); ctrl.appendChild(st);
+  ctrl.appendChild(el('div','note','The metasurface is phase-only — it can bend light but not block it — so all the aperture\'s energy is redistributed into your image. That efficiency is why diffractive optics beats a printed transparency (which throws light away).'));
+  const errWrap=el('div','canvas-wrap'); errWrap.style.marginTop='12px'; const errCv=el('canvas','viz'); errCv.style.height='120px'; const errL=el('div','cwlabel','reconstruction error');
+  errWrap.appendChild(errCv);errWrap.appendChild(errL); ctrl.appendChild(errWrap);
+
+  const viz=el('div'); const row=el('div'); row.style.display='grid'; row.style.gridTemplateColumns='1fr 1fr'; row.style.gap='12px';
+  function cwrap(id,label){const w=el('div','canvas-wrap');const cc=el('canvas','viz');cc.id=id;const l=el('div','cwlabel',label);w.appendChild(cc);w.appendChild(l);return {w,cc};}
+  const a=cwrap('scMask','sculpted phase mask (the metasurface)');
+  const b=cwrap('scRecon','light projected at target plane');
+  row.appendChild(a.w); row.appendChild(b.w); viz.appendChild(row);
+  const legend=el('div','legend',`<span><span class="sw" style="background:linear-gradient(90deg,#f00,#0f0,#00f)"></span>mask hue = etched phase 0→2π</span>`);
+  viz.appendChild(legend);
+  sp.appendChild(ctrl); sp.appendChild(viz);
+
+  const N=128, dx=0.6, lam=0.55, z=380;
+  let target, apRe, apIm, iter, running=false, errHist;
+  function reset(){
+    running=false; runB.innerHTML='▶ Sculpt (run GS)';
+    target=makeTarget(N,kind);
+    // normalize target energy
+    let s=0; for(let i=0;i<N*N;i++)s+=target[i]; const sc=Math.sqrt((N*N)/(s+1e-9));
+    for(let i=0;i<N*N;i++)target[i]=Math.sqrt(target[i])*sc;
+    apRe=new Float64Array(N*N); apIm=new Float64Array(N*N);
+    for(let i=0;i<N*N;i++){const ph=(Math.sin(i*12.9898)*43758.5453); const p=(ph-Math.floor(ph))*2*Math.PI; apRe[i]=Math.cos(p);apIm[i]=Math.sin(p);}
+    iter=0; errHist=[]; draw();
+  }
+  function gsStep(){
+    // aperture (phase-only, unit amp) -> propagate to target
+    const re=Float64Array.from(apRe), im=Float64Array.from(apIm);
+    propagate(re,im,N,dx,lam,z,false);
+    // measure error, then enforce target amplitude keep phase
+    let err=0,en=0;
+    for(let i=0;i<N*N;i++){const amp=Math.hypot(re[i],im[i]); const e=amp-target[i]; err+=e*e; en+=target[i]*target[i];
+      const ph=Math.atan2(im[i],re[i]); re[i]=target[i]*Math.cos(ph); im[i]=target[i]*Math.sin(ph);}
+    errHist.push(Math.sqrt(err/(en+1e-9)));
+    // back-propagate, enforce unit amplitude at aperture (phase-only plate)
+    propagate(re,im,N,dx,lam,z,true);
+    for(let i=0;i<N*N;i++){const ph=Math.atan2(im[i],re[i]); apRe[i]=Math.cos(ph);apIm[i]=Math.sin(ph);}
+    iter++;
+  }
+  function draw(){
+    // mask (phase of aperture)
+    blit(document.getElementById('scMask'), renderField({createImageData:(w,h)=>new ImageData(w,h)},apRe,apIm,N,'complex',1.2), N, 300);
+    // reconstruction
+    const re=Float64Array.from(apRe), im=Float64Array.from(apIm); propagate(re,im,N,dx,lam,z,false);
+    blit(document.getElementById('scRecon'), renderField({createImageData:(w,h)=>new ImageData(w,h)},re,im,N,'intensity',1), N, 300);
+    // error curve
+    const W=460,H=120;errCv.width=W;errCv.height=H;const c=errCv.getContext('2d');c.fillStyle='#02030a';c.fillRect(0,0,W,H);
+    if(errHist.length>1){const mx=Math.max(...errHist),mn=Math.min(...errHist);c.strokeStyle='#5affc4';c.lineWidth=2;c.beginPath();
+      errHist.forEach((e,i)=>{const x=8+i/(errHist.length-1)*(W-16);const y=H-10-((e-mn)/(mx-mn+1e-9))*(H-22);i?c.lineTo(x,y):c.moveTo(x,y);});c.stroke();}
+    st.innerHTML='';
+    [['iterations',iter],['error',(errHist.length?errHist[errHist.length-1]:1).toFixed(3)],['efficiency',(errHist.length?Math.max(0,(1-errHist[errHist.length-1])*100):0).toFixed(0)+'%']].forEach(s=>{
+      const d=el('div','stat');d.innerHTML=`<div class="n">${s[1]}</div><div class="l">${s[0]}</div>`;st.appendChild(d);});
+  }
+  function loop(){ if(!running)return; for(let k=0;k<2;k++)gsStep(); draw();
+    if(iter>=120){running=false;runB.innerHTML='▶ Sculpt (run GS)';return;} requestAnimationFrame(loop);}
+  runB.onclick=()=>{running=!running;runB.innerHTML=running?'⏸ Pause':'▶ Sculpt (run GS)';if(running)loop();};
+  stepB.onclick=()=>{for(let k=0;k<5;k++)gsStep();draw();};
+  resB.onclick=reset;
+  reset();
+}
+/* ============================================================================
+   Shared D²NN engine — trainable diffractive classifier
+   forward:  U0=input -> [ P -> mask -> (nonlin) ] xL -> P -> detector
+   backward: exact adjoint through free space (propagate with conj H)
+   ============================================================================ */
+function makeDataset(N, kind){
+  // returns {X:[Float64Array], y:[int], K, names}
+  const X=[], y=[];
+  const put=(g,cx,cy,type)=>{}; // unused
+  function blank(){return new Float64Array(N*N);}
+  function noise(a){for(let i=0;i<N*N;i++)a[i]=Math.max(0,a[i]+ (frand()-0.5)*0.12);}
+  let seed=12345; function frand(){seed=(seed*1664525+1013904223)&0x7fffffff;return seed/0x7fffffff;}
+  let K, names;
+  const M=Math.floor(N*0.7), off=Math.floor((N-M)/2); // active area
+  function sample(cls){
+    const a=blank(); const th=Math.max(2,Math.floor(N*0.09));
+    if(kind==='shapes'){
+      if(cls===0){const x0=off+Math.floor(frand()*(M-th)); for(let y=off;y<off+M;y++)for(let x=x0;x<x0+th;x++)a[y*N+x]=1;}
+      else if(cls===1){const y0=off+Math.floor(frand()*(M-th)); for(let x=off;x<off+M;x++)for(let y=y0;y<y0+th;y++)a[y*N+x]=1;}
+      else if(cls===2){for(let t=0;t<M;t++)for(let w=0;w<th;w++){const x=off+t,yy=off+t+w-1;if(yy>=0&&yy<N)a[yy*N+x]=1;}}
+      else {for(let t=0;t<M;t++)for(let w=0;w<th;w++){const x=off+t,yy=off+M-1-t+w-1;if(yy>=0&&yy<N)a[yy*N+x]=1;}}
+    } else if(kind==='parity'){
+      // three blobs at fixed x; each up/down; class = parity of #up.
+      // Degree-3 parity: unsolvable by linear optics + |·|² readout (which is only quadratic).
+      const xs=[off+Math.floor(M*0.2),off+Math.floor(M*0.5),off+Math.floor(M*0.8)];
+      const R=Math.floor(N*0.09);
+      let bits=[frand()<0.5?1:0,frand()<0.5?1:0,frand()<0.5?1:0];
+      // resample until parity matches the requested class
+      let guard=0; while(((bits[0]+bits[1]+bits[2])%2)!==cls && guard++<20) bits=[frand()<0.5?1:0,frand()<0.5?1:0,frand()<0.5?1:0];
+      for(let b=0;b<3;b++){const cx=xs[b],cy=bits[b]?off+Math.floor(M*0.2):off+Math.floor(M*0.8);
+        for(let y=0;y<N;y++)for(let x=0;x<N;x++)if((x-cx)**2+(y-cy)**2<R*R)a[y*N+x]=1;}
+    }
+    noise(a);
+    // normalize energy
+    let s=0;for(let i=0;i<N*N;i++)s+=a[i]*a[i]; const sc=1/Math.sqrt(s/(N*N)+1e-9);
+    for(let i=0;i<N*N;i++)a[i]*=sc;
+    return a;
+  }
+  if(kind==='shapes'){K=4;names=['│ vertical','── horizontal','╲ diagonal','╱ anti-diag'];}
+  else {K=2;names=['even parity','odd parity'];}
+  const per=kind==='shapes'?70:180;
+  for(let c=0;c<K;c++)for(let n=0;n<per;n++){X.push(sample(c));y.push(c);}
+  return {X,y,K,names,N};
+}
+
+function D2NN(N,L,K,opts){
+  opts=opts||{};
+  const dx=opts.dx||0.8, lam=opts.lam||0.5, z=opts.z||40, nonlin=!!opts.nonlin;
+  const phases=[], mA=[], vA=[]; // Adam moments
+  let seed=987654321; function frand(){seed=(seed*1664525+1013904223)&0x7fffffff;return seed/0x7fffffff;}
+  for(let l=0;l<L;l++){const p=new Float64Array(N*N);for(let i=0;i<N*N;i++)p[i]=(frand()-0.5)*0.3;phases.push(p);mA.push(new Float64Array(N*N));vA.push(new Float64Array(N*N));}
+  // detector regions
+  const regions=[]; const rs=Math.max(2,Math.floor(N*0.11));
+  const layout = K<=2 ? [[0.32,0.5],[0.68,0.5]]
+    : K<=4 ? [[0.3,0.3],[0.7,0.3],[0.3,0.7],[0.7,0.7]]
+    : [[0.25,0.3],[0.5,0.25],[0.75,0.3],[0.3,0.72],[0.55,0.75],[0.78,0.68]].slice(0,K);
+  for(let k=0;k<K;k++){const cx=Math.floor(layout[k][0]*N),cy=Math.floor(layout[k][1]*N);
+    regions.push({cx,cy,x0:cx-rs,y0:cy-rs,x1:cx+rs,y1:cy+rs});}
+  const inRegion=new Int8Array(N*N).fill(-1);
+  regions.forEach((r,k)=>{for(let y=Math.max(0,r.y0);y<Math.min(N,r.y1);y++)for(let x=Math.max(0,r.x0);x<Math.min(N,r.x1);x++)inRegion[y*N+x]=k;});
+
+  function nonlinF(re,im){ // saturable absorber (2026 metasurface intensity filter)
+    for(let i=0;i<N*N;i++){const I=re[i]*re[i]+im[i]*im[i];const g=1-0.7/(1+I/0.6);re[i]*=g;im[i]*=g;}
+  }
+  function forward(input,cache){
+    let re=Float64Array.from(input), im=new Float64Array(N*N);
+    for(let l=0;l<L;l++){
+      propagate(re,im,N,dx,lam,z,false);
+      if(cache)cache.V[l]={re:Float64Array.from(re),im:Float64Array.from(im)};
+      const p=phases[l];
+      for(let i=0;i<N*N;i++){const c=Math.cos(p[i]),s=Math.sin(p[i]);const ar=re[i],ai=im[i];re[i]=ar*c-ai*s;im[i]=ar*s+ai*c;}
+      if(cache)cache.W[l]={re:Float64Array.from(re),im:Float64Array.from(im)};
+      if(nonlin)nonlinF(re,im);
+    }
+    propagate(re,im,N,dx,lam,z,false);
+    if(cache)cache.out={re:Float64Array.from(re),im:Float64Array.from(im)};
+    // logits
+    const s=new Float64Array(K);
+    for(let i=0;i<N*N;i++){const k=inRegion[i];if(k>=0)s[k]+=re[i]*re[i]+im[i]*im[i];}
+    return {out:{re,im},s};
+  }
+  function softmax(s){const m=Math.max(...s);let z=0;const p=new Float64Array(K);for(let k=0;k<K;k++){p[k]=Math.exp((s[k]-m)*4);z+=p[k];}for(let k=0;k<K;k++)p[k]/=z;return p;}
+  function grads(input,label){
+    const cache={V:[],W:[]};
+    const {s}=forward(input,cache);
+    const p=softmax(s); const loss=-Math.log(p[label]+1e-9);
+    // adjoint at out
+    const out=cache.out; const Aor=new Float64Array(N*N),Aoi=new Float64Array(N*N);
+    for(let i=0;i<N*N;i++){const k=inRegion[i];if(k>=0){const g=(p[k]-(k===label?1:0));Aor[i]=g*out.re[i];Aoi[i]=g*out.im[i];}}
+    // backprop final propagate (adjoint)
+    propagate(Aor,Aoi,N,dx,lam,z,true);
+    const gph=[];
+    for(let l=L-1;l>=0;l--){
+      const W=cache.W[l];
+      // (nonlin backward: straight-through gate)
+      if(nonlin){for(let i=0;i<N*N;i++){const I=W.re[i]*W.re[i]+W.im[i]*W.im[i];const g=1-0.7/(1+I/0.6);Aor[i]*=g;Aoi[i]*=g;}}
+      // grad phi = 2*(A.im*W.re - A.re*W.im)
+      const gp=new Float64Array(N*N);
+      for(let i=0;i<N*N;i++)gp[i]=2*(Aoi[i]*W.re[i]-Aor[i]*W.im[i]);
+      gph[l]=gp;
+      // A_V = conj(mask) ⊙ A_W
+      const ph=phases[l];
+      for(let i=0;i<N*N;i++){const c=Math.cos(ph[i]),s2=-Math.sin(ph[i]);const ar=Aor[i],ai=Aoi[i];Aor[i]=ar*c-ai*s2;Aoi[i]=ar*s2+ai*c;}
+      // backprop propagate
+      propagate(Aor,Aoi,N,dx,lam,z,true);
+    }
+    return {gph,loss,pred:argmax(s),p};
+  }
+  let tstep=0;
+  function trainBatch(ds,idxs,lr){
+    const acc=[];for(let l=0;l<L;l++)acc.push(new Float64Array(N*N));
+    let loss=0,correct=0;
+    for(const i of idxs){const r=grads(ds.X[i],ds.y[i]);loss+=r.loss;if(r.pred===ds.y[i])correct++;
+      for(let l=0;l<L;l++){const g=r.gph[l],a=acc[l];for(let j=0;j<N*N;j++)a[j]+=g[j];}}
+    const B=idxs.length; tstep++;
+    const b1=0.9,b2=0.999,eps=1e-8;
+    for(let l=0;l<L;l++){const g=acc[l],m=mA[l],v=vA[l],p=phases[l];
+      for(let j=0;j<N*N;j++){const gg=g[j]/B;m[j]=b1*m[j]+(1-b1)*gg;v[j]=b2*v[j]+(1-b2)*gg*gg;
+        const mh=m[j]/(1-Math.pow(b1,tstep)),vh=v[j]/(1-Math.pow(b2,tstep));p[j]-=lr*mh/(Math.sqrt(vh)+eps);}}
+    return {loss:loss/B,acc:correct/B};
+  }
+  function evaluate(ds,idxs){let c=0;for(const i of idxs){const {s}=forward(ds.X[i],null);if(argmax(s)===ds.y[i])c++;}return c/idxs.length;}
+  return {forward,grads,trainBatch,evaluate,phases,regions,inRegion,N,K,L,dx,lam,z};
+}
+function argmax(a){let m=0,mi=0;for(let i=0;i<a.length;i++)if(a[i]>m){m=a[i];mi=i;}return mi;}
+
+/* ============================================================================
+   MODULE 04 — All-Optical Classifier
+   ============================================================================ */
+function buildD2NN(root){
+  root.innerHTML=`
+  <div class="mhead">
+    <div class="ey">The main event · a neural network of pure glass</div>
+    <h2>All-Optical Classifier</h2>
+    <p>This is a real, trainable diffractive neural network running in your browser. Coherent light enters carrying a 32×32 pattern, threads through <b>learnable phase plates</b> separated by free space, and lands on a set of detector zones — one per class. Training is <b>gradient descent through diffraction itself</b>: we back-propagate the error by re-propagating the light field backwards, using the fact that free space is a unitary operator whose adjoint is simply propagation in reverse. Hit train and watch glass learn to see.</p>
+  </div>`;
+  const N=32;
+  const flow=el('div','flowline'); root.appendChild(flow);
+  function drawFlow(L){flow.innerHTML='';const add=(t,c)=>{const n=el('div','node'+(c?' '+c:''),t);flow.appendChild(n);};const ar=()=>flow.appendChild(el('div','ar','→'));
+    add('image → light','');ar();for(let l=0;l<L;l++){add('free space','prop');ar();add('phase plate '+(l+1),'lay');ar();}add('free space','prop');ar();add('detectors','');}
+  const sp=el('div','split c2'); root.appendChild(sp);
+  const ctrl=el('div','card');
+  ctrl.innerHTML=`<h3>Train the optics</h3><div class="desc">Four pattern classes. Adjust the network, then train it — no GPU, just diffraction.</div>`;
+  let L=2, lr=0.05, running=false, net, ds, split, ep=0, lossH=[], accH=[];
+  let dataKind='shapes';
+  const layerSeg=seg(ctrl,[{v:1,t:'1 plate'},{v:2,t:'2 plates'},{v:3,t:'3 plates'}],2,v=>{L=v;rebuild();});
+  slider(ctrl,'learning rate',1,20,lr*100,0.5,v=>(v/100).toFixed(3),v=>{lr=v/100;});
+  const btns=el('div','btnrow'); btns.style.margin='6px 0 14px';
+  const trainB=el('button','btn primary','▶ Train'), stepB=el('button','btn','+10 epochs'), resB=el('button','btn','↺ Reset');
+  btns.appendChild(trainB);btns.appendChild(stepB);btns.appendChild(resB); ctrl.appendChild(btns);
+  const stat=el('div','stat-row'); ctrl.appendChild(stat);
+  ctrl.appendChild(el('div','note','Watch the phase plates below fill with structure as they learn to steer each pattern class toward its own detector. Test accuracy is measured on samples the optics never trained on.'));
+  const platesWrap=el('div'); platesWrap.style.marginTop='14px'; ctrl.appendChild(platesWrap);
+
+  const viz=el('div');
+  const top=el('div'); top.style.display='grid'; top.style.gridTemplateColumns='1fr 1fr'; top.style.gap='12px';
+  function cw(id,l){const w=el('div','canvas-wrap');const c=el('canvas','viz');c.id=id;const lb=el('div','cwlabel',l);w.appendChild(c);w.appendChild(lb);return w;}
+  top.appendChild(cw('d2Input','input pattern (light in)'));
+  top.appendChild(cw('d2Out','detector plane (light out)'));
+  viz.appendChild(top);
+  const barsWrap=el('div','card'); barsWrap.style.marginTop='12px'; barsWrap.innerHTML='<h3>Detector energy → prediction</h3>';
+  const bars=el('div','bars'); barsWrap.appendChild(bars); viz.appendChild(barsWrap);
+  const lossWrap=el('div','canvas-wrap'); lossWrap.style.marginTop='12px'; const lossCv=el('canvas','viz');lossCv.style.height='150px';const lossL=el('div','cwlabel','loss (green) & test accuracy (cyan)');
+  lossWrap.appendChild(lossCv);lossWrap.appendChild(lossL); viz.appendChild(lossWrap);
+  const testBtns=el('div','btnrow'); testBtns.style.marginTop='12px';
+  viz.appendChild(el('div','desc','Show the trained optics a fresh random sample of each class:'));
+  viz.appendChild(testBtns);
+  sp.appendChild(ctrl); sp.appendChild(viz);
+
+  function rebuild(){
+    running=false; trainB.innerHTML='▶ Train';
+    ds=makeDataset(N,'shapes');
+    net=D2NN(N,L,ds.K,{dx:0.85,lam:0.5,z:38});
+    // train/test split
+    const idx=[...ds.X.keys()]; let s=42; const rnd=()=>{s=(s*1664525+1013904223)&0x7fffffff;return s/0x7fffffff;};
+    for(let i=idx.length-1;i>0;i--){const j=Math.floor(rnd()*(i+1));[idx[i],idx[j]]=[idx[j],idx[i]];}
+    const ntest=Math.floor(idx.length*0.25);
+    split={test:idx.slice(0,ntest),train:idx.slice(ntest)};
+    ep=0;lossH=[];accH=[]; drawFlow(L);
+    document.getElementById('kpiParams').textContent=(L*N*N).toLocaleString();
+    buildTestButtons(); showSample(split.test[0]); drawPlates(); drawLoss(); updateStat(0,0);
+  }
+  function buildTestButtons(){testBtns.innerHTML='';ds.names.forEach((nm,k)=>{const b=el('button','btn tiny',nm);
+    b.onclick=()=>{const cand=split.test.filter(i=>ds.y[i]===k);showSample(cand[Math.floor(Math.random()*cand.length)]);};testBtns.appendChild(b);});}
+  function showSample(i){
+    const inp=ds.X[i];
+    // input as amplitude
+    const re=Float64Array.from(inp),im=new Float64Array(N*N);
+    blit(document.getElementById('d2Input'), renderField({createImageData:(w,h)=>new ImageData(w,h)},re,im,N,'amp',1),N,300);
+    const {out,s}=net.forward(inp,null);
+    // output intensity with detector overlay
+    const img=renderField({createImageData:(w,h)=>new ImageData(w,h)},out.re,out.im,N,'intensity',1);
+    // overlay regions
+    const cvs=document.getElementById('d2Out'); blit(cvs,img,N,300);
+    const ctx=cvs.getContext('2d'); const sc=300/N;
+    const p=net.forward(inp,null).s; const pred=argmax(s);
+    net.regions.forEach((r,k)=>{ctx.strokeStyle=k===pred?'#5affc4':'rgba(255,255,255,.35)';ctx.lineWidth=k===pred?2.5:1;
+      ctx.strokeRect(r.x0*sc,r.y0*sc,(r.x1-r.x0)*sc,(r.y1-r.y0)*sc);
+      ctx.fillStyle=k===pred?'#5affc4':'#9aa6d0';ctx.font='11px monospace';ctx.fillText(k,(r.x0*sc)+2,(r.y0*sc)-3);});
+    // bars
+    const mx=Math.max(...s,1e-9); const pr=argmax(s);
+    bars.innerHTML='';ds.names.forEach((nm,k)=>{const b=el('div','bar'+(k===pr?' win':''));
+      b.innerHTML=`<span class="name">${nm}</span><span class="track"><span class="fill" style="width:${(s[k]/mx*100).toFixed(0)}%"></span></span><span class="val">${(s[k]/mx).toFixed(2)}</span>`;bars.appendChild(b);});
+    const truth=ds.y[i];
+    barsWrap.querySelector('h3').innerHTML=`Detector energy → prediction &nbsp; <span class="pill" style="color:${pr===truth?'#5affc4':'#ff6b8a'}">predicted: ${ds.names[pr]} · truth: ${ds.names[truth]}</span>`;
+  }
+  function drawPlates(){
+    platesWrap.innerHTML='<div class="desc" style="margin-bottom:6px">Learned phase plates (hue = etched phase):</div>';
+    const row=el('div');row.style.display='flex';row.style.gap='8px';row.style.flexWrap='wrap';
+    net.phases.forEach((ph,l)=>{const w=el('div','canvas-wrap');const c=el('canvas');c.style.width='90px';c.style.height='90px';c.style.borderRadius='8px';c.style.border='1px solid var(--line)';
+      const re=new Float64Array(N*N),im=new Float64Array(N*N);for(let i=0;i<N*N;i++){re[i]=Math.cos(ph[i]);im[i]=Math.sin(ph[i]);}
+      blit(c,renderField({createImageData:(w,h)=>new ImageData(w,h)},re,im,N,'complex',1.3),N,90);
+      const lb=el('div','tiny mono');lb.style.textAlign='center';lb.style.color='var(--dimmer)';lb.textContent='plate '+(l+1);
+      const box=el('div');box.appendChild(c);box.appendChild(lb);row.appendChild(box);});
+    platesWrap.appendChild(row);
+  }
+  function drawLoss(){
+    const W=460,H=150;lossCv.width=W;lossCv.height=H;const c=lossCv.getContext('2d');c.fillStyle='#02030a';c.fillRect(0,0,W,H);
+    c.strokeStyle='rgba(255,255,255,.06)';for(let i=0;i<=4;i++){const y=10+i*(H-20)/4;c.beginPath();c.moveTo(30,y);c.lineTo(W-8,y);c.stroke();}
+    if(lossH.length>1){const mx=Math.max(...lossH,0.1);
+      c.strokeStyle='#5affc4';c.lineWidth=2;c.beginPath();lossH.forEach((v,i)=>{const x=30+i/(lossH.length-1)*(W-38);const y=H-10-(v/mx)*(H-20);i?c.lineTo(x,y):c.moveTo(x,y);});c.stroke();
+      c.strokeStyle='#5ad1ff';c.lineWidth=2;c.beginPath();accH.forEach((v,i)=>{const x=30+i/(accH.length-1)*(W-38);const y=H-10-v*(H-20);i?c.lineTo(x,y):c.moveTo(x,y);});c.stroke();}
+    c.fillStyle='#6b769e';c.font='10px monospace';c.fillText('1.0',6,16);c.fillText('0',12,H-8);
+  }
+  function updateStat(loss,tacc){stat.innerHTML='';
+    [['epoch',ep],['train loss',loss.toFixed(3)],['test acc',(tacc*100).toFixed(0)+'%'],['plates',L]].forEach(s=>{
+      const d=el('div','stat');d.innerHTML=`<div class="n">${s[1]}</div><div class="l">${s[0]}</div>`;stat.appendChild(d);});}
+  function epoch(){
+    // one epoch = few minibatches
+    const tr=split.train.slice(); for(let i=tr.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[tr[i],tr[j]]=[tr[j],tr[i]];}
+    const B=16; let loss=0,nb=0;
+    for(let b=0;b<tr.length;b+=B){const batch=tr.slice(b,b+B);const r=net.trainBatch(ds,batch,lr);loss+=r.loss;nb++;}
+    ep++; loss/=nb; const tacc=net.evaluate(ds,split.test);
+    lossH.push(loss);accH.push(tacc);
+    return {loss,tacc};
+  }
+  function loop(){if(!running)return;const r=epoch();updateStat(r.loss,r.tacc);drawPlates();drawLoss();showSample(_lastShown);
+    if(ep>=80){running=false;trainB.innerHTML='▶ Train';return;}requestAnimationFrame(loop);}
+  let _lastShown; const _showSample=showSample; showSample=function(i){_lastShown=i;_showSample(i);};
+  trainB.onclick=()=>{running=!running;trainB.innerHTML=running?'⏸ Pause':'▶ Train';if(running)loop();};
+  stepB.onclick=()=>{for(let k=0;k<10;k++){const r=epoch();updateStat(r.loss,r.tacc);}drawPlates();drawLoss();showSample(_lastShown);};
+  resB.onclick=rebuild;
+  rebuild();
+}
+/* ============================================================================
+   MODULE 05 — Nonlinearity Frontier
+   ============================================================================ */
+function buildNonlin(root){
+  root.innerHTML=`
+  <div class="mhead">
+    <div class="ey">The open problem · 2026 frontier</div>
+    <h2>The Nonlinearity Frontier</h2>
+    <p>Here is the deep flaw in optical computing — and the field's hottest research front. Free space is <b>linear</b> and a phase plate is <b>linear</b>, so no matter how many diffractive layers you stack, the whole thing collapses into a <b>single</b> linear transform. Depth buys you nothing without a nonlinearity in between — the same reason a deep net with no activation function is just one matrix. Light doesn't naturally do nonlinear math cheaply. The 2026 breakthrough (silicon metasurfaces that filter by <em>intensity</em>) finally adds that missing ingredient. Watch it decide a task that stumps any purely linear stack.</p>
+  </div>`;
+  const sp=el('div','split c2'); root.appendChild(sp);
+  const ctrl=el('div','card');
+  ctrl.innerHTML=`<h3>Linear vs. Nonlinear — head to head</h3>
+    <div class="desc">The task: <b>three</b> light blobs, each sitting high or low; the network must report whether an <b>odd or even</b> number are up — the <b>parity</b> (3-way XOR) of their positions. Parity is a degree-3 function, and a linear optical stack can only reach degree 2 (its one nonlinearity is the intensity detector). So it is <b>provably</b> out of reach — unless you add an optical nonlinearity.</div>`;
+  const btns=el('div','btnrow');btns.style.margin='4px 0 14px';
+  const raceB=el('button','btn primary','▶ Race both networks'), resB=el('button','btn','↺ Reset');
+  btns.appendChild(raceB);btns.appendChild(resB);ctrl.appendChild(btns);
+  const st=el('div','stat-row');ctrl.appendChild(st);
+  ctrl.appendChild(el('div','note','Both networks are identical 3-plate diffractive stacks with the same training budget. The only difference: the nonlinear one places a saturable-absorber metasurface (an intensity-dependent filter) between plates. That single nonlinear element is the difference between "can\'t learn XOR" and "solves it."'));
+  const expl=el('div','card');expl.style.marginTop='12px';
+  expl.innerHTML=`<h3>Why depth needs it</h3><div class="desc" style="margin:0">
+    Compose two linear plates with free space: L₂ · P · L₁ · P is still one linear operator M. Training a 5-plate <em>linear</em> stack explores exactly the same function class as a 1-plate stack — it just wastes glass. A nonlinearity <span class="mono">σ(·)</span> breaks the collapse: <span class="mono">P·σ(L₂·P·σ(L₁·P))</span> is genuinely deeper. This is why <b>optical nonlinearity is the single biggest lever</b> in the field right now.</div>`;
+  ctrl.appendChild(expl);
+
+  const viz=el('div');
+  const lc=el('div','canvas-wrap');const lcv=el('canvas','viz');lcv.style.height='230px';const ll=el('div','cwlabel','test accuracy over training — nonlinear (cyan) vs linear (amber)');
+  lc.appendChild(lcv);lc.appendChild(ll);viz.appendChild(lc);
+  const samp=el('div');samp.style.display='grid';samp.style.gridTemplateColumns='1fr 1fr';samp.style.gap='12px';samp.style.marginTop='12px';
+  function cw(id,l){const w=el('div','canvas-wrap');const c=el('canvas','viz');c.id=id;const lb=el('div','cwlabel',l);w.appendChild(c);w.appendChild(lb);return w;}
+  samp.appendChild(cw('nlIn','an "even parity" example'));
+  samp.appendChild(cw('nlIn2','an "odd parity" example'));
+  viz.appendChild(samp);
+  viz.appendChild(el('div','legend','<span><span class="sw" style="background:#5ad1ff"></span>with optical nonlinearity</span><span><span class="sw" style="background:#ffcf6e"></span>purely linear stack</span><span>final gap = what the metasurface filter unlocks</span>'));
+  sp.appendChild(ctrl);sp.appendChild(viz);
+
+  const N=32;
+  let dsN, netLin, netNL, split, accL=[], accN=[], running=false, ep=0;
+  function reset(){
+    running=false;raceB.innerHTML='▶ Race both networks';
+    dsN=makeDataset(N,'parity');
+    netLin=D2NN(N,3,dsN.K,{dx:0.85,lam:0.5,z:38,nonlin:false});
+    netNL =D2NN(N,3,dsN.K,{dx:0.85,lam:0.5,z:38,nonlin:true});
+    const idx=[...dsN.X.keys()];let s=7;const rnd=()=>{s=(s*1664525+1013904223)&0x7fffffff;return s/0x7fffffff;};
+    for(let i=idx.length-1;i>0;i--){const j=Math.floor(rnd()*(i+1));[idx[i],idx[j]]=[idx[j],idx[i]];}
+    const nt=Math.floor(idx.length*0.25);split={test:idx.slice(0,nt),train:idx.slice(nt)};
+    accL=[];accN=[];ep=0;
+    // show examples
+    const same=dsN.X[dsN.y.indexOf(0)], opp=dsN.X[dsN.y.indexOf(1)];
+    blit(document.getElementById('nlIn'),renderField({createImageData:(w,h)=>new ImageData(w,h)},Float64Array.from(same),new Float64Array(N*N),N,'amp',1),N,260);
+    blit(document.getElementById('nlIn2'),renderField({createImageData:(w,h)=>new ImageData(w,h)},Float64Array.from(opp),new Float64Array(N*N),N,'amp',1),N,260);
+    draw();updateStat();
+  }
+  function epoch(net){const tr=split.train.slice();for(let i=tr.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[tr[i],tr[j]]=[tr[j],tr[i]];}
+    for(let b=0;b<tr.length;b+=16)net.trainBatch(dsN,tr.slice(b,b+16),0.05);return net.evaluate(dsN,split.test);}
+  function draw(){
+    const W=460,H=230;lcv.width=W;lcv.height=H;const c=lcv.getContext('2d');c.fillStyle='#02030a';c.fillRect(0,0,W,H);
+    c.strokeStyle='rgba(255,255,255,.06)';['1.0','.75','.5','.25','0'].forEach((t,i)=>{const y=12+i*(H-24)/4;c.beginPath();c.moveTo(34,y);c.lineTo(W-8,y);c.stroke();c.fillStyle='#6b769e';c.font='10px monospace';c.fillText(t,8,y+3);});
+    c.strokeStyle='rgba(255,255,255,.18)';c.setLineDash([3,3]);const y50=12+2*(H-24)/4;c.beginPath();c.moveTo(34,y50);c.lineTo(W-8,y50);c.stroke();c.setLineDash([]);
+    const plot=(arr,col)=>{if(arr.length<2)return;c.strokeStyle=col;c.lineWidth=2.4;c.beginPath();arr.forEach((v,i)=>{const x=34+i/Math.max(1,arr.length-1)*(W-42);const y=H-12-v*(H-24);i?c.lineTo(x,y):c.moveTo(x,y);});c.stroke();};
+    plot(accL,'#ffcf6e');plot(accN,'#5ad1ff');
+  }
+  function updateStat(){st.innerHTML='';
+    const fl=accL.length?accL[accL.length-1]:0.5, fn=accN.length?accN[accN.length-1]:0.5;
+    [['epoch',ep],['linear acc',(fl*100).toFixed(0)+'%'],['nonlinear acc',(fn*100).toFixed(0)+'%'],['gap','+'+((fn-fl)*100).toFixed(0)+'pt']].forEach(s=>{
+      const d=el('div','stat');d.innerHTML=`<div class="n">${s[1]}</div><div class="l">${s[0]}</div>`;st.appendChild(d);});}
+  function loop(){if(!running)return;accL.push(epoch(netLin));accN.push(epoch(netNL));ep++;draw();updateStat();
+    if(ep>=140){running=false;raceB.innerHTML='▶ Race both networks';return;}requestAnimationFrame(loop);}
+  raceB.onclick=()=>{running=!running;raceB.innerHTML=running?'⏸ Pause':'▶ Race both networks';if(running)loop();};
+  resB.onclick=reset;
+  reset();
+}
+
+/* ============================================================================
+   MODULE 06 — Optical vs Digital Arena
+   ============================================================================ */
+function buildArena(root){
+  root.innerHTML=`
+  <div class="mhead">
+    <div class="ey">The trade study · why bother with light</div>
+    <h2>Optical vs. Digital Arena</h2>
+    <p>An all-optical classifier will not beat a GPU on accuracy or flexibility — its weights are literally frozen in glass. So why chase it? Because for the right job it wins on the two axes that increasingly matter most: <b>latency</b> and <b>energy</b>. Here's the honest scorecard, plus where each paradigm actually belongs.</p>
+  </div>`;
+  // race animation
+  const raceCard=el('div','card');
+  raceCard.innerHTML=`<h3>A single inference — photon vs. electron <span class="tagn">to scale in latency, not distance</span></h3>
+    <div class="desc">The optical network finishes in the time light crosses the device (~picoseconds). The digital network must fetch weights, multiply-accumulate millions of times, and move data across memory — nanoseconds to microseconds.</div>`;
+  const raceCv=el('canvas','viz');raceCv.style.height='120px';raceCard.appendChild(raceCv);
+  const runRace=el('button','btn primary','▶ Run one inference');runRace.style.marginTop='10px';raceCard.appendChild(runRace);
+  root.appendChild(raceCard);
+
+  const barsCard=el('div','card');barsCard.style.marginTop='18px';
+  barsCard.innerHTML=`<h3>Relative performance (log scale, higher = better)</h3>`;
+  const bars=el('div','bars');barsCard.appendChild(bars);
+  const metrics=[
+    ['Latency','#5ad1ff',99,42],
+    ['Energy/op','#5ad1ff',97,55],
+    ['Throughput','#5ad1ff',95,70],
+    ['Accuracy','#ffcf6e',72,98],
+    ['Flexibility','#ffcf6e',18,99],
+    ['Nonlinearity','#ffcf6e',35,99],
+  ];
+  metrics.forEach(m=>{
+    const row=el('div');row.style.marginBottom='10px';
+    row.innerHTML=`<div class="mono tiny" style="color:var(--dim);margin-bottom:4px">${m[0]}</div>
+      <div class="bar"><span class="name" style="color:var(--acc)">optical</span><span class="track"><span class="fill" style="width:${m[2]}%;background:linear-gradient(90deg,#5ad1ff,#b388ff)"></span></span><span class="val">${m[2]}</span></div>
+      <div class="bar"><span class="name" style="color:var(--warm)">digital</span><span class="track"><span class="fill" style="width:${m[3]}%;background:linear-gradient(90deg,#ffcf6e,#ff6ec7)"></span></span><span class="val">${m[3]}</span></div>`;
+    bars.appendChild(row);
+  });
+  root.appendChild(barsCard);
+
+  const tblCard=el('div','card');tblCard.style.marginTop='18px';
+  tblCard.innerHTML=`<h3>The honest scorecard</h3>`;
+  const t=el('table','cmp');
+  t.innerHTML=`<tr><th>Property</th><th>Diffractive optical</th><th>Digital (GPU)</th></tr>
+    <tr><td>Compute clock</td><td class="optical">speed of light (fixed)</td><td class="digital">GHz clock, sequential</td></tr>
+    <tr><td>Energy per inference</td><td class="optical">~femtojoules (passive)</td><td class="digital">millijoules</td></tr>
+    <tr><td>Where the "weights" live</td><td class="optical">etched in the metasurface</td><td class="digital">DRAM / SRAM</td></tr>
+    <tr><td>Reprogrammable?</td><td class="optical">no (or slow, via SLM)</td><td class="digital">instantly</td></tr>
+    <tr><td>Nonlinearity</td><td class="optical">hard — the open problem</td><td class="digital">trivial (ReLU)</td></tr>
+    <tr><td>Best fit</td><td class="optical">front-end vision, sensing, comms</td><td class="digital">general-purpose training</td></tr>`;
+  tblCard.appendChild(t);
+  tblCard.appendChild(el('div','note','The likely future isn\'t optical <em>or</em> digital — it\'s a diffractive metasurface doing the first, cheapest, always-on layer of perception right at the camera (compressing and pre-classifying photons before any electronics wake up), handing a tiny distilled signal to a digital back-end. Optics as the retina, silicon as the cortex.'));
+  root.appendChild(tblCard);
+
+  // race animation logic
+  let raceT=0, racing=false;
+  function drawRace(){
+    const W=raceCv.offsetWidth||600,H=120;raceCv.width=W;raceCv.height=H;const c=raceCv.getContext('2d');
+    c.fillStyle='#02030a';c.fillRect(0,0,W,H);
+    const pad=90;
+    // tracks
+    c.fillStyle='#9aa6d0';c.font='12px monospace';c.fillText('optical',10,40);c.fillText('digital',10,88);
+    c.strokeStyle='var(--line)';c.strokeStyle='rgba(255,255,255,.1)';
+    [34,82].forEach(y=>{c.beginPath();c.moveTo(pad,y);c.lineTo(W-20,y);c.stroke();});
+    // optical finishes near-instant, digital slow
+    const op=Math.min(1,raceT/6), dg=Math.min(1,raceT/220);
+    const drawDot=(y,p,col)=>{const x=pad+p*(W-pad-30);
+      c.fillStyle=col;c.beginPath();c.arc(x,y,7,0,7);c.fill();
+      c.globalAlpha=.3;for(let k=1;k<6;k++){c.beginPath();c.arc(x-k*6,y,7-k,0,7);c.fill();}c.globalAlpha=1;
+      if(p>=1){c.fillStyle=col;c.font='bold 11px monospace';c.fillText('✓ done',x-10,y-12);}};
+    drawDot(34,op,'#5ad1ff');drawDot(82,dg,'#ffcf6e');
+    c.fillStyle='#6b769e';c.font='10px monospace';
+    if(op>=1)c.fillText('~2 ps',W-70,26);
+    if(dg>=1)c.fillText('~1 µs',W-70,74);
+    if(racing){raceT+=1.6;if(raceT<230)requestAnimationFrame(drawRace);else racing=false;}
+  }
+  runRace.onclick=()=>{raceT=0;racing=true;drawRace();};
+  drawRace();
+}
+</script>
+<script>
+/* footer */
+(function(){
+  const f=el('div','foot wrap');
+  f.innerHTML=`<div><b style="color:var(--ink)">DiffractLab</b> — computing with light, not electrons. Every diffraction pattern is a live solution of the scalar wave equation; the classifier is trained by back-propagating through free space. Zero dependencies, single HTML file.</div>
+  <div style="margin-top:10px">Built as a daily web app · July 6 2026 · inspired by the 2026 wave of metasurface all-optical AI. Educational tool — physics is faithful but simplified to run at interactive speed in a browser.</div>`;
+  document.body.appendChild(f);
+})();
+/* boot */
+selectModule('intro');
+</script>
+</body>
+</html>
