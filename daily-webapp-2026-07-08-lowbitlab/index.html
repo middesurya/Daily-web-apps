@@ -1,0 +1,1176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LowBitLab — Low-Precision Deep Learning &amp; Extreme Quantization Laboratory</title>
+<meta name="description" content="An interactive, zero-dependency laboratory for low-precision deep learning: FP8/FP4 number formats, weight quantization, GPTQ error feedback, BitNet 1.58-bit ternary nets, and FP4 training — all computed live in your browser.">
+<style>
+  :root{
+    --bg:#0a0b0e; --bg2:#101318; --panel:#13171f; --panel2:#1a2029; --line:#26303f;
+    --ink:#eef2f8; --mut:#8a96a8; --dim:#5a6678;
+    --acc:#ffb454; --acc2:#5ed1ff; --good:#46e6a0; --warn:#ffb454; --bad:#ff6b6b; --vio:#b78bff;
+    --mono:'SF Mono',ui-monospace,'JetBrains Mono',Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);
+    font-family:'Inter',system-ui,-apple-system,Segoe UI,Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+  a{color:var(--acc2);text-decoration:none}
+  a:hover{text-decoration:underline}
+  .wrap{max-width:1180px;margin:0 auto;padding:0 20px}
+  header.top{border-bottom:1px solid var(--line);background:linear-gradient(180deg,#0d0f14,#0a0b0e);
+    position:sticky;top:0;z-index:50;backdrop-filter:blur(6px)}
+  .brand{display:flex;align-items:center;gap:14px;padding:18px 0}
+  .logo{width:44px;height:44px;border-radius:11px;flex:0 0 auto;position:relative;
+    background:radial-gradient(circle at 30% 30%,#ffb454,#ff6b6b 75%);box-shadow:0 0 26px rgba(255,180,84,.35)}
+  .logo::after{content:"";position:absolute;inset:6px;border-radius:7px;border:2px solid rgba(10,11,14,.85);
+    background:repeating-linear-gradient(0deg,transparent,transparent 3px,rgba(10,11,14,.6) 3px,rgba(10,11,14,.6) 4px)}
+  .brand h1{font-size:20px;margin:0;letter-spacing:.2px}
+  .brand .sub{color:var(--mut);font-size:12.5px;margin-top:3px;max-width:760px;line-height:1.5}
+  .brand .badge{margin-left:auto;font-family:var(--mono);font-size:11px;color:var(--acc);
+    border:1px solid var(--line);padding:5px 10px;border-radius:20px;background:var(--panel);white-space:nowrap}
+  nav.tabs{display:flex;gap:4px;overflow-x:auto;padding:6px 0 0;border-top:1px solid var(--line)}
+  nav.tabs button{flex:0 0 auto;background:none;border:none;color:var(--mut);font-family:var(--mono);
+    font-size:12.5px;padding:11px 14px;cursor:pointer;border-bottom:2px solid transparent;white-space:nowrap;transition:.15s}
+  nav.tabs button:hover{color:var(--ink)}
+  nav.tabs button.active{color:var(--ink);border-bottom-color:var(--acc)}
+  nav.tabs button .n{color:var(--dim);margin-right:7px}
+  main{padding:26px 0 90px}
+  .panel{display:none;animation:fade .35s ease}
+  .panel.active{display:block}
+  @keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+  .hd{margin-bottom:18px}
+  .hd h2{font-size:23px;margin:0 0 6px}
+  .hd p{color:var(--mut);margin:0;font-size:14px;line-height:1.65;max-width:820px}
+  .hd p b{color:var(--ink)}
+  .grid{display:grid;gap:16px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
+  .card h3{margin:0 0 4px;font-size:14px;letter-spacing:.3px}
+  .card h3 .t{color:var(--dim);font-family:var(--mono);font-weight:400;font-size:11px;margin-left:8px}
+  .card .desc{color:var(--mut);font-size:12.5px;line-height:1.6;margin:0 0 14px}
+  .ctrls{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-end}
+  .ctrl{display:flex;flex-direction:column;gap:6px;min-width:140px}
+  .ctrl label{font-size:11px;color:var(--mut);font-family:var(--mono);display:flex;justify-content:space-between;gap:8px}
+  .ctrl label b{color:var(--acc);font-weight:600}
+  input[type=range]{-webkit-appearance:none;width:100%;height:4px;border-radius:3px;background:var(--line);outline:none}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:15px;height:15px;border-radius:50%;
+    background:var(--acc);cursor:pointer;box-shadow:0 0 8px rgba(255,180,84,.5)}
+  input[type=range]::-moz-range-thumb{width:15px;height:15px;border:none;border-radius:50%;background:var(--acc);cursor:pointer}
+  select,input[type=text]{background:var(--bg2);border:1px solid var(--line);color:var(--ink);
+    border-radius:8px;padding:8px 10px;font-family:var(--mono);font-size:12px}
+  button.btn{background:var(--panel2);border:1px solid var(--line);color:var(--ink);border-radius:9px;
+    padding:9px 15px;font-family:var(--mono);font-size:12px;cursor:pointer;transition:.15s}
+  button.btn:hover{border-color:var(--acc);color:#fff}
+  button.btn.primary{background:linear-gradient(180deg,#b9803a,#8a5e28);border-color:#d99a45}
+  button.btn.primary:hover{background:linear-gradient(180deg,#d1913f,#a06e2e)}
+  button.btn:disabled{opacity:.4;cursor:not-allowed}
+  button.btn.tog.on{background:rgba(94,209,255,.16);border-color:var(--acc2);color:#cfeeff}
+  canvas{display:block;max-width:100%;border-radius:8px;background:var(--bg2)}
+  .stats{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+  .stat{background:var(--bg2);border:1px solid var(--line);border-radius:9px;padding:9px 13px;min-width:100px;flex:1}
+  .stat .k{font-size:10.5px;color:var(--dim);font-family:var(--mono);text-transform:uppercase;letter-spacing:.5px}
+  .stat .v{font-size:18px;font-family:var(--mono);margin-top:3px}
+  .v.good{color:var(--good)} .v.warn{color:var(--warn)} .v.bad{color:var(--bad)} .v.acc{color:var(--acc)} .v.cy{color:var(--acc2)} .v.vio{color:var(--vio)}
+  .two{grid-template-columns:1fr 1fr}
+  .side{grid-template-columns:330px 1fr}
+  .side2{grid-template-columns:1fr 360px}
+  @media(max-width:860px){.two,.side,.side2{grid-template-columns:1fr}}
+  .note{font-size:12.5px;color:var(--mut);line-height:1.65;background:var(--bg2);border-left:3px solid var(--acc);
+    border-radius:0 8px 8px 0;padding:12px 14px;margin-top:14px}
+  .note b{color:var(--ink)}
+  .legend{display:flex;gap:14px;flex-wrap:wrap;font-family:var(--mono);font-size:11px;color:var(--mut);margin-top:10px}
+  .legend i{width:11px;height:11px;border-radius:3px;display:inline-block;margin-right:5px;vertical-align:-1px}
+  footer{border-top:1px solid var(--line);color:var(--dim);font-size:12px;padding:26px 0;text-align:center;font-family:var(--mono);line-height:1.8}
+  .pill{display:inline-block;font-family:var(--mono);font-size:10.5px;padding:2px 8px;border-radius:20px;
+    border:1px solid var(--line);color:var(--mut);margin:0 5px 5px 0}
+  .banner{font-family:var(--mono);font-size:12px;color:var(--warn);margin-top:10px;min-height:16px}
+  /* bit field */
+  .bits{display:flex;flex-wrap:wrap;gap:3px;font-family:var(--mono);font-size:12px;margin-top:6px}
+  .bit{width:22px;height:30px;display:flex;align-items:center;justify-content:center;border-radius:5px;border:1px solid var(--line);background:var(--bg2)}
+  .bit.s{background:rgba(255,107,107,.22);border-color:var(--bad)}
+  .bit.e{background:rgba(255,180,84,.20);border-color:var(--acc)}
+  .bit.m{background:rgba(94,209,255,.18);border-color:var(--acc2)}
+  .fmtbtns{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+  .fmtbtns button{font-family:var(--mono);font-size:11.5px;padding:7px 11px;border-radius:8px;border:1px solid var(--line);background:var(--bg2);color:var(--mut);cursor:pointer;transition:.12s}
+  .fmtbtns button:hover{color:var(--ink);border-color:var(--acc)}
+  .fmtbtns button.active{background:rgba(255,180,84,.15);border-color:var(--acc);color:var(--acc)}
+  table.mini{width:100%;border-collapse:collapse;font-family:var(--mono);font-size:11.5px;margin-top:6px}
+  table.mini th,table.mini td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}
+  table.mini th{color:var(--dim);font-weight:500;text-transform:uppercase;font-size:10px;letter-spacing:.4px}
+  table.mini td.num{text-align:right;color:var(--ink)}
+  .kbd{font-family:var(--mono);background:var(--bg2);border:1px solid var(--line);border-radius:5px;padding:1px 6px;font-size:11px;color:var(--acc)}
+  .flexrow{display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start}
+  .grow{flex:1;min-width:280px}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <div class="brand">
+      <div class="logo"></div>
+      <div>
+        <h1>LowBitLab</h1>
+        <div class="sub">An interactive laboratory for <b>low-precision deep learning</b> — number formats (FP8·FP4·INT4), weight quantization, GPTQ error feedback, BitNet 1.58-bit ternary nets &amp; FP4 training. Every number is quantized and every model trains <b>live in your browser</b>.</div>
+      </div>
+      <div class="badge">no deps · real compute</div>
+    </div>
+    <nav class="tabs" id="tabs">
+      <button data-tab="intro" class="active"><span class="n">00</span>Overview</button>
+      <button data-tab="formats"><span class="n">01</span>Number Formats</button>
+      <button data-tab="wquant"><span class="n">02</span>Weight Quantization</button>
+      <button data-tab="gptq"><span class="n">03</span>GPTQ</button>
+      <button data-tab="bitnet"><span class="n">04</span>BitNet 1.58</button>
+      <button data-tab="fp4train"><span class="n">05</span>FP4 Training</button>
+      <button data-tab="arena"><span class="n">06</span>Bits↔Quality Arena</button>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+
+<!-- ============ OVERVIEW ============ -->
+<section class="panel active" id="tab-intro">
+  <div class="hd">
+    <h2>The whole game of AI is now being played in fewer bits</h2>
+    <p>Frontier models are memory-bound and power-bound. The response, across every Bay-Area lab and all over ML-X in 2026, has been to shrink the numbers: <b>FP8</b> training is standard, <b>NVFP4 / MXFP4</b> pushes <i>training itself</i> into 4-bit on Blackwell, and Microsoft's <b>BitNet b1.58</b> shows a usable LLM whose every weight is just <b>{−1, 0, +1}</b> — 1.58 bits. This lab rebuilds the core techniques from scratch, small enough that you can watch the arithmetic happen.</p>
+  </div>
+
+  <div class="grid two">
+    <div class="card">
+      <h3>Why fewer bits <span class="t">the pressure</span></h3>
+      <p class="desc">A 70B model in FP16 needs ~140&nbsp;GB just to <i>store</i>. Halving the bit-width halves the memory <i>and</i> the bytes moved per token — and inference is dominated by memory bandwidth, not math. Quantization is the single highest-leverage lever for making big models fit, run fast, and run cheap. The cost is precision, and the whole art is spending it where it matters.</p>
+      <div class="legend">
+        <span><i style="background:var(--bad)"></i>sign</span>
+        <span><i style="background:var(--acc)"></i>exponent (range)</span>
+        <span><i style="background:var(--acc2)"></i>mantissa (precision)</span>
+      </div>
+    </div>
+    <div class="card">
+      <h3>The six modules <span class="t">a curriculum</span></h3>
+      <p class="desc">Each builds on the last — from the anatomy of a single number up to training a network end-to-end in 4 bits.</p>
+      <table class="mini">
+        <tr><th>#</th><th>Module</th><th>What you do</th></tr>
+        <tr><td>01</td><td>Number Formats</td><td>Dissect FP32→FP4 bit-by-bit; watch rounding error</td></tr>
+        <tr><td>02</td><td>Weight Quantization</td><td>Quantize a real weight matrix; meet the outlier problem</td></tr>
+        <tr><td>03</td><td>GPTQ</td><td>Error-feedback rounding that beats round-to-nearest</td></tr>
+        <tr><td>04</td><td>BitNet 1.58</td><td>Train a ternary {−1,0,1} classifier that still works</td></tr>
+        <tr><td>05</td><td>FP4 Training</td><td>Train <i>in</i> 4 bits; rescue it with stochastic rounding</td></tr>
+        <tr><td>06</td><td>Bits↔Quality</td><td>Sweep the whole frontier; pick a memory budget</td></tr>
+      </table>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:16px">
+    <h3>Everything here is real computation <span class="t">verified live</span></h3>
+    <p class="desc">No pre-baked numbers. Formats are quantized with a from-scratch floating-point rounder; GPTQ inverts a real calibration Hessian; the BitNet and FP4 networks run a hand-written MLP with manual backprop and straight-through estimators, training in your browser on animation frames. Open any module and hit <span class="kbd">Run</span>.</p>
+    <div style="margin-top:10px">
+      <span class="pill">from-scratch FP rounder</span>
+      <span class="pill">symmetric / asymmetric INT</span>
+      <span class="pill">per-channel · per-block (MX)</span>
+      <span class="pill">GPTQ / OBS error feedback</span>
+      <span class="pill">absmean ternary (BitNet)</span>
+      <span class="pill">straight-through estimator</span>
+      <span class="pill">stochastic rounding</span>
+      <span class="pill">manual autograd MLP</span>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 01 NUMBER FORMATS ============ -->
+<section class="panel" id="tab-formats">
+  <div class="hd">
+    <h2>01 · The anatomy of a low-precision number</h2>
+    <p>Every format is a budget split between <b>range</b> (exponent bits) and <b>precision</b> (mantissa bits). Pick a format, type a value, and watch it get squeezed onto the nearest representable grid point — with the exact bit pattern and the rounding error it costs.</p>
+  </div>
+
+  <div class="grid side">
+    <div class="card">
+      <h3>Pick a format</h3>
+      <div class="fmtbtns" id="fmtBtns"></div>
+      <div class="ctrl" style="margin-bottom:12px">
+        <label>value to encode <b id="valLab">0.7500</b></label>
+        <input type="range" id="valSlider" min="-8" max="8" step="0.01" value="0.75">
+      </div>
+      <div class="ctrl">
+        <label>… or type it</label>
+        <input type="text" id="valText" value="0.75" style="width:100%">
+      </div>
+      <div class="note" id="fmtNote"></div>
+    </div>
+    <div class="card">
+      <h3>Bit pattern <span class="t" id="fmtName"></span></h3>
+      <div class="bits" id="bitField"></div>
+      <div class="stats" id="fmtStats"></div>
+      <h3 style="margin-top:18px">Representable value grid <span class="t">the number line is discrete</span></h3>
+      <p class="desc" style="margin-bottom:8px">Every mark is a value this format can store exactly. Your value snaps to the nearest one. Notice how the grid <i>stretches</i> as magnitude grows — floats are dense near zero and sparse far away.</p>
+      <canvas id="gridCanvas" width="820" height="150"></canvas>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:16px">
+    <h3>Format cheat-sheet <span class="t">what the frontier actually uses</span></h3>
+    <div style="overflow-x:auto">
+    <table class="mini" id="fmtTable"></table>
+    </div>
+    <div class="note">The dynamic-range / precision trade-off is why <b>BF16</b> beat FP16 for training (same 8 exponent bits as FP32 → no gradient underflow) and why <b>FP8-E5M2</b> is used for gradients (range) while <b>E4M3</b> is used for weights/activations (precision). At 4 bits, <b>E2M1</b> keeps a shred of dynamic range that INT4 lacks — which is exactly why MXFP4 pairs it with a shared per-block scale.</div>
+  </div>
+</section>
+
+<!-- ============ 02 WEIGHT QUANTIZATION ============ -->
+<section class="panel" id="tab-wquant">
+  <div class="hd">
+    <h2>02 · Quantizing a real weight matrix</h2>
+    <p>Round-to-nearest (RTN) is the baseline everyone starts with: pick a <b>scale</b>, snap every weight to the integer grid, store the ints. The scale is set by the largest magnitude — so a few <b>outliers</b> can blow up the step size and wreck everyone else. This is the problem AWQ, SmoothQuant and per-channel scaling exist to solve.</p>
+  </div>
+
+  <div class="grid side">
+    <div class="card">
+      <h3>Controls</h3>
+      <div class="ctrl" style="margin-bottom:12px">
+        <label>bit-width <b id="wqBitsLab">4-bit</b></label>
+        <input type="range" id="wqBits" min="2" max="8" step="1" value="4">
+      </div>
+      <div class="ctrl" style="margin-bottom:12px">
+        <label>weight distribution</label>
+        <select id="wqDist">
+          <option value="gauss">Gaussian (well-behaved)</option>
+          <option value="heavy" selected>Heavy-tailed (realistic)</option>
+          <option value="outlier">Gaussian + rare outliers</option>
+        </select>
+      </div>
+      <div class="ctrl" style="margin-bottom:12px">
+        <label>scheme</label>
+        <select id="wqScheme">
+          <option value="sym">Symmetric (signed int)</option>
+          <option value="asym">Asymmetric (zero-point)</option>
+        </select>
+      </div>
+      <div class="ctrl" style="margin-bottom:14px">
+        <label>granularity</label>
+        <select id="wqGran">
+          <option value="tensor">Per-tensor (one scale)</option>
+          <option value="channel">Per-channel (row scales)</option>
+          <option value="block">Per-block MX (group=8)</option>
+        </select>
+      </div>
+      <button class="btn" id="wqResample">↻ Resample weights</button>
+      <div class="note" id="wqNote"></div>
+    </div>
+    <div class="card">
+      <h3>Weight histogram &amp; quantization grid</h3>
+      <p class="desc" style="margin-bottom:8px">Blue bars = the real weight distribution. Amber lines = the discrete levels this scheme can represent. Where levels are sparse under the bulk of the mass, error is high.</p>
+      <canvas id="wqHist" width="820" height="240"></canvas>
+      <h3 style="margin-top:16px">Error map <span class="t">|w − ŵ| per weight</span></h3>
+      <canvas id="wqErr" width="820" height="120"></canvas>
+      <div class="stats" id="wqStats"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 03 GPTQ ============ -->
+<section class="panel" id="tab-gptq">
+  <div class="hd">
+    <h2>03 · GPTQ — rounding with a memory</h2>
+    <p>RTN quantizes each weight independently. <b>GPTQ</b> (and its ancestor Optimal Brain Surgeon) asks a smarter question: <i>what does the layer actually compute?</i> It quantizes weights one at a time and, after each, <b>compensates the rounding error by nudging the not-yet-quantized weights</b> — using a calibration Hessian <span class="kbd">H = XXᵀ</span> to know which nudges preserve the output. Same bit-width, dramatically lower output error.</p>
+  </div>
+
+  <div class="grid side">
+    <div class="card">
+      <h3>Controls</h3>
+      <div class="ctrl" style="margin-bottom:12px">
+        <label>bit-width <b id="gqBitsLab">3-bit</b></label>
+        <input type="range" id="gqBits" min="2" max="5" step="1" value="3">
+      </div>
+      <div class="ctrl" style="margin-bottom:12px">
+        <label>layer shape</label>
+        <select id="gqShape">
+          <option value="12x20" selected>12 out × 20 in</option>
+          <option value="16x32">16 out × 32 in</option>
+          <option value="8x16">8 out × 16 in</option>
+        </select>
+      </div>
+      <div class="ctrl" style="margin-bottom:12px">
+        <label>calibration correlation <b id="gqCorrLab">0.60</b></label>
+        <input type="range" id="gqCorr" min="0" max="0.9" step="0.05" value="0.6">
+      </div>
+      <div class="ctrl" style="margin-bottom:14px">
+        <label>Hessian damping <b id="gqDampLab">1.0%</b></label>
+        <input type="range" id="gqDamp" min="0.1" max="5" step="0.1" value="1">
+      </div>
+      <button class="btn primary" id="gqRun">▶ Quantize (RTN vs GPTQ)</button>
+      <div class="note">The Hessian <b>XXᵀ</b> captures how input features co-vary. When features are correlated, GPTQ has room to route error into directions the layer barely sees. Crank <b>correlation</b> up and watch its advantage grow.</div>
+    </div>
+    <div class="card">
+      <h3>Per-output layer error <span class="t">‖Wx − Ŵx‖² on held-out inputs</span></h3>
+      <p class="desc" style="margin-bottom:8px">Each pair of bars is one output neuron: what its activation error would be under naïve RTN vs GPTQ, measured on fresh calibration inputs.</p>
+      <canvas id="gqBars" width="820" height="260"></canvas>
+      <div class="stats" id="gqStats"></div>
+      <div class="banner" id="gqBanner"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 04 BITNET ============ -->
+<section class="panel" id="tab-bitnet">
+  <div class="hd">
+    <h2>04 · BitNet b1.58 — a network of {−1, 0, +1}</h2>
+    <p>The provocative 2024–26 result: you don't need to <i>quantize a trained net</i> — you can <b>train ternary from the start</b>. BitNet replaces every weight with a value in {−1,0,+1} and a single per-tensor scale (absmean), using a straight-through estimator so gradients still flow. log₂(3) ≈ <b>1.58 bits</b> per weight, and matrix multiplies become add/subtract. Train one here on a real 2-D task and watch the decision boundary hold.</p>
+  </div>
+
+  <div class="grid side2">
+    <div class="card">
+      <h3>Decision boundary <span class="t" id="bnMode">full precision</span></h3>
+      <canvas id="bnCanvas" width="520" height="400"></canvas>
+      <div class="legend">
+        <span><i style="background:#ff6b6b"></i>class A</span>
+        <span><i style="background:#5ed1ff"></i>class B</span>
+        <span><i style="background:var(--acc)"></i>class C</span>
+        <span>shaded = model's prediction region</span>
+      </div>
+    </div>
+    <div class="card">
+      <h3>Controls</h3>
+      <div class="ctrl" style="margin-bottom:12px">
+        <label>dataset</label>
+        <select id="bnData">
+          <option value="spiral" selected>3-arm spiral</option>
+          <option value="moons">two moons</option>
+          <option value="circles">concentric rings</option>
+        </select>
+      </div>
+      <div class="ctrl" style="margin-bottom:12px">
+        <label>weight precision</label>
+        <select id="bnPrec">
+          <option value="fp32" selected>FP32 (full)</option>
+          <option value="ternary">Ternary 1.58-bit (BitNet)</option>
+          <option value="binary">Binary 1-bit</option>
+          <option value="int4">INT4</option>
+        </select>
+      </div>
+      <div class="ctrl" style="margin-bottom:14px">
+        <label>hidden width <b id="bnWidLab">24</b></label>
+        <input type="range" id="bnWid" min="8" max="48" step="4" value="24">
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+        <button class="btn primary" id="bnRun">▶ Train</button>
+        <button class="btn" id="bnStop" disabled>■ Stop</button>
+        <button class="btn" id="bnReset">↻ Reset</button>
+      </div>
+      <div class="stats" id="bnStats"></div>
+      <div class="banner" id="bnBanner"></div>
+      <canvas id="bnLoss" width="360" height="120" style="margin-top:12px"></canvas>
+      <div class="note">Quantization-aware training (QAT): the forward pass uses the ternary weights, but the backward pass pretends the rounding was the identity (the <b>straight-through estimator</b>). The full-precision "latent" weights keep accumulating gradient so training can still move.</div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 05 FP4 TRAINING ============ -->
+<section class="panel" id="tab-fp4train">
+  <div class="hd">
+    <h2>05 · Training <i>in</i> 4 bits</h2>
+    <p>The 2026 frontier isn't just quantizing for inference — it's running the <b>forward and backward passes themselves</b> in FP8/FP4 to cut training cost. Naïvely it fails: at 4 bits, round-to-nearest systematically loses tiny gradient updates and the net stalls. The two rescues that make it converge — <b>stochastic rounding</b> (round up/down in proportion, so small updates survive in expectation) and <b>FP32 master weights</b> (mixed precision: keep a full-precision accumulator, quantize only for compute) — are toggles here. Watch FP4 stall, then rescue it.</p>
+  </div>
+
+  <div class="grid side2">
+    <div class="card">
+      <h3>Training loss <span class="t">FP32 reference vs low-precision</span></h3>
+      <canvas id="fpLoss" width="520" height="330"></canvas>
+      <div class="legend">
+        <span><i style="background:var(--dim)"></i>FP32 reference</span>
+        <span><i style="background:var(--acc)"></i>your low-precision run</span>
+      </div>
+      <div class="stats" id="fpStats"></div>
+      <div class="banner" id="fpBanner"></div>
+    </div>
+    <div class="card">
+      <h3>Controls</h3>
+      <div class="ctrl" style="margin-bottom:12px">
+        <label>compute format</label>
+        <select id="fpFmt">
+          <option value="fp8e4m3">FP8 E4M3</option>
+          <option value="fp4e2m1" selected>FP4 E2M1</option>
+          <option value="int4">INT4</option>
+        </select>
+      </div>
+      <p class="desc" style="margin:0 0 8px">The low-precision run keeps its weights <b>on the grid</b> with a fixed per-channel scale — a real low-bit accumulator, no hidden FP32. Two independent rescues:</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
+        <button class="btn tog" id="fpSR">stochastic rounding</button>
+        <button class="btn tog" id="fpMaster">FP32 master weights</button>
+      </div>
+      <div class="ctrl" style="margin-bottom:14px">
+        <label>learning rate <b id="fpLrLab">0.05</b></label>
+        <input type="range" id="fpLr" min="0.02" max="0.2" step="0.01" value="0.05">
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+        <button class="btn primary" id="fpRun">▶ Train (both)</button>
+        <button class="btn" id="fpStop" disabled>■ Stop</button>
+      </div>
+      <div class="note">Start with <b>FP4, both off</b> and hit Train: the amber curve flattens above the reference — precision starvation, because every small update <span class="kbd">lr·∇</span> is smaller than the 4-bit step and rounds away to nothing. Then turn on <b>stochastic rounding</b> (round up/down in proportion, so updates survive in expectation) <i>or</i> <b>FP32 master weights</b> (mixed precision: quantize only for the forward, accumulate updates in full precision) — either one re-converges toward FP32. Switch to FP8 and the same failure is far milder — the coarser the format, the more updates vanish.</div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 06 ARENA ============ -->
+<section class="panel" id="tab-arena">
+  <div class="hd">
+    <h2>06 · The bits ↔ quality frontier</h2>
+    <p>Every technique in this lab is a point on one curve: <b>bits per weight</b> vs <b>how much quality you keep</b>. Here we take one trained network and sweep it across formats, measuring real accuracy, memory footprint and theoretical speed-up. Then set a <b>memory budget</b> and see the best config that fits.</p>
+  </div>
+
+  <div class="grid side">
+    <div class="card">
+      <h3>Controls</h3>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
+        <button class="btn primary" id="arRun">▶ Train &amp; sweep</button>
+        <button class="btn" id="arStop" disabled>■ Stop</button>
+      </div>
+      <div class="ctrl" style="margin-bottom:12px">
+        <label>reference model size <b id="arSizeLab">1.0 B</b></label>
+        <input type="range" id="arSize" min="0.1" max="70" step="0.1" value="1">
+      </div>
+      <div class="ctrl" style="margin-bottom:14px">
+        <label>memory budget <b id="arBudLab">— GB</b></label>
+        <input type="range" id="arBud" min="1" max="140" step="1" value="20">
+      </div>
+      <div class="stats" id="arPick"></div>
+      <div class="note">Accuracy comes from actually quantizing the trained classifier at each precision and re-measuring on a held-out set. Memory &amp; speed-up scale that to your chosen model size. The dashed line is your budget; the highlighted point is the best config that fits under it.</div>
+    </div>
+    <div class="card">
+      <h3>Frontier <span class="t">accuracy retained vs bits per weight</span></h3>
+      <canvas id="arFront" width="820" height="300"></canvas>
+      <div style="overflow-x:auto">
+      <table class="mini" id="arTable"></table>
+      </div>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  LowBitLab · single index.html · vanilla JS · Canvas 2D · 0 dependencies · every number quantized for real<br>
+  Part of a daily web-app series · built 2026-07-08 · MIT License
+</footer>
+
+<script>
+"use strict";
+/* ============================================================
+   LowBitLab — shared numeric core
+   ============================================================ */
+
+// ---- seeded RNG (mulberry32) ----
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function makeGauss(rng){let has=false,val=0;return function(){if(has){has=false;return val;}let u=0,v=0,s=0;do{u=rng()*2-1;v=rng()*2-1;s=u*u+v*v;}while(s>=1||s===0);const m=Math.sqrt(-2*Math.log(s)/s);val=v*m;has=true;return u*m;};}
+
+// ---- floating-point format quantizer (round to nearest even-ish) ----
+// Generic IEEE-style: 1 sign bit, eBits exponent, mBits mantissa.
+function fpMax(eBits,mBits){const bias=(1<<(eBits-1))-1;const emax=bias;return (2-Math.pow(2,-mBits))*Math.pow(2,emax);}
+function fpMinPos(eBits,mBits){const bias=(1<<(eBits-1))-1;const emin=1-bias;return Math.pow(2,emin-mBits);} // smallest subnormal
+function quantFloat(x,eBits,mBits){
+  if(x===0||!isFinite(x))return 0;
+  const sign=x<0?-1:1; let ax=Math.abs(x);
+  const bias=(1<<(eBits-1))-1, emax=bias, emin=1-bias;
+  const maxN=fpMax(eBits,mBits);
+  if(ax>=maxN)return sign*maxN; // saturate
+  let e=Math.floor(Math.log2(ax));
+  if(e<emin){ // subnormal
+    const step=Math.pow(2,emin-mBits);
+    let q=Math.round(ax/step)*step;
+    return sign*q;
+  }
+  if(e>emax)e=emax;
+  const step=Math.pow(2,e-mBits);
+  let q=Math.round(ax/step)*step;
+  if(q>=maxN)q=maxN;
+  return sign*q;
+}
+// stochastic rounding variant for floats
+function quantFloatSR(x,eBits,mBits,rng){
+  if(x===0||!isFinite(x))return 0;
+  const sign=x<0?-1:1; let ax=Math.abs(x);
+  const bias=(1<<(eBits-1))-1, emax=bias, emin=1-bias;
+  const maxN=fpMax(eBits,mBits);
+  if(ax>=maxN)return sign*maxN;
+  let e=Math.floor(Math.log2(ax));
+  let step;
+  if(e<emin){step=Math.pow(2,emin-mBits);}
+  else{if(e>emax)e=emax;step=Math.pow(2,e-mBits);}
+  const lo=Math.floor(ax/step)*step;
+  const frac=(ax-lo)/step;
+  let q=(rng()<frac)?lo+step:lo;
+  if(q>=maxN)q=maxN;
+  return sign*q;
+}
+// enumerate representable positive values (for grid display, small formats)
+function enumFloat(eBits,mBits){
+  const bias=(1<<(eBits-1))-1, emax=bias, emin=1-bias, M=1<<mBits;
+  const out=[0];
+  for(let mm=1;mm<M;mm++){out.push(mm/M*Math.pow(2,emin));} // subnormals
+  for(let e=emin;e<=emax;e++){for(let mm=0;mm<M;mm++){out.push((1+mm/M)*Math.pow(2,e));}}
+  return Array.from(new Set(out)).sort((a,b)=>a-b);
+}
+
+// ---- integer quantizers ----
+function intQmax(bits){return (1<<(bits-1))-1;} // signed symmetric range [-2^(b-1)+1 .. 2^(b-1)-1] usable
+function quantIntSym(x,scale,bits){const q=Math.max(-intQmax(bits),Math.min(intQmax(bits),Math.round(x/scale)));return q*scale;}
+function quantIntAsym(x,scale,zp,bits){const qmin=0,qmax=(1<<bits)-1;let q=Math.round(x/scale)+zp;q=Math.max(qmin,Math.min(qmax,q));return (q-zp)*scale;}
+
+// ---- ternary / binary (BitNet absmean) ----
+function absmean(arr){let s=0;for(let i=0;i<arr.length;i++)s+=Math.abs(arr[i]);return s/Math.max(1,arr.length);}
+function ternarize(w,scale){const q=Math.max(-1,Math.min(1,Math.round(w/scale)));return q*scale;}
+function binarize(w,scale){return (w>=0?1:-1)*scale;}
+
+// ---- format registry ----
+const FORMATS=[
+  {id:'fp32',name:'FP32',kind:'float',e:8,m:23,bits:32,use:'baseline'},
+  {id:'bf16',name:'BF16',kind:'float',e:8,m:7,bits:16,use:'training (range)'},
+  {id:'fp16',name:'FP16',kind:'float',e:5,m:10,bits:16,use:'inference'},
+  {id:'fp8e4m3',name:'FP8 E4M3',kind:'float',e:4,m:3,bits:8,use:'weights/acts'},
+  {id:'fp8e5m2',name:'FP8 E5M2',kind:'float',e:5,m:2,bits:8,use:'gradients'},
+  {id:'fp4e2m1',name:'FP4 E2M1',kind:'float',e:2,m:1,bits:4,use:'MXFP4 element'},
+  {id:'int8',name:'INT8',kind:'int',bits:8,use:'classic PTQ'},
+  {id:'int4',name:'INT4',kind:'int',bits:4,use:'aggressive PTQ'},
+  {id:'tern',name:'Ternary',kind:'tern',bits:1.58,use:'BitNet b1.58'},
+];
+function fmtById(id){return FORMATS.find(f=>f.id===id);}
+
+// ---- tiny MLP engine (manual backprop) ----
+// architecture: [in, H, H, out], tanh hidden, softmax out, CE loss.
+function randMat(r,c,g,s){const m=new Float64Array(r*c);for(let i=0;i<r*c;i++)m[i]=g()*s;return {r,c,d:m};}
+function makeMLP(nin,H,nout,g){
+  return {
+    nin,H,nout,
+    W1:randMat(H,nin,g,Math.sqrt(2/nin)), b1:new Float64Array(H),
+    W2:randMat(H,H,g,Math.sqrt(2/H)),    b2:new Float64Array(H),
+    W3:randMat(nout,H,g,Math.sqrt(2/H)), b3:new Float64Array(nout),
+  };
+}
+function matvec(M,x,out){for(let i=0;i<M.r;i++){let s=0;const base=i*M.c;for(let j=0;j<M.c;j++)s+=M.d[base+j]*x[j];out[i]=s;}}
+// forward with optional weight-quant fn qf(matrix)->quantized copy, and act-quant qa(vec)->vec
+function mlpForward(net,x,qf,qa){
+  const W1=qf?qf(net.W1):net.W1, W2=qf?qf(net.W2):net.W2, W3=qf?qf(net.W3):net.W3;
+  let a0=qa?qa(x):x;
+  const z1=new Float64Array(net.H); matvec(W1,a0,z1); for(let i=0;i<net.H;i++)z1[i]=Math.tanh(z1[i]+net.b1[i]);
+  const a1=qa?qa(z1):z1;
+  const z2=new Float64Array(net.H); matvec(W2,a1,z2); for(let i=0;i<net.H;i++)z2[i]=Math.tanh(z2[i]+net.b2[i]);
+  const a2=qa?qa(z2):z2;
+  const z3=new Float64Array(net.nout); matvec(W3,a2,z3); for(let i=0;i<net.nout;i++)z3[i]+=net.b3[i];
+  // softmax
+  let mx=-1e9;for(let i=0;i<net.nout;i++)if(z3[i]>mx)mx=z3[i];
+  let sum=0;const p=new Float64Array(net.nout);for(let i=0;i<net.nout;i++){p[i]=Math.exp(z3[i]-mx);sum+=p[i];}
+  for(let i=0;i<net.nout;i++)p[i]/=sum;
+  return {a0,z1,z2,a1,a2,p,W1,W2,W3};
+}
+// compute gradients over a minibatch; qf/qa are fake-quant hooks (STE for QAT).
+function mlpGrads(net,X,Y,qf,qa){
+  const H=net.H,nout=net.nout,nin=net.nin;
+  const gW1=new Float64Array(H*nin),gb1=new Float64Array(H);
+  const gW2=new Float64Array(H*H),gb2=new Float64Array(H);
+  const gW3=new Float64Array(nout*H),gb3=new Float64Array(nout);
+  let loss=0;const N=X.length;
+  for(let n=0;n<N;n++){
+    const f=mlpForward(net,X[n],qf,qa);
+    const y=Y[n];
+    loss+=-Math.log(Math.max(1e-9,f.p[y]));
+    const dz3=new Float64Array(nout);for(let i=0;i<nout;i++)dz3[i]=f.p[i]-(i===y?1:0);
+    const da2=new Float64Array(H);
+    for(let i=0;i<nout;i++){gb3[i]+=dz3[i];const base=i*H;for(let j=0;j<H;j++){gW3[base+j]+=dz3[i]*f.a2[j];da2[j]+=dz3[i]*f.W3.d[base+j];}}
+    const dz2=new Float64Array(H);for(let j=0;j<H;j++)dz2[j]=da2[j]*(1-f.a2[j]*f.a2[j]);
+    const da1=new Float64Array(H);
+    for(let i=0;i<H;i++){gb2[i]+=dz2[i];const base=i*H;for(let j=0;j<H;j++){gW2[base+j]+=dz2[i]*f.a1[j];da1[j]+=dz2[i]*f.W2.d[base+j];}}
+    const dz1=new Float64Array(H);for(let j=0;j<H;j++)dz1[j]=da1[j]*(1-f.a1[j]*f.a1[j]);
+    for(let i=0;i<H;i++){gb1[i]+=dz1[i];const base=i*nin;for(let j=0;j<nin;j++)gW1[base+j]+=dz1[i]*f.a0[j];}
+  }
+  const s=1/N;
+  for(let i=0;i<gW1.length;i++)gW1[i]*=s;for(let i=0;i<H;i++)gb1[i]*=s;
+  for(let i=0;i<gW2.length;i++)gW2[i]*=s;for(let i=0;i<H;i++)gb2[i]*=s;
+  for(let i=0;i<gW3.length;i++)gW3[i]*=s;for(let i=0;i<nout;i++)gb3[i]*=s;
+  return {loss:loss/N,gW1,gb1,gW2,gb2,gW3,gb3};
+}
+// standard full-precision SGD update
+function mlpApply(net,g,lr){
+  for(let i=0;i<net.W1.d.length;i++)net.W1.d[i]-=lr*g.gW1[i];for(let i=0;i<net.H;i++)net.b1[i]-=lr*g.gb1[i];
+  for(let i=0;i<net.W2.d.length;i++)net.W2.d[i]-=lr*g.gW2[i];for(let i=0;i<net.H;i++)net.b2[i]-=lr*g.gb2[i];
+  for(let i=0;i<net.W3.d.length;i++)net.W3.d[i]-=lr*g.gW3[i];for(let i=0;i<net.nout;i++)net.b3[i]-=lr*g.gb3[i];
+}
+// TRUE low-precision update: weights are re-quantized after each raw step (no latent master copy).
+// quantMat(matrix)->quantized matrix. Small updates underflow the grid unless quantMat uses stochastic rounding.
+function mlpApplyLP(net,g,lr,quantMat){
+  const upd=(W,gW)=>{const raw={r:W.r,c:W.c,d:new Float64Array(W.d.length)};for(let i=0;i<W.d.length;i++)raw.d[i]=W.d[i]-lr*gW[i];const q=quantMat(raw);for(let i=0;i<W.d.length;i++)W.d[i]=q.d[i];};
+  upd(net.W1,g.gW1);upd(net.W2,g.gW2);upd(net.W3,g.gW3);
+  for(let i=0;i<net.H;i++)net.b1[i]-=lr*g.gb1[i];for(let i=0;i<net.H;i++)net.b2[i]-=lr*g.gb2[i];for(let i=0;i<net.nout;i++)net.b3[i]-=lr*g.gb3[i];
+}
+// convenience wrapper (used by QAT module): grads + full-precision apply on latent weights.
+function mlpStep(net,X,Y,lr,qf,qa){const g=mlpGrads(net,X,Y,qf,qa);mlpApply(net,g,lr);return g.loss;}
+function mlpAccuracy(net,X,Y,qf,qa){let c=0;for(let n=0;n<X.length;n++){const f=mlpForward(net,X[n],qf,qa);let am=0,mx=f.p[0];for(let i=1;i<net.nout;i++)if(f.p[i]>mx){mx=f.p[i];am=i;}if(am===Y[n])c++;}return c/X.length;}
+
+// ---- datasets (2D) ----
+function makeDataset(kind,rng,g,nPer){
+  const X=[],Y=[];const nc=(kind==='spiral')?3:2;
+  if(kind==='spiral'){
+    for(let c=0;c<3;c++){for(let i=0;i<nPer;i++){const r=i/nPer*0.9+0.05;const t=c*2*Math.PI/3+r*4+g()*0.12;X.push([r*Math.cos(t),r*Math.sin(t)]);Y.push(c);}}
+  }else if(kind==='moons'){
+    for(let i=0;i<nPer;i++){const t=Math.PI*rng();X.push([Math.cos(t)-0.5+g()*0.08,Math.sin(t)-0.2+g()*0.08]);Y.push(0);}
+    for(let i=0;i<nPer;i++){const t=Math.PI*rng();X.push([Math.cos(t)+0.0+g()*0.08,-Math.sin(t)+0.2+g()*0.08]);Y.push(1);}
+  }else{ // circles
+    for(let i=0;i<nPer;i++){const t=2*Math.PI*rng();const r=0.25+g()*0.05;X.push([r*Math.cos(t),r*Math.sin(t)]);Y.push(0);}
+    for(let i=0;i<nPer;i++){const t=2*Math.PI*rng();const r=0.7+g()*0.05;X.push([r*Math.cos(t),r*Math.sin(t)]);Y.push(1);}
+  }
+  return {X,Y,nc};
+}
+
+/* ============================================================
+   Tab switching
+   ============================================================ */
+const tabs=document.getElementById('tabs');
+tabs.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  [...tabs.children].forEach(c=>c.classList.remove('active'));b.classList.add('active');
+  document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
+  document.getElementById('tab-'+b.dataset.tab).classList.add('active');
+  if(MODULES[b.dataset.tab]&&MODULES[b.dataset.tab].onShow)MODULES[b.dataset.tab].onShow();
+});
+const MODULES={};
+
+// canvas helpers
+function fitCanvas(cv){const dpr=Math.min(2,window.devicePixelRatio||1);const w=cv.clientWidth||cv.width;const h=cv.height;if(cv.width!==Math.round(w*dpr)||cv.height!==Math.round(h*dpr)){cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr);}const ctx=cv.getContext('2d');ctx.setTransform(dpr,0,0,dpr,0,0);return {ctx,w,h};}
+function clear(ctx,w,h,c){ctx.fillStyle=c||'#101318';ctx.fillRect(0,0,w,h);}
+const COL={ink:'#eef2f8',mut:'#8a96a8',dim:'#5a6678',line:'#26303f',acc:'#ffb454',cy:'#5ed1ff',good:'#46e6a0',bad:'#ff6b6b',vio:'#b78bff'};
+function fmtNum(x,d=3){if(!isFinite(x))return'∞';if(x===0)return'0';const a=Math.abs(x);if(a>=1e4||a<1e-3)return x.toExponential(1);return x.toFixed(d);}
+function statHTML(list){return list.map(s=>`<div class="stat"><div class="k">${s.k}</div><div class="v ${s.c||''}">${s.v}</div></div>`).join('');}
+
+/* ============================================================
+   MODULE 01 — Number Formats
+   ============================================================ */
+(function(){
+  const fmtBtns=document.getElementById('fmtBtns');
+  const gridable=FORMATS.filter(f=>f.kind==='float'&&f.bits<=16);
+  let cur='fp8e4m3', val=0.75;
+  gridable.forEach(f=>{const b=document.createElement('button');b.textContent=f.name;b.dataset.id=f.id;if(f.id===cur)b.classList.add('active');fmtBtns.appendChild(b);});
+  fmtBtns.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;cur=b.dataset.id;[...fmtBtns.children].forEach(c=>c.classList.toggle('active',c.dataset.id===cur));render();});
+  const valSlider=document.getElementById('valSlider'),valText=document.getElementById('valText'),valLab=document.getElementById('valLab');
+  valSlider.addEventListener('input',()=>{val=parseFloat(valSlider.value);valText.value=val;render();});
+  valText.addEventListener('change',()=>{const v=parseFloat(valText.value);if(isFinite(v)){val=v;valSlider.value=Math.max(-8,Math.min(8,v));render();}});
+
+  function bitPattern(x,f){
+    const eBits=f.e,mBits=f.m,bias=(1<<(eBits-1))-1,emin=1-bias,emax=bias;
+    const sign=x<0||(x===0&&1/x<0)?1:0;let ax=Math.abs(x);
+    let ebitsArr=new Array(eBits).fill(0),mbitsArr=new Array(mBits).fill(0);
+    if(ax!==0&&isFinite(ax)){
+      let e=Math.floor(Math.log2(ax));let mant;
+      if(e<emin){e=emin;mant=Math.round(ax/Math.pow(2,emin-mBits));ebitsArr.fill(0);}
+      else{if(e>emax)e=emax;const stored=e+bias;for(let i=0;i<eBits;i++)ebitsArr[eBits-1-i]=(stored>>i)&1;mant=Math.round((ax/Math.pow(2,e)-1)*(1<<mBits));}
+      for(let i=0;i<mBits;i++)mbitsArr[mBits-1-i]=(mant>>i)&1;
+    }
+    return {sign,ebitsArr,mbitsArr};
+  }
+  function render(){
+    const f=fmtById(cur);
+    valLab.textContent=val.toFixed(4);
+    document.getElementById('fmtName').textContent=f.name+' · 1+'+f.e+'+'+f.m+' bits';
+    const q=quantFloat(val,f.e,f.m);
+    const bp=bitPattern(q,f);
+    // bit field
+    const bf=document.getElementById('bitField');bf.innerHTML='';
+    const mk=(cls,txt)=>{const d=document.createElement('div');d.className='bit '+cls;d.textContent=txt;return d;};
+    bf.appendChild(mk('s',bp.sign));
+    bp.ebitsArr.forEach(b=>bf.appendChild(mk('e',b)));
+    bp.mbitsArr.forEach(b=>bf.appendChild(mk('m',b)));
+    // stats
+    const err=Math.abs(val-q);const rel=Math.abs(val)>1e-12?err/Math.abs(val)*100:0;
+    document.getElementById('fmtStats').innerHTML=statHTML([
+      {k:'stored value',v:fmtNum(q,4),c:'cy'},
+      {k:'abs error',v:fmtNum(err,4),c:err>0?'bad':'good'},
+      {k:'rel error',v:rel.toFixed(2)+'%',c:rel>1?'warn':'good'},
+      {k:'max value',v:fmtNum(fpMax(f.e,f.m),1),c:'acc'},
+      {k:'min subnormal',v:fmtNum(fpMinPos(f.e,f.m),2)},
+    ]);
+    // note
+    document.getElementById('fmtNote').innerHTML=`<b>${f.name}</b> spends its ${f.bits}-bit budget as 1 sign + <b>${f.e}</b> exponent + <b>${f.m}</b> mantissa bits. More exponent = wider <b>range</b>; more mantissa = finer <b>precision</b>. This value rounds to <b>${fmtNum(q,4)}</b>.`;
+    drawGrid(f,q);
+  }
+  function drawGrid(f,q){
+    const cv=document.getElementById('gridCanvas');const {ctx,w,h}=fitCanvas(cv);clear(ctx,w,h);
+    const vals=enumFloat(f.e,f.m);const maxV=Math.min(fpMax(f.e,f.m),8);
+    // show symmetric around 0 up to maxV
+    const pad=30,y=h*0.55;const x0=pad,x1=w-pad;
+    const toX=v=>x0+(v+maxV)/(2*maxV)*(x1-x0);
+    // axis
+    ctx.strokeStyle=COL.line;ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(x0,y);ctx.lineTo(x1,y);ctx.stroke();
+    ctx.fillStyle=COL.dim;ctx.font='10px '+mono();
+    [-maxV,-maxV/2,0,maxV/2,maxV].forEach(t=>{const xx=toX(t);ctx.fillText(fmtNum(t,1),xx-8,y+22);ctx.strokeStyle=COL.line;ctx.beginPath();ctx.moveTo(xx,y-4);ctx.lineTo(xx,y+4);ctx.stroke();});
+    // grid marks (both signs)
+    ctx.strokeStyle='rgba(255,180,84,.5)';ctx.lineWidth=1;
+    const drawM=v=>{if(Math.abs(v)>maxV)return;const xx=toX(v);ctx.beginPath();ctx.moveTo(xx,y-13);ctx.lineTo(xx,y);ctx.stroke();};
+    vals.forEach(v=>{drawM(v);drawM(-v);});
+    // value marker
+    const vx=toX(Math.max(-maxV,Math.min(maxV,q)));
+    ctx.strokeStyle=COL.cy;ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(vx,y-30);ctx.lineTo(vx,y+8);ctx.stroke();
+    ctx.fillStyle=COL.cy;ctx.beginPath();ctx.arc(vx,y,3.5,0,7);ctx.fill();
+    ctx.fillText('ŵ='+fmtNum(q,3),vx-14,y-34);
+    ctx.fillStyle=COL.mut;ctx.font='10px '+mono();
+    ctx.fillText(vals.filter(v=>v<=maxV).length*2+' representable levels shown',pad,18);
+  }
+  function mono(){return "ui-monospace,'SF Mono',Menlo,monospace";}
+
+  // format table
+  const tbl=document.getElementById('fmtTable');
+  let rows='<tr><th>Format</th><th>bits</th><th>layout</th><th>max value</th><th>min subnormal</th><th>typical use</th></tr>';
+  FORMATS.forEach(f=>{let layout,maxv,minv;if(f.kind==='float'){layout='1·'+f.e+'·'+f.m;maxv=fmtNum(fpMax(f.e,f.m),1);minv=fmtNum(fpMinPos(f.e,f.m),1);}else if(f.kind==='int'){layout='signed int';maxv='±'+intQmax(f.bits);minv='1 LSB';}else{layout='{−1,0,+1}';maxv='±scale';minv='—';}
+    rows+=`<tr><td style="color:var(--acc)">${f.name}</td><td class="num">${f.bits}</td><td>${layout}</td><td class="num">${maxv}</td><td class="num">${minv}</td><td style="color:var(--mut)">${f.use}</td></tr>`;});
+  tbl.innerHTML=rows;
+
+  MODULES.formats={onShow:render};
+  render();
+})();
+
+/* ============================================================
+   MODULE 02 — Weight Quantization
+   ============================================================ */
+(function(){
+  let seed=12345;
+  const els={bits:document.getElementById('wqBits'),bitsLab:document.getElementById('wqBitsLab'),dist:document.getElementById('wqDist'),
+    scheme:document.getElementById('wqScheme'),gran:document.getElementById('wqGran'),resample:document.getElementById('wqResample')};
+  let W=null,rows=16,cols=24;
+  function gen(){
+    const rng=mulberry32(seed);const g=makeGauss(rng);const d=els.dist.value;
+    W=new Float64Array(rows*cols);
+    for(let i=0;i<rows*cols;i++){
+      let v=g();
+      if(d==='heavy'){v=g()*Math.pow(Math.abs(g())+0.3,1.5)*0.6;}
+      else if(d==='outlier'){v=g()*0.5;if(rng()<0.01)v+=(rng()<0.5?-1:1)*(4+rng()*4);}
+      else v=g()*0.7;
+      W[i]=v;
+    }
+  }
+  function quantize(){
+    const bits=parseInt(els.bits.value),scheme=els.scheme.value,gran=els.gran.value;
+    const Wq=new Float64Array(rows*cols);
+    const qmaxs=intQmax(bits);
+    function doGroup(idxs){
+      let mn=Infinity,mx=-Infinity;idxs.forEach(i=>{if(W[i]<mn)mn=W[i];if(W[i]>mx)mx=W[i];});
+      if(scheme==='sym'){const a=Math.max(Math.abs(mn),Math.abs(mx))||1e-9;const scale=a/qmaxs;idxs.forEach(i=>Wq[i]=quantIntSym(W[i],scale,bits));}
+      else{const scale=(mx-mn)/((1<<bits)-1)||1e-9;const zp=Math.round(-mn/scale);idxs.forEach(i=>Wq[i]=quantIntAsym(W[i],scale,zp,bits));}
+    }
+    if(gran==='tensor'){doGroup([...Array(rows*cols).keys()]);}
+    else if(gran==='channel'){for(let r=0;r<rows;r++){const idx=[];for(let c=0;c<cols;c++)idx.push(r*cols+c);doGroup(idx);}}
+    else{const G=8;for(let r=0;r<rows;r++){for(let c0=0;c0<cols;c0+=G){const idx=[];for(let c=c0;c<Math.min(cols,c0+G);c++)idx.push(r*cols+c);doGroup(idx);}}}
+    return Wq;
+  }
+  function draw(){
+    els.bitsLab.textContent=els.bits.value+'-bit';
+    const bits=parseInt(els.bits.value),scheme=els.scheme.value;
+    const Wq=quantize();
+    // metrics
+    let mse=0,mx=-Infinity,sig=0;for(let i=0;i<W.length;i++){const e=W[i]-Wq[i];mse+=e*e;sig+=W[i]*W[i];if(W[i]>mx)mx=Math.abs(W[i]);}
+    mse/=W.length;const sqnr=10*Math.log10(sig/Math.max(1e-12,mse*W.length)); // signal to quant-noise ratio
+    document.getElementById('wqStats').innerHTML=statHTML([
+      {k:'bit-width',v:bits+'-bit',c:'acc'},
+      {k:'MSE',v:fmtNum(mse,4),c:mse>0.05?'bad':(mse>0.01?'warn':'good')},
+      {k:'SQNR',v:sqnr.toFixed(1)+' dB',c:sqnr>20?'good':(sqnr>12?'warn':'bad')},
+      {k:'levels',v:(1<<bits),c:'cy'},
+      {k:'max |w|',v:fmtNum(mx,2)},
+    ]);
+    // note
+    const gran=els.gran.value;
+    document.getElementById('wqNote').innerHTML=gran==='tensor'
+      ? `One scale for all ${rows*cols} weights — a single outlier stretches the grid for everyone. Try <b>per-channel</b> or <b>per-block MX</b> to localize the damage.`
+      : (gran==='channel'?`Each row gets its own scale — outliers now only hurt their own channel.`:`MX-style: a shared scale per group of 8 — the granularity behind MXFP4/NVFP4.`);
+    drawHist(Wq,bits,scheme);drawErr(Wq);
+  }
+  function drawHist(Wq,bits,scheme){
+    const cv=document.getElementById('wqHist');const {ctx,w,h}=fitCanvas(cv);clear(ctx,w,h);
+    let mn=Infinity,mx=-Infinity;for(let i=0;i<W.length;i++){if(W[i]<mn)mn=W[i];if(W[i]>mx)mx=W[i];}
+    const lim=Math.max(Math.abs(mn),Math.abs(mx))*1.05;const pad=24;const x0=pad,x1=w-pad,y0=h-26,y1=14;
+    const toX=v=>x0+(v+lim)/(2*lim)*(x1-x0);
+    const nb=61;const hist=new Array(nb).fill(0);for(let i=0;i<W.length;i++){let b=Math.floor((W[i]+lim)/(2*lim)*nb);b=Math.max(0,Math.min(nb-1,b));hist[b]++;}
+    const hmx=Math.max(...hist);
+    // bars
+    for(let b=0;b<nb;b++){const bx=x0+b/nb*(x1-x0),bw=(x1-x0)/nb-1;const bh=(hist[b]/hmx)*(y0-y1);ctx.fillStyle='rgba(94,209,255,.55)';ctx.fillRect(bx,y0-bh,bw,bh);}
+    // quant levels (unique values in Wq) — for per-tensor this is a clean grid; for others approximate by unique
+    const levels=Array.from(new Set(Array.from(Wq))).filter(v=>Math.abs(v)<=lim).sort((a,b)=>a-b);
+    ctx.strokeStyle='rgba(255,180,84,.7)';ctx.lineWidth=1;
+    const showLev=levels.length<=64?levels:levels.filter((_,i)=>i%Math.ceil(levels.length/64)===0);
+    showLev.forEach(v=>{const xx=toX(v);ctx.beginPath();ctx.moveTo(xx,y1);ctx.lineTo(xx,y0);ctx.stroke();});
+    // axis
+    ctx.strokeStyle=COL.line;ctx.beginPath();ctx.moveTo(x0,y0);ctx.lineTo(x1,y0);ctx.stroke();
+    ctx.fillStyle=COL.dim;ctx.font="10px ui-monospace,Menlo,monospace";ctx.fillText(fmtNum(-lim,1),x0,y0+16);ctx.fillText('0',toX(0)-3,y0+16);ctx.fillText(fmtNum(lim,1),x1-18,y0+16);
+    ctx.fillStyle=COL.mut;ctx.fillText(showLev.length+' representable levels (amber) under the weight mass (blue)',x0,10);
+  }
+  function drawErr(Wq){
+    const cv=document.getElementById('wqErr');const {ctx,w,h}=fitCanvas(cv);clear(ctx,w,h);
+    const cw=w/cols,ch=h/rows;let emx=1e-9;for(let i=0;i<W.length;i++){const e=Math.abs(W[i]-Wq[i]);if(e>emx)emx=e;}
+    for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){const e=Math.abs(W[r*cols+c]-Wq[r*cols+c])/emx;const t=Math.pow(e,0.6);
+      ctx.fillStyle=`rgb(${Math.round(20+t*235)},${Math.round(30+t*120)},${Math.round(50+t*20)})`;ctx.fillRect(c*cw,r*ch,cw-0.5,ch-0.5);}
+    ctx.fillStyle=COL.mut;ctx.font="10px ui-monospace,Menlo,monospace";ctx.fillText('brighter = larger |w−ŵ|   ·   max err '+fmtNum(emx,3),6,h-6);
+  }
+  [els.bits,els.dist,els.scheme,els.gran].forEach(e=>e.addEventListener('input',draw));
+  els.resample.addEventListener('click',()=>{seed=(seed*1103515245+12345)&0x7fffffff;gen();draw();});
+  MODULES.wquant={onShow:()=>{if(!W)gen();draw();}};
+  gen();
+})();
+
+/* ============================================================
+   MODULE 03 — GPTQ
+   ============================================================ */
+(function(){
+  const els={bits:document.getElementById('gqBits'),bitsLab:document.getElementById('gqBitsLab'),shape:document.getElementById('gqShape'),
+    corr:document.getElementById('gqCorr'),corrLab:document.getElementById('gqCorrLab'),damp:document.getElementById('gqDamp'),dampLab:document.getElementById('gqDampLab'),run:document.getElementById('gqRun')};
+  // linear algebra
+  function matInverse(A,n){
+    const M=[];for(let i=0;i<n;i++){M.push(A[i].slice());for(let j=0;j<n;j++)M[i].push(i===j?1:0);}
+    for(let col=0;col<n;col++){
+      let piv=col;for(let r=col+1;r<n;r++)if(Math.abs(M[r][col])>Math.abs(M[piv][col]))piv=r;
+      [M[col],M[piv]]=[M[piv],M[col]];
+      const d=M[col][col]||1e-12;for(let j=0;j<2*n;j++)M[col][j]/=d;
+      for(let r=0;r<n;r++){if(r===col)continue;const f=M[r][col];if(f!==0)for(let j=0;j<2*n;j++)M[r][j]-=f*M[col][j];}
+    }
+    const inv=[];for(let i=0;i<n;i++)inv.push(M[i].slice(n));return inv;
+  }
+  // upper Cholesky U with U^T U = A
+  function cholUpper(A,n){
+    const U=[];for(let i=0;i<n;i++)U.push(new Array(n).fill(0));
+    for(let j=0;j<n;j++){
+      let s=A[j][j];for(let k=0;k<j;k++)s-=U[k][j]*U[k][j];U[j][j]=Math.sqrt(Math.max(1e-12,s));
+      for(let i=j+1;i<n;i++){let t=A[j][i];for(let k=0;k<j;k++)t-=U[k][j]*U[k][i];U[j][i]=t/U[j][j];}
+    }
+    return U;
+  }
+  function run(){
+    els.bitsLab.textContent=els.bits.value+'-bit';els.corrLab.textContent=parseFloat(els.corr.value).toFixed(2);els.dampLab.textContent=parseFloat(els.damp.value).toFixed(1)+'%';
+    const bits=parseInt(els.bits.value);const [R,C]=els.shape.value.split('x').map(Number);
+    const corr=parseFloat(els.corr.value),dampPct=parseFloat(els.damp.value)/100;
+    const rng=mulberry32(99);const g=makeGauss(rng);
+    // weight matrix (rows=out R, cols=in C)
+    const W=[];for(let r=0;r<R;r++){const row=[];for(let c=0;c<C;c++)row.push(g()*0.8);W.push(row);}
+    // calibration inputs X: C-dim, N samples, with correlation among features
+    const N=96;const Xs=[];const base=[];for(let c=0;c<C;c++)base.push(g());
+    for(let n=0;n<N;n++){const shared=g();const x=[];for(let c=0;c<C;c++)x.push(Math.sqrt(corr)*shared+Math.sqrt(1-corr)*g());Xs.push(x);}
+    // Hessian H = X X^T / N  (C x C)
+    const H=[];for(let i=0;i<C;i++)H.push(new Array(C).fill(0));
+    for(let n=0;n<N;n++){const x=Xs[n];for(let i=0;i<C;i++){const xi=x[i];for(let j=0;j<C;j++)H[i][j]+=xi*x[j];}}
+    let dmean=0;for(let i=0;i<C;i++)dmean+=H[i][i]/C;const damp=dampPct*dmean;
+    for(let i=0;i<C;i++)H[i][i]+=damp;
+    // scales per row (symmetric per-channel), shared by both methods for fairness
+    const scales=[];for(let r=0;r<R;r++){let a=0;for(let c=0;c<C;c++)a=Math.max(a,Math.abs(W[r][c]));scales.push((a||1e-9)/intQmax(bits));}
+    const qz=(v,s)=>quantIntSym(v,s,bits);
+    // RTN
+    const Wrtn=W.map((row,r)=>row.map(v=>qz(v,scales[r])));
+    // GPTQ
+    const Hinv=matInverse(H,C);const U=cholUpper(Hinv,C);
+    const Wg=W.map(row=>row.slice());
+    for(let i=0;i<C;i++){
+      const d=U[i][i];
+      for(let r=0;r<R;r++){
+        const w=Wg[r][i];const q=qz(w,scales[r]);const err=(w-q)/d;
+        Wg[r][i]=q;
+        for(let j=i+1;j<C;j++)Wg[r][j]-=err*U[i][j];
+      }
+    }
+    // evaluate on FRESH inputs: per-output error ||W x - Wq x||^2 averaged
+    const Nt=200;const errRTN=new Array(R).fill(0),errG=new Array(R).fill(0);
+    for(let n=0;n<Nt;n++){const shared=g();const x=[];for(let c=0;c<C;c++)x.push(Math.sqrt(corr)*shared+Math.sqrt(1-corr)*g());
+      for(let r=0;r<R;r++){let y=0,yr=0,yg=0;for(let c=0;c<C;c++){y+=W[r][c]*x[c];yr+=Wrtn[r][c]*x[c];yg+=Wg[r][c]*x[c];}
+        errRTN[r]+=(y-yr)*(y-yr);errG[r]+=(y-yg)*(y-yg);}
+    }
+    for(let r=0;r<R;r++){errRTN[r]/=Nt;errG[r]/=Nt;}
+    const totR=errRTN.reduce((a,b)=>a+b,0)/R,totG=errG.reduce((a,b)=>a+b,0)/R;
+    document.getElementById('gqStats').innerHTML=statHTML([
+      {k:'RTN mean err',v:fmtNum(totR,4),c:'bad'},
+      {k:'GPTQ mean err',v:fmtNum(totG,4),c:'good'},
+      {k:'error reduction',v:((1-totG/totR)*100).toFixed(0)+'%',c:'acc'},
+      {k:'bit-width',v:bits+'-bit',c:'cy'},
+    ]);
+    document.getElementById('gqBanner').textContent=totG<totR
+      ? `GPTQ cut the layer's output error by ${((1-totG/totR)*100).toFixed(0)}% at the same ${bits} bits — by spending rounding error in directions the layer barely uses.`
+      : `With near-zero feature correlation, GPTQ ≈ RTN — there's little room to redistribute error.`;
+    drawBars(errRTN,errG);
+  }
+  function drawBars(a,b){
+    const cv=document.getElementById('gqBars');const {ctx,w,h}=fitCanvas(cv);clear(ctx,w,h);
+    const R=a.length;const mx=Math.max(...a,...b)*1.1||1;const pad=30;const bw=(w-2*pad)/R;const y0=h-24,y1=14;
+    for(let r=0;r<R;r++){const bx=pad+r*bw;
+      const ha=(a[r]/mx)*(y0-y1),hb=(b[r]/mx)*(y0-y1);
+      ctx.fillStyle='rgba(255,107,107,.75)';ctx.fillRect(bx+bw*0.12,y0-ha,bw*0.36,ha);
+      ctx.fillStyle='rgba(70,230,160,.8)';ctx.fillRect(bx+bw*0.52,y0-hb,bw*0.36,hb);
+    }
+    ctx.strokeStyle=COL.line;ctx.beginPath();ctx.moveTo(pad,y0);ctx.lineTo(w-pad,y0);ctx.stroke();
+    ctx.fillStyle=COL.mut;ctx.font="11px ui-monospace,Menlo,monospace";
+    ctx.fillStyle='rgba(255,107,107,.9)';ctx.fillRect(pad,4,10,10);ctx.fillStyle=COL.mut;ctx.fillText('RTN',pad+14,13);
+    ctx.fillStyle='rgba(70,230,160,.95)';ctx.fillRect(pad+60,4,10,10);ctx.fillStyle=COL.mut;ctx.fillText('GPTQ',pad+74,13);
+    ctx.fillText('output neuron →',w-140,y0+18);
+  }
+  els.run.addEventListener('click',run);
+  [els.bits,els.corr,els.damp].forEach(e=>e.addEventListener('input',()=>{els.bitsLab.textContent=els.bits.value+'-bit';els.corrLab.textContent=parseFloat(els.corr.value).toFixed(2);els.dampLab.textContent=parseFloat(els.damp.value).toFixed(1)+'%';}));
+  MODULES.gptq={onShow:()=>{}};
+})();
+
+/* ============================================================
+   MODULE 04 — BitNet ternary
+   ============================================================ */
+(function(){
+  const els={data:document.getElementById('bnData'),prec:document.getElementById('bnPrec'),wid:document.getElementById('bnWid'),widLab:document.getElementById('bnWidLab'),
+    run:document.getElementById('bnRun'),stop:document.getElementById('bnStop'),reset:document.getElementById('bnReset')};
+  let net=null,ds=null,raf=null,step=0,losses=[],running=false,H=24;
+  function weightQuant(prec){
+    if(prec==='fp32')return null;
+    return function(M){const out={r:M.r,c:M.c,d:new Float64Array(M.r*M.c)};
+      if(prec==='ternary'){const s=absmean(M.d)||1e-9;for(let i=0;i<M.d.length;i++)out.d[i]=ternarize(M.d[i],s);}
+      else if(prec==='binary'){const s=absmean(M.d)||1e-9;for(let i=0;i<M.d.length;i++)out.d[i]=binarize(M.d[i],s);}
+      else if(prec==='int4'){let a=0;for(let i=0;i<M.d.length;i++)a=Math.max(a,Math.abs(M.d[i]));const sc=(a||1e-9)/intQmax(4);for(let i=0;i<M.d.length;i++)out.d[i]=quantIntSym(M.d[i],sc,4);}
+      return out;};
+  }
+  function build(){
+    H=parseInt(els.wid.value);els.widLab.textContent=H;
+    const rng=mulberry32(7);const g=makeGauss(rng);
+    ds=makeDataset(els.data.value,mulberry32(3),makeGauss(mulberry32(3)),90);
+    net=makeMLP(2,H,ds.nc,g);step=0;losses=[];
+    document.getElementById('bnMode').textContent=({fp32:'full precision',ternary:'ternary 1.58-bit',binary:'binary 1-bit',int4:'INT4'})[els.prec.value];
+    draw();updateStats(0,0);
+  }
+  function loop(){
+    const qf=weightQuant(els.prec.value);
+    const lr=0.35;
+    for(let k=0;k<4;k++){const l=mlpStep(net,ds.X,ds.Y,lr,qf,null);step++;losses.push(l);}
+    const acc=mlpAccuracy(net,ds.X,ds.Y,qf,null);
+    updateStats(losses[losses.length-1],acc);draw();drawLoss();
+    if(step<600&&running)raf=requestAnimationFrame(loop);else stop();
+  }
+  function updateStats(l,acc){
+    document.getElementById('bnStats').innerHTML=statHTML([
+      {k:'epoch',v:step,c:'cy'},
+      {k:'loss',v:fmtNum(l,3)},
+      {k:'train acc',v:(acc*100).toFixed(1)+'%',c:acc>0.9?'good':(acc>0.7?'warn':'bad')},
+      {k:'bits/wt',v:({fp32:'32',ternary:'1.58',binary:'1',int4:'4'})[els.prec.value],c:'acc'},
+    ]);
+    const p=els.prec.value;
+    document.getElementById('bnBanner').textContent=(step>=600)?(
+      p==='fp32'?'Full-precision baseline trained.':
+      p==='ternary'?`Trained with weights in {−1,0,+1} — ${(acc*100).toFixed(0)}% accuracy at 1.58 bits/weight.`:
+      p==='binary'?`Binary weights lose the "0" state; expect some capacity loss vs ternary.`:
+      `INT4 weights: 4 bits, still comfortably accurate.`):'';
+  }
+  function draw(){
+    const cv=document.getElementById('bnCanvas');const {ctx,w,h}=fitCanvas(cv);clear(ctx,w,h);
+    if(!net){return;}
+    const qf=weightQuant(els.prec.value);
+    const lim=1.2;const toPx=(x,y)=>[(x/lim*0.5+0.5)*w,(0.5-y/lim*0.5)*h];
+    // decision field
+    const step2=6;const cols=['#ff6b6b','#5ed1ff','#ffb454'];
+    for(let px=0;px<w;px+=step2)for(let py=0;py<h;py+=step2){
+      const x=(px/w*2-1)*lim,y=(1-py/h*2)*lim;
+      const f=mlpForward(net,[x,y],qf,null);let am=0,mx=f.p[0];for(let i=1;i<net.nout;i++)if(f.p[i]>mx){mx=f.p[i];am=i;}
+      const conf=Math.max(0,(mx-1/net.nout)/(1-1/net.nout));
+      const c=cols[am];ctx.fillStyle=hexA(c,0.10+conf*0.28);ctx.fillRect(px,py,step2,step2);
+    }
+    // points
+    for(let n=0;n<ds.X.length;n++){const [px,py]=toPx(ds.X[n][0],ds.X[n][1]);ctx.fillStyle=cols[ds.Y[n]];ctx.strokeStyle='rgba(0,0,0,.5)';ctx.beginPath();ctx.arc(px,py,3.2,0,7);ctx.fill();ctx.stroke();}
+  }
+  function drawLoss(){
+    const cv=document.getElementById('bnLoss');const {ctx,w,h}=fitCanvas(cv);clear(ctx,w,h);
+    if(losses.length<2)return;const mx=Math.max(...losses),mn=Math.min(...losses);const pad=6;
+    ctx.strokeStyle=COL.acc;ctx.lineWidth=1.5;ctx.beginPath();
+    for(let i=0;i<losses.length;i++){const x=pad+i/(losses.length-1)*(w-2*pad);const y=h-pad-((losses[i]-mn)/((mx-mn)||1))*(h-2*pad);i?ctx.lineTo(x,y):ctx.moveTo(x,y);}ctx.stroke();
+    ctx.fillStyle=COL.dim;ctx.font="9px ui-monospace,Menlo,monospace";ctx.fillText('loss',pad,10);
+  }
+  function hexA(hex,a){const n=parseInt(hex.slice(1),16);return `rgba(${(n>>16)&255},${(n>>8)&255},${n&255},${a})`;}
+  function start(){if(running)return;running=true;els.run.disabled=true;els.stop.disabled=false;raf=requestAnimationFrame(loop);}
+  function stop(){running=false;els.run.disabled=false;els.stop.disabled=true;if(raf)cancelAnimationFrame(raf);}
+  els.run.addEventListener('click',()=>{if(!net||step>=600)build();start();});
+  els.stop.addEventListener('click',stop);
+  els.reset.addEventListener('click',()=>{stop();build();});
+  [els.data,els.prec,els.wid].forEach(e=>e.addEventListener('input',()=>{stop();build();}));
+  MODULES.bitnet={onShow:()=>{if(!net)build();}};
+})();
+
+/* ============================================================
+   MODULE 05 — FP4 Training
+   ============================================================ */
+(function(){
+  const els={fmt:document.getElementById('fpFmt'),sr:document.getElementById('fpSR'),master:document.getElementById('fpMaster'),
+    lr:document.getElementById('fpLr'),lrLab:document.getElementById('fpLrLab'),run:document.getElementById('fpRun'),stop:document.getElementById('fpStop')};
+  let netRef=null,netLP=null,ds=null,raf=null,step=0,lossRef=[],lossLP=[],running=false;
+  let SR=false,MASTER=false;
+  els.sr.addEventListener('click',()=>{SR=!SR;els.sr.classList.toggle('on',SR);stop();build();});
+  els.master.addEventListener('click',()=>{MASTER=!MASTER;els.master.classList.toggle('on',MASTER);stop();build();});
+  const rngSR=mulberry32(2024);
+  function fmaxCur(){const f=fmtById(els.fmt.value);return f.kind==='int'?intQmax(f.bits):fpMax(f.e,f.m);}
+  function qScalar(v,f){ // v already divided by its scale
+    if(f.kind==='int')return SR?srInt(v,f.bits):quantIntSym(v,1,f.bits);
+    return SR?quantFloatSR(v,f.e,f.m,rngSR):quantFloat(v,f.e,f.m);
+  }
+  function srInt(v,bits){const lo=Math.floor(v);const frac=v-lo;let q=(rngSR()<frac)?lo+1:lo;q=Math.max(-intQmax(bits),Math.min(intQmax(bits),q));return q;}
+  // FIXED per-row scales, computed once at build → a stable low-precision grid (exposes update underflow).
+  function computeScales(net){
+    const fm=fmaxCur(),margin=2.5;
+    const perMat=W=>{const s=new Float64Array(W.r);for(let r=0;r<W.r;r++){let a=0;for(let c=0;c<W.c;c++)a=Math.max(a,Math.abs(W.d[r*W.c+c]));s[r]=(a*margin||1e-6)/fm;}return s;};
+    return {s1:perMat(net.W1),s2:perMat(net.W2),s3:perMat(net.W3)};
+  }
+  // quantize a matrix on its FIXED per-row grid (used for the pure low-precision accumulator)
+  function quantFixed(W,scales){const f=fmtById(els.fmt.value);const out={r:W.r,c:W.c,d:new Float64Array(W.d.length)};
+    for(let r=0;r<W.r;r++){const s=scales[r];const base=r*W.c;for(let c=0;c<W.c;c++)out.d[base+c]=qScalar(W.d[base+c]/s,f)*s;}return out;}
+  // forward-only fake-quant (MASTER / mixed-precision): per-row absmax RTN. Cached per training step
+  // (weights are constant across a step's many forward passes) so master mode isn't N× slower.
+  let fqTag=0;const fqCache=new WeakMap();
+  function fakeQuant(W){const c=fqCache.get(W);if(c&&c.tag===fqTag)return c.q;
+    const f=fmtById(els.fmt.value),fm=fmaxCur();const out={r:W.r,c:W.c,d:new Float64Array(W.d.length)};
+    for(let r=0;r<W.r;r++){let a=0;for(let cc=0;cc<W.c;cc++)a=Math.max(a,Math.abs(W.d[r*W.c+cc]));const s=(a||1e-9)/fm;const base=r*W.c;
+      for(let cc=0;cc<W.c;cc++)out.d[base+cc]=(f.kind==='int'?quantIntSym(W.d[base+cc]/s,1,f.bits):quantFloat(W.d[base+cc]/s,f.e,f.m))*s;}
+    fqCache.set(W,{tag:fqTag,q:out});return out;}
+  function build(){
+    els.lrLab.textContent=parseFloat(els.lr.value).toFixed(2);
+    ds=makeDataset('spiral',mulberry32(3),makeGauss(mulberry32(3)),80);
+    netRef=makeMLP(2,20,ds.nc,makeGauss(mulberry32(11)));
+    netLP=makeMLP(2,20,ds.nc,makeGauss(mulberry32(11))); // same init
+    netLP.sc=computeScales(netLP);
+    if(!MASTER){ // pure low-precision: snap weights onto the fixed grid from step 0
+      const a=quantFixed(netLP.W1,netLP.sc.s1);netLP.W1.d.set(a.d);
+      const b=quantFixed(netLP.W2,netLP.sc.s2);netLP.W2.d.set(b.d);
+      const c=quantFixed(netLP.W3,netLP.sc.s3);netLP.W3.d.set(c.d);
+    }
+    step=0;lossRef=[];lossLP=[];draw();stats();
+  }
+  function loop(){
+    const lr=parseFloat(els.lr.value);
+    for(let k=0;k<3;k++){
+      lossRef.push(mlpStep(netRef,ds.X,ds.Y,lr,null,null));
+      fqTag++;
+      if(MASTER){ // mixed precision: FP32 latent weights, weights quantized only for the forward (STE)
+        lossLP.push(mlpStep(netLP,ds.X,ds.Y,lr,fakeQuant,null));
+      }else{ // true low-precision accumulator on a fixed grid
+        const gL=mlpGrads(netLP,ds.X,ds.Y,null,null);lossLP.push(gL.loss);
+        const upd=(W,gW,sc)=>{const raw={r:W.r,c:W.c,d:new Float64Array(W.d.length)};for(let i=0;i<W.d.length;i++)raw.d[i]=W.d[i]-lr*gW[i];const q=quantFixed(raw,sc);W.d.set(q.d);};
+        upd(netLP.W1,gL.gW1,netLP.sc.s1);upd(netLP.W2,gL.gW2,netLP.sc.s2);upd(netLP.W3,gL.gW3,netLP.sc.s3);
+        for(let i=0;i<netLP.H;i++)netLP.b1[i]-=lr*gL.gb1[i];for(let i=0;i<netLP.H;i++)netLP.b2[i]-=lr*gL.gb2[i];for(let i=0;i<netLP.nout;i++)netLP.b3[i]-=lr*gL.gb3[i];
+      }
+      step++;
+    }
+    stats();draw();
+    if(step<500&&running)raf=requestAnimationFrame(loop);else stop();
+  }
+  function stats(){
+    const accR=netRef?mlpAccuracy(netRef,ds.X,ds.Y,null,null):0;
+    const qf=MASTER?fakeQuant:null;
+    const accL=netLP?mlpAccuracy(netLP,ds.X,ds.Y,qf,null):0;
+    document.getElementById('fpStats').innerHTML=statHTML([
+      {k:'epoch',v:step,c:'cy'},
+      {k:'FP32 loss',v:fmtNum(lossRef[lossRef.length-1]||0,3)},
+      {k:'low-prec loss',v:fmtNum(lossLP[lossLP.length-1]||0,3),c:'acc'},
+      {k:'FP32 acc',v:(accR*100).toFixed(0)+'%'},
+      {k:'low-prec acc',v:(accL*100).toFixed(0)+'%',c:accL>0.85?'good':(accL>0.6?'warn':'bad')},
+    ]);
+    if(step>=500){const f=fmtById(els.fmt.value);const gap=(lossLP[lossLP.length-1]-lossRef[lossRef.length-1]);
+      document.getElementById('fpBanner').textContent=gap<0.18
+        ?`${f.name} tracked FP32 (gap ${gap.toFixed(2)}) with SR=${SR?'on':'off'}, master-weights=${MASTER?'on':'off'}.`
+        :`${f.name} lagged FP32 by ${gap.toFixed(2)} — updates are underflowing the grid. Turn on ${!SR?'stochastic rounding':'FP32 master weights'}.`;}
+    else document.getElementById('fpBanner').textContent='';
+  }
+  function draw(){
+    const cv=document.getElementById('fpLoss');const {ctx,w,h}=fitCanvas(cv);clear(ctx,w,h);
+    const all=lossRef.concat(lossLP);if(all.length<2){ctx.fillStyle=COL.dim;ctx.font="11px ui-monospace,Menlo,monospace";ctx.fillText('press Train',12,20);return;}
+    const mx=Math.max(...all),mn=Math.min(...all,0);const pad=34;
+    const plot=(arr,col,lw)=>{ctx.strokeStyle=col;ctx.lineWidth=lw;ctx.beginPath();for(let i=0;i<arr.length;i++){const x=pad+i/(Math.max(1,arr.length-1))*(w-pad-14);const y=h-24-((arr[i]-mn)/((mx-mn)||1))*(h-40);i?ctx.lineTo(x,y):ctx.moveTo(x,y);}ctx.stroke();};
+    // grid
+    ctx.strokeStyle=COL.line;ctx.lineWidth=1;for(let i=0;i<=4;i++){const y=h-24-i/4*(h-40);ctx.beginPath();ctx.moveTo(pad,y);ctx.lineTo(w-14,y);ctx.stroke();ctx.fillStyle=COL.dim;ctx.font="9px ui-monospace,Menlo,monospace";ctx.fillText((mn+(mx-mn)*i/4).toFixed(2),4,y+3);}
+    plot(lossRef,COL.dim,1.5);plot(lossLP,COL.acc,2);
+    ctx.fillStyle=COL.mut;ctx.font="10px ui-monospace,Menlo,monospace";ctx.fillText('epoch →',w-70,h-8);ctx.fillText('cross-entropy loss',pad,14);
+  }
+  function start(){if(running)return;running=true;els.run.disabled=true;els.stop.disabled=false;raf=requestAnimationFrame(loop);}
+  function stop(){running=false;els.run.disabled=false;els.stop.disabled=true;if(raf)cancelAnimationFrame(raf);}
+  els.run.addEventListener('click',()=>{if(!netRef||step>=500)build();start();});
+  els.stop.addEventListener('click',stop);
+  els.fmt.addEventListener('input',()=>{stop();build();});
+  els.lr.addEventListener('input',()=>{els.lrLab.textContent=parseFloat(els.lr.value).toFixed(2);stop();build();});
+  MODULES.fp4train={onShow:()=>{if(!netRef)build();}};
+})();
+
+/* ============================================================
+   MODULE 06 — Arena
+   ============================================================ */
+(function(){
+  const els={run:document.getElementById('arRun'),stop:document.getElementById('arStop'),size:document.getElementById('arSize'),sizeLab:document.getElementById('arSizeLab'),
+    bud:document.getElementById('arBud'),budLab:document.getElementById('arBudLab')};
+  let net=null,ds=null,dsTest=null,raf=null,step=0,running=false,results=null;
+  const CONFIGS=[
+    {id:'fp16',name:'FP16',bits:16,qf:null},
+    {id:'int8',name:'INT8',bits:8,qf:m=>intQ(m,8)},
+    {id:'int4',name:'INT4',bits:4,qf:m=>intQ(m,4)},
+    {id:'fp4',name:'FP4 E2M1',bits:4,qf:m=>fpQ(m,2,1)},
+    {id:'int3',name:'INT3',bits:3,qf:m=>intQ(m,3)},
+    {id:'tern',name:'Ternary 1.58',bits:1.58,qf:m=>ternQ(m)},
+    {id:'bin',name:'Binary 1-bit',bits:1,qf:m=>binQ(m)},
+  ];
+  function intQ(M,bits){const out={r:M.r,c:M.c,d:new Float64Array(M.r*M.c)};// per-channel (row)
+    for(let r=0;r<M.r;r++){let a=0;for(let c=0;c<M.c;c++)a=Math.max(a,Math.abs(M.d[r*M.c+c]));const sc=(a||1e-9)/intQmax(bits);for(let c=0;c<M.c;c++)out.d[r*M.c+c]=quantIntSym(M.d[r*M.c+c],sc,bits);}return out;}
+  function fpQ(M,e,mm){const out={r:M.r,c:M.c,d:new Float64Array(M.r*M.c)};const G=8;
+    for(let r=0;r<M.r;r++)for(let c0=0;c0<M.c;c0+=G){let a=0;const end=Math.min(M.c,c0+G);for(let c=c0;c<end;c++)a=Math.max(a,Math.abs(M.d[r*M.c+c]));const sc=(a||1e-9)/fpMax(e,mm);for(let c=c0;c<end;c++)out.d[r*M.c+c]=quantFloat(M.d[r*M.c+c]/sc,e,mm)*sc;}return out;}
+  function ternQ(M){const out={r:M.r,c:M.c,d:new Float64Array(M.r*M.c)};for(let r=0;r<M.r;r++){const row=M.d.slice(r*M.c,(r+1)*M.c);const s=absmean(row)||1e-9;for(let c=0;c<M.c;c++)out.d[r*M.c+c]=ternarize(M.d[r*M.c+c],s);}return out;}
+  function binQ(M){const out={r:M.r,c:M.c,d:new Float64Array(M.r*M.c)};for(let r=0;r<M.r;r++){const row=M.d.slice(r*M.c,(r+1)*M.c);const s=absmean(row)||1e-9;for(let c=0;c<M.c;c++)out.d[r*M.c+c]=binarize(M.d[r*M.c+c],s);}return out;}
+  function build(){
+    ds=makeDataset('spiral',mulberry32(3),makeGauss(mulberry32(3)),100);
+    dsTest=makeDataset('spiral',mulberry32(77),makeGauss(mulberry32(77)),60);
+    net=makeMLP(2,32,ds.nc,makeGauss(mulberry32(11)));step=0;results=null;draw();
+  }
+  function loop(){
+    for(let k=0;k<5;k++){mlpStep(net,ds.X,ds.Y,0.3,null,null);step++;}
+    if(step<400&&running){if(step%40===0)drawProgress();raf=requestAnimationFrame(loop);}
+    else{sweep();stop();}
+  }
+  function sweep(){
+    const baseAcc=mlpAccuracy(net,dsTest.X,dsTest.Y,null,null);
+    results=CONFIGS.map(cfg=>{const acc=mlpAccuracy(net,dsTest.X,dsTest.Y,cfg.qf,null);return {...cfg,acc,retained:acc/baseAcc};});
+    draw();table();pick();
+  }
+  function draw(){
+    const cv=document.getElementById('arFront');const {ctx,w,h}=fitCanvas(cv);clear(ctx,w,h);
+    const pad=44;const x0=pad,x1=w-16,y0=h-30,y1=16;
+    const toX=b=>x0+(Math.log2(b+1)/Math.log2(17))*(x1-x0);
+    const toY=a=>y0-(a)*(y0-y1);
+    // grid
+    ctx.strokeStyle=COL.line;ctx.fillStyle=COL.dim;ctx.font="9px ui-monospace,Menlo,monospace";
+    for(let i=0;i<=5;i++){const a=i/5;const y=toY(a);ctx.beginPath();ctx.moveTo(x0,y);ctx.lineTo(x1,y);ctx.stroke();ctx.fillText((a*100).toFixed(0)+'%',6,y+3);}
+    [1,2,4,8,16].forEach(b=>{const x=toX(b);ctx.strokeStyle='rgba(38,48,63,.6)';ctx.beginPath();ctx.moveTo(x,y1);ctx.lineTo(x,y0);ctx.stroke();ctx.fillStyle=COL.dim;ctx.fillText(b+'b',x-5,y0+14);});
+    ctx.fillStyle=COL.mut;ctx.font="10px ui-monospace,Menlo,monospace";ctx.fillText('accuracy retained ↑',8,12);ctx.fillText('bits per weight →',x1-110,y0+26);
+    if(!results){ctx.fillStyle=COL.dim;ctx.fillText('press "Train & sweep"',x0+10,y1+20);return;}
+    // budget line
+    const budGB=parseFloat(els.bud.value);const sizeB=parseFloat(els.size.value);
+    const bitsForBudget=budGB*8/sizeB; // GB*8 bits / (params in B) = bits/param
+    const bx=toX(Math.max(1,Math.min(16,bitsForBudget)));
+    ctx.strokeStyle=COL.vio;ctx.setLineDash([5,4]);ctx.beginPath();ctx.moveTo(bx,y1);ctx.lineTo(bx,y0);ctx.stroke();ctx.setLineDash([]);
+    ctx.fillStyle=COL.vio;ctx.fillText('budget',bx+3,y1+10);
+    // frontier line (sorted by bits)
+    const sorted=results.slice().sort((a,b)=>a.bits-b.bits);
+    ctx.strokeStyle='rgba(255,180,84,.4)';ctx.lineWidth=1.5;ctx.beginPath();sorted.forEach((r,i)=>{const x=toX(r.bits),y=toY(Math.max(0,Math.min(1,r.retained)));i?ctx.lineTo(x,y):ctx.moveTo(x,y);});ctx.stroke();
+    // points
+    const best=pickBest();
+    results.forEach(r=>{const x=toX(r.bits),y=toY(Math.max(0,Math.min(1,r.retained)));const isBest=best&&r.id===best.id;
+      ctx.fillStyle=isBest?COL.good:COL.acc;ctx.beginPath();ctx.arc(x,y,isBest?6:4,0,7);ctx.fill();
+      if(isBest){ctx.strokeStyle=COL.good;ctx.lineWidth=2;ctx.beginPath();ctx.arc(x,y,10,0,7);ctx.stroke();}
+      ctx.fillStyle=COL.mut;ctx.font="9px ui-monospace,Menlo,monospace";ctx.fillText(r.name.split(' ')[0],x+7,y+3);});
+  }
+  function drawProgress(){const cv=document.getElementById('arFront');const {ctx,w,h}=fitCanvas(cv);clear(ctx,w,h);ctx.fillStyle=COL.acc;ctx.font="12px ui-monospace,Menlo,monospace";ctx.fillText('training reference model… epoch '+step,30,h/2);}
+  function pickBest(){if(!results)return null;const budGB=parseFloat(els.bud.value),sizeB=parseFloat(els.size.value);
+    const feasible=results.filter(r=>r.bits/8*sizeB<=budGB);const pool=feasible.length?feasible:[results.slice().sort((a,b)=>a.bits-b.bits)[0]];
+    return pool.reduce((best,r)=>r.retained>best.retained?r:best,pool[0]);}
+  function pick(){const b=pickBest();if(!b)return;const sizeB=parseFloat(els.size.value);const memGB=b.bits/8*sizeB;
+    document.getElementById('arPick').innerHTML=statHTML([
+      {k:'best under budget',v:b.name,c:'good'},
+      {k:'memory',v:memGB.toFixed(1)+' GB',c:'cy'},
+      {k:'accuracy kept',v:(b.retained*100).toFixed(0)+'%',c:b.retained>0.9?'good':'warn'},
+      {k:'≈ speed-up',v:(16/b.bits).toFixed(1)+'×',c:'acc'},
+    ]);}
+  function table(){const sizeB=parseFloat(els.size.value);let rows='<tr><th>Format</th><th>bits/wt</th><th>acc retained</th><th>memory</th><th>≈ bw speed-up</th></tr>';
+    results.slice().sort((a,b)=>b.bits-a.bits).forEach(r=>{const mem=r.bits/8*sizeB;rows+=`<tr><td style="color:var(--acc)">${r.name}</td><td class="num">${r.bits}</td><td class="num" style="color:${r.retained>0.9?'var(--good)':(r.retained>0.7?'var(--warn)':'var(--bad)')}">${(r.retained*100).toFixed(0)}%</td><td class="num">${mem.toFixed(1)} GB</td><td class="num">${(16/r.bits).toFixed(1)}×</td></tr>`;});
+    document.getElementById('arTable').innerHTML=rows;}
+  function refreshBudget(){els.sizeLab.textContent=parseFloat(els.size.value).toFixed(1)+' B';els.budLab.textContent=parseFloat(els.bud.value)+' GB';if(results){draw();table();pick();}}
+  function start(){if(running)return;if(!net||step>=400)build();running=true;els.run.disabled=true;els.stop.disabled=false;raf=requestAnimationFrame(loop);}
+  function stop(){running=false;els.run.disabled=false;els.stop.disabled=true;if(raf)cancelAnimationFrame(raf);}
+  els.run.addEventListener('click',start);els.stop.addEventListener('click',stop);
+  els.size.addEventListener('input',refreshBudget);els.bud.addEventListener('input',refreshBudget);
+  MODULES.arena={onShow:()=>{if(!net)build();refreshBudget();}};
+})();
+
+// initialize first-visible module
+window.addEventListener('load',()=>{});
+</script>
+</body>
+</html>
