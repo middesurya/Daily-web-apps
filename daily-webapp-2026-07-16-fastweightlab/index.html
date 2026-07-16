@@ -1,0 +1,672 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FastWeightLab — Delta-Rule Fast-Weight Programming & Associative Memory</title>
+<meta name="description" content="An interactive laboratory for fast-weight programming, the delta rule, and matrix associative memory — the unifying lens behind linear attention, DeltaNet, Mamba, Titans and Gated DeltaNet-2.">
+<style>
+  :root{
+    --bg:#080a0f; --bg2:#0d1017; --panel:#111621; --panel2:#161d2b; --line:#222d40;
+    --ink:#e9eef7; --mut:#8a97ac; --dim:#586579;
+    --acc:#37e0c8; --acc2:#7c8bff; --acc3:#ffb454; --good:#46e6a0; --warn:#ffb454; --bad:#ff6b6b;
+    --mono:'SF Mono',ui-monospace,'JetBrains Mono',Menlo,Consolas,monospace;
+    --pos:#37e0c8; --neg:#ff6b8b;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);
+    font-family:'Inter',system-ui,-apple-system,Segoe UI,Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+  a{color:var(--acc);text-decoration:none}
+  a:hover{text-decoration:underline}
+  .wrap{max-width:1200px;margin:0 auto;padding:0 20px}
+  header.top{border-bottom:1px solid var(--line);background:linear-gradient(180deg,#0b0e15,#080a0f);
+    position:sticky;top:0;z-index:50;backdrop-filter:blur(8px)}
+  .brand{display:flex;align-items:center;gap:15px;padding:17px 0}
+  .logo{width:44px;height:44px;border-radius:12px;flex:0 0 auto;position:relative;overflow:hidden;
+    background:radial-gradient(circle at 28% 26%,#37e0c8,#7c8bff 72%);box-shadow:0 0 28px rgba(80,180,220,.32)}
+  .logo::after{content:"";position:absolute;inset:8px;border-radius:6px;
+    background:repeating-linear-gradient(0deg,rgba(8,10,15,.85),rgba(8,10,15,.85) 2px,transparent 2px,transparent 6px),
+               repeating-linear-gradient(90deg,rgba(8,10,15,.85),rgba(8,10,15,.85) 2px,transparent 2px,transparent 6px)}
+  .brand h1{font-size:20px;margin:0;letter-spacing:.2px}
+  .brand .sub{color:var(--mut);font-size:12.5px;margin-top:3px}
+  .brand .badge{margin-left:auto;font-family:var(--mono);font-size:11px;color:var(--acc);
+    border:1px solid var(--line);padding:5px 11px;border-radius:20px;background:var(--panel);white-space:nowrap}
+  nav.tabs{display:flex;gap:2px;overflow-x:auto;padding:5px 0 0;border-top:1px solid var(--line)}
+  nav.tabs button{flex:0 0 auto;background:none;border:none;color:var(--mut);font-family:var(--mono);
+    font-size:12.5px;padding:11px 13px;cursor:pointer;border-bottom:2px solid transparent;white-space:nowrap;transition:.15s}
+  nav.tabs button:hover{color:var(--ink)}
+  nav.tabs button.active{color:var(--ink);border-bottom-color:var(--acc)}
+  nav.tabs button .n{color:var(--dim);margin-right:6px}
+  main{padding:26px 0 90px}
+  .panel{display:none;animation:fade .3s ease}
+  .panel.active{display:block}
+  @keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+  .hd{margin-bottom:18px}
+  .hd h2{font-size:24px;margin:0 0 7px;letter-spacing:.2px}
+  .hd p{color:var(--mut);margin:0;font-size:14px;line-height:1.65;max-width:820px}
+  .hd .eq{font-family:var(--mono);color:var(--acc2);background:var(--panel);border:1px solid var(--line);
+    display:inline-block;padding:3px 9px;border-radius:7px;margin-top:10px;font-size:12.5px}
+  .grid{display:grid;gap:16px}
+  .g2{grid-template-columns:1fr 1fr}
+  .g3{grid-template-columns:1fr 1fr 1fr}
+  @media(max-width:920px){.g2,.g3{grid-template-columns:1fr}}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:17px}
+  .card h3{margin:0 0 4px;font-size:14px;letter-spacing:.3px;display:flex;align-items:center;gap:8px}
+  .card h3 .t{color:var(--dim);font-family:var(--mono);font-weight:400;font-size:11px}
+  .card .desc{color:var(--mut);font-size:12.5px;line-height:1.6;margin:0 0 14px}
+  .ctrls{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-end;margin-bottom:14px}
+  .ctrl{display:flex;flex-direction:column;gap:7px;min-width:140px}
+  .ctrl label{font-size:11px;color:var(--mut);font-family:var(--mono);display:flex;justify-content:space-between;gap:10px}
+  .ctrl label b{color:var(--acc);font-weight:600}
+  input[type=range]{-webkit-appearance:none;appearance:none;height:4px;border-radius:3px;background:var(--line);outline:none;width:100%}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:15px;height:15px;border-radius:50%;
+    background:var(--acc);cursor:pointer;box-shadow:0 0 8px rgba(55,224,200,.5)}
+  input[type=range]::-moz-range-thumb{width:15px;height:15px;border:none;border-radius:50%;background:var(--acc);cursor:pointer}
+  select,input[type=text]{background:var(--bg2);border:1px solid var(--line);color:var(--ink);
+    border-radius:8px;padding:8px 10px;font-family:var(--mono);font-size:12px}
+  button.btn{background:var(--panel2);border:1px solid var(--line);color:var(--ink);border-radius:9px;
+    padding:9px 15px;font-family:var(--mono);font-size:12px;cursor:pointer;transition:.15s}
+  button.btn:hover{border-color:var(--acc);color:#fff}
+  button.btn.primary{background:linear-gradient(180deg,#178a7c,#0f6459);border-color:#2ba393;color:#eafff9}
+  button.btn.primary:hover{border-color:var(--acc)}
+  .btnrow{display:flex;flex-wrap:wrap;gap:9px}
+  canvas{display:block;max-width:100%;border-radius:8px}
+  .stat{display:flex;gap:22px;flex-wrap:wrap;margin-top:12px}
+  .stat .s{display:flex;flex-direction:column;gap:2px}
+  .stat .s .v{font-family:var(--mono);font-size:20px;color:var(--acc);font-weight:600}
+  .stat .s .v.alt{color:var(--acc2)}
+  .stat .s .v.a3{color:var(--acc3)}
+  .stat .s .k{font-size:11px;color:var(--mut)}
+  .legend{display:flex;gap:16px;flex-wrap:wrap;font-size:11.5px;color:var(--mut);font-family:var(--mono);margin-top:10px}
+  .legend .li{display:flex;align-items:center;gap:6px}
+  .legend .sw{width:14px;height:3px;border-radius:2px}
+  .note{font-size:12px;color:var(--mut);line-height:1.6;border-left:2px solid var(--line);padding-left:12px;margin-top:14px}
+  .note b{color:var(--ink)}
+  .kbd{font-family:var(--mono);font-size:11px;background:var(--panel2);border:1px solid var(--line);border-radius:5px;padding:1px 6px;color:var(--acc)}
+  table.tbl{width:100%;border-collapse:collapse;font-size:12.5px}
+  table.tbl th,table.tbl td{text-align:left;padding:9px 11px;border-bottom:1px solid var(--line);vertical-align:top}
+  table.tbl th{color:var(--mut);font-family:var(--mono);font-weight:500;font-size:11px;text-transform:uppercase;letter-spacing:.5px}
+  table.tbl td code{font-family:var(--mono);color:var(--acc);font-size:11.5px}
+  table.tbl tr:hover td{background:rgba(255,255,255,.015)}
+  .timeline{position:relative;margin:6px 0 0;padding-left:6px}
+  .tl{display:flex;gap:14px;padding:10px 0;border-left:2px solid var(--line);padding-left:18px;position:relative}
+  .tl::before{content:"";position:absolute;left:-6px;top:16px;width:10px;height:10px;border-radius:50%;background:var(--acc);box-shadow:0 0 10px rgba(55,224,200,.5)}
+  .tl .yr{font-family:var(--mono);color:var(--acc2);font-size:12px;min-width:52px;flex:0 0 auto;padding-top:1px}
+  .tl .body{font-size:13px;line-height:1.55}
+  .tl .body b{color:var(--ink)}
+  .tl .body span{color:var(--mut)}
+  .pill{display:inline-block;font-family:var(--mono);font-size:10.5px;padding:2px 8px;border-radius:12px;border:1px solid var(--line);color:var(--mut);margin:2px 4px 2px 0}
+  .pill.on{border-color:var(--acc);color:var(--acc)}
+  .eqbox{font-family:var(--mono);font-size:13px;line-height:1.9;background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto;color:var(--ink)}
+  .eqbox .c{color:var(--mut)}
+  .eqbox .hl{color:var(--acc)}
+  .eqbox .hl2{color:var(--acc2)}
+  footer{border-top:1px solid var(--line);color:var(--dim);font-size:12px;padding:24px 0 40px}
+  footer a{color:var(--mut)}
+  .foot-flex{display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px}
+  .tag{font-family:var(--mono);font-size:10.5px;color:var(--acc);border:1px solid var(--line);border-radius:20px;padding:3px 10px}
+  .rulebtns{display:flex;gap:6px;flex-wrap:wrap}
+  .rulebtns button{padding:7px 12px}
+  .rulebtns button.sel{border-color:var(--acc);color:var(--acc);background:var(--panel2)}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <div class="brand">
+      <div class="logo"></div>
+      <div>
+        <h1>FastWeightLab</h1>
+        <div class="sub">The delta rule, fast-weight programming &amp; associative memory — how modern sequence models <i>write to a matrix at test time</i></div>
+      </div>
+      <div class="badge">Δ delta-rule interactive</div>
+    </div>
+    <nav class="tabs" id="tabs"></nav>
+  </div>
+</header>
+
+<main class="wrap" id="main"></main>
+
+<footer>
+  <div class="wrap foot-flex">
+    <div>
+      FastWeightLab · daily-webapp 2026-07-16 · <span class="tag">MIT</span> &nbsp;
+      <a href="https://github.com/middesurya" target="_blank" rel="noopener">github.com/middesurya</a>
+    </div>
+    <div>Built as an autonomous daily webapp · vanilla JS · zero dependencies · zero network calls</div>
+  </div>
+</footer>
+
+<script>
+"use strict";
+/* ============================================================
+   FastWeightLab — pure client-side. Small linear algebra over
+   d×d matrix memories + canvas viz. No dependencies, no network.
+   ============================================================ */
+
+/* ---------- seeded PRNG (reproducible) ---------- */
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+let RND = mulberry32(12345);
+function reseed(s){ RND = mulberry32(s|0); }
+function randn(){ // Box-Muller
+  let u=0,v=0; while(u===0)u=RND(); while(v===0)v=RND();
+  return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);
+}
+
+/* ---------- vector / matrix ops (row-major Float64Array) ---------- */
+function vzeros(d){ return new Float64Array(d); }
+function randUnit(d){ const x=new Float64Array(d); let n=0; for(let i=0;i<d;i++){x[i]=randn();n+=x[i]*x[i];} n=Math.sqrt(n)||1; for(let i=0;i<d;i++)x[i]/=n; return x; }
+function normalize(x){ let n=0; for(let i=0;i<x.length;i++)n+=x[i]*x[i]; n=Math.sqrt(n)||1; const y=new Float64Array(x.length); for(let i=0;i<x.length;i++)y[i]=x[i]/n; return y; }
+// correlated key: blend an independent random dir with a shared base dir
+function corrKey(d, base, rho){ const x=new Float64Array(d); for(let i=0;i<d;i++)x[i]=rho*base[i]+(1-rho)*randn(); return normalize(x); }
+function Wzeros(d){ return new Float64Array(d*d); }
+function matVec(W,k,d){ const o=new Float64Array(d); for(let i=0;i<d;i++){ let s=0; const r=i*d; for(let j=0;j<d;j++)s+=W[r+j]*k[j]; o[i]=s; } return o; }
+function cos(a,b){ let d=0,na=0,nb=0; for(let i=0;i<a.length;i++){d+=a[i]*b[i];na+=a[i]*a[i];nb+=b[i]*b[i];} return d/((Math.sqrt(na)*Math.sqrt(nb))||1); }
+
+/* ---------- the write rules (return updated W in place) ----------
+   Hebbian / linear attention:  W += v kᵀ
+   Delta rule (DeltaNet):       W += β (v − Wk) kᵀ  = one SGD step on ½‖v−Wk‖²
+   Gated delta (Gated DeltaNet):W ← α W(I−β kkᵀ) + β v kᵀ  (scalar forget α)
+   ----------------------------------------------------------------- */
+function writeHebb(W,k,v,d,lr){ lr=lr||1; for(let i=0;i<d;i++){ const r=i*d, vi=lr*v[i]; for(let j=0;j<d;j++)W[r+j]+=vi*k[j]; } }
+function writeDelta(W,k,v,d,beta){ const vh=matVec(W,k,d); for(let i=0;i<d;i++){ const r=i*d, e=beta*(v[i]-vh[i]); for(let j=0;j<d;j++)W[r+j]+=e*k[j]; } }
+function writeGated(W,k,v,d,beta,alpha){ if(alpha!==1){ for(let i=0;i<W.length;i++)W[i]*=alpha; } writeDelta(W,k,v,d,beta); }
+
+/* average recall (cosine) over a set of stored pairs given memory W */
+function recall(W, keys, vals, d){ let s=0; for(let i=0;i<keys.length;i++){ s+=cos(matVec(W,keys[i],d), vals[i]); } return keys.length? s/keys.length : 0; }
+
+/* generate N key/value pairs. rho controls key correlation (0 = ~orthogonal-ish). */
+function genPairs(N,d,rho){ const keys=[],vals=[]; const base=randUnit(d); for(let i=0;i<N;i++){ keys.push(rho>0? corrKey(d,base,rho): randUnit(d)); vals.push(randUnit(d)); } return {keys,vals}; }
+
+/* ---------- canvas helpers ---------- */
+function dpiCanvas(w,h){ const c=document.createElement('canvas'); const dpr=Math.min(window.devicePixelRatio||1,2); c.width=w*dpr; c.height=h*dpr; c.style.width=w+'px'; c.style.height=h+'px'; const ctx=c.getContext('2d'); ctx.scale(dpr,dpr); return {c,ctx}; }
+function divergeColor(t){ // t in [-1,1] -> teal(neg? no) ; use blue/white/red diverging
+  t=Math.max(-1,Math.min(1,t));
+  if(t>=0){ const a=t; return `rgb(${Math.round(20+235*a*0+55*a)},${Math.round(224*a+30)},${Math.round(200*a+40)})`; }
+  else{ const a=-t; return `rgb(${Math.round(255*a+30)},${Math.round(107*a+30)},${Math.round(139*a+50)})`; }
+}
+function heatmap(ctx,W,d,x,y,size){ // draw d×d matrix, normalized by max abs
+  let mx=1e-9; for(let i=0;i<W.length;i++){ const a=Math.abs(W[i]); if(a>mx)mx=a; }
+  const cw=size/d; for(let i=0;i<d;i++){ for(let j=0;j<d;j++){ const v=W[i*d+j]/mx; ctx.fillStyle=divergeColor(v); ctx.fillRect(x+j*cw, y+i*cw, Math.ceil(cw), Math.ceil(cw)); } }
+  ctx.strokeStyle='#222d40'; ctx.lineWidth=1; ctx.strokeRect(x+.5,y+.5,size,size);
+  return mx;
+}
+function bars(ctx,vals,x,y,w,h,color,ref){ // ref optional array
+  const n=vals.length; const bw=w/n; let mx=1e-9; for(const v of vals){const a=Math.abs(v); if(a>mx)mx=a;} if(ref){for(const v of ref){const a=Math.abs(v); if(a>mx)mx=a;}}
+  ctx.strokeStyle='#22384f'; ctx.beginPath(); ctx.moveTo(x,y+h/2); ctx.lineTo(x+w,y+h/2); ctx.stroke();
+  if(ref){ ctx.fillStyle='rgba(124,139,255,.35)'; for(let i=0;i<n;i++){ const bh=(ref[i]/mx)*(h/2); ctx.fillRect(x+i*bw+bw*0.15, y+h/2-bh, bw*0.7, bh); } }
+  ctx.fillStyle=color; for(let i=0;i<n;i++){ const bh=(vals[i]/mx)*(h/2); ctx.fillRect(x+i*bw+bw*0.3, y+h/2-bh, bw*0.4, bh); }
+}
+function plot(ctx,series,x,y,w,h,opts){ opts=opts||{};
+  const ymin=opts.ymin!==undefined?opts.ymin:0, ymax=opts.ymax!==undefined?opts.ymax:1;
+  const xmax=opts.xmax||Math.max(1,...series.map(s=>s.data.length));
+  ctx.fillStyle='#0b0e15'; ctx.fillRect(x,y,w,h);
+  ctx.strokeStyle='#1a2333'; ctx.lineWidth=1;
+  for(let g=0;g<=4;g++){ const gy=y+h*g/4; ctx.beginPath(); ctx.moveTo(x,gy); ctx.lineTo(x+w,gy); ctx.stroke();
+    ctx.fillStyle='#586579'; ctx.font='10px '+MONO; ctx.textAlign='right'; ctx.fillText((ymax-(ymax-ymin)*g/4).toFixed(2), x-6, gy+3); }
+  ctx.textAlign='center'; ctx.fillStyle='#586579';
+  if(opts.xlabel){ ctx.fillText(opts.xlabel, x+w/2, y+h+16); }
+  for(const s of series){ ctx.strokeStyle=s.color; ctx.lineWidth=s.w||2; ctx.beginPath();
+    for(let i=0;i<s.data.length;i++){ const px=x+(w*(s.data.length<=1?0:i/(xmax-1))); const py=y+h-h*((s.data[i]-ymin)/(ymax-ymin)); if(i===0)ctx.moveTo(px,py); else ctx.lineTo(px,py); }
+    ctx.stroke();
+    if(s.dot){ const i=s.data.length-1; if(i>=0){ const px=x+(w*(s.data.length<=1?0:i/(xmax-1))); const py=y+h-h*((s.data[i]-ymin)/(ymax-ymin)); ctx.fillStyle=s.color; ctx.beginPath(); ctx.arc(px,py,3,0,7); ctx.fill(); } }
+  }
+  ctx.strokeStyle='#22384f'; ctx.strokeRect(x+.5,y+.5,w,h);
+}
+const MONO="'SF Mono',ui-monospace,'JetBrains Mono',Menlo,Consolas,monospace";
+
+/* ================= TAB REGISTRY ================= */
+const TABS=[];
+function tab(id,name,build){ TABS.push({id,name,build}); }
+
+/* helper builders for DOM */
+function el(tag,cls,html){ const e=document.createElement(tag); if(cls)e.className=cls; if(html!==undefined)e.innerHTML=html; return e; }
+function ctrlRange(label,min,max,val,step,fmt,on){ const c=el('div','ctrl'); const lab=el('label'); const b=el('b'); const nm=el('span',null,label); lab.appendChild(nm); lab.appendChild(b); const inp=el('input'); inp.type='range'; inp.min=min; inp.max=max; inp.step=step; inp.value=val; const upd=()=>{ b.textContent=fmt?fmt(+inp.value):inp.value; }; upd(); inp.addEventListener('input',()=>{upd(); on(+inp.value);}); c.appendChild(lab); c.appendChild(inp); c.get=()=>+inp.value; c.set=(v)=>{inp.value=v;upd();}; return c; }
+function ctrlSelect(label,opts,val,on){ const c=el('div','ctrl'); const lab=el('label',null,label); const sel=el('select'); for(const o of opts){ const op=el('option',null,o.label); op.value=o.value; sel.appendChild(op);} sel.value=val; sel.addEventListener('change',()=>on(sel.value)); c.appendChild(lab); c.appendChild(sel); c.get=()=>sel.value; return c; }
+
+/* =========================================================
+   TAB 1 — OVERVIEW
+   ========================================================= */
+tab('overview','Overview',(root)=>{
+  root.appendChild(el('div','hd','<h2>Fast-weight programming: the memory is written at test time</h2>'
+    +'<p>Attention is quadratic because it keeps <i>every</i> token around. Modern sub-quadratic models throw that away and keep a single fixed-size state instead — a <b>d×d matrix</b> <code style="font-family:'+"'"+'SF Mono'+"'"+',monospace;color:var(--acc)">W</code>. The trick that makes this work is old: that matrix is an <b>associative memory</b>, and each incoming token <b>writes a key→value association into it</b> with one step of online learning. Reading is a matrix–vector product. This is <i>fast-weight programming</i> (Schmidhuber, 1992), and in 2020–2026 it quietly became the backbone of linear attention, DeltaNet, Mamba, Titans, and NVIDIA’s Gated DeltaNet-2.</p>'
+    +'<div class="eq">read: v̂ = W·k &nbsp;&nbsp;·&nbsp;&nbsp; write: W ← W + β (v − W·k) kᵀ &nbsp;&nbsp;<span style="color:var(--mut)">(the delta rule)</span></div>'));
+
+  const g=el('div','grid g3');
+  const c1=el('div','card','<h3>The state is a memory <span class="t">d×d</span></h3><div class="desc">Not a bag of tokens — a matrix that maps keys to values. Capacity is fixed and finite, so <i>what</i> you write and <i>what</i> you erase is everything.</div>');
+  const c2=el('div','card','<h3>Writing = learning <span class="t">1 SGD step</span></h3><div class="desc">The delta update is exactly one gradient step on a tiny regression loss ½‖v−Wk‖². The model literally trains its own memory as it reads. This is why it’s called <i>test-time regression</i>.</div>');
+  const c3=el('div','card','<h3>Delta &gt; Hebb <span class="t">error correction</span></h3><div class="desc">Naïve linear attention just piles up outer products (Hebbian) and interferes with itself. The delta rule first <i>removes</i> the current value at that key, then writes — decorrelating memory and multiplying capacity.</div>');
+  g.appendChild(c1); g.appendChild(c2); g.appendChild(c3);
+  root.appendChild(g);
+
+  const tlCard=el('div','card'); tlCard.style.marginTop='16px';
+  tlCard.appendChild(el('h3',null,'A 34-year thread <span class="t">Hebb → Gated DeltaNet-2</span>'));
+  const tl=el('div','timeline');
+  const items=[
+    ['1949','<b>Hebb’s rule.</b> <span>“Neurons that fire together wire together” — the outer-product write W += v kᵀ. The ancestor of linear attention.</span>'],
+    ['1982','<b>Hopfield networks.</b> <span>Content-addressable associative memory with an energy landscape and capacity ≈ 0.14·N.</span>'],
+    ['1992','<b>Schmidhuber’s fast weights.</b> <span>A slow net emits keys/values that program the <i>fast weights</i> of another net on the fly. The direct blueprint.</span>'],
+    ['2020','<b>Linear Transformers.</b> <span>Katharopoulos et al. — attention without softmax is a linear RNN with a matrix state. O(N) instead of O(N²).</span>'],
+    ['2021','<b>“Linear Transformers are secretly fast weight programmers.”</b> <span>Schlag, Irie, Schmidhuber make the equivalence explicit — and add the delta rule.</span>'],
+    ['2024','<b>DeltaNet, parallelized.</b> <span>Yang et al. make the delta rule trainable at scale over sequence length. Mamba-2 recasts SSMs as the same matrix-memory recurrence.</span>'],
+    ['2025','<b>Titans / ATLAS.</b> <span>Add momentum &amp; deeper memories: “learning to memorize the context at test time.” Test-time regression becomes a unifying framework.</span>'],
+    ['2026','<b>Gated DeltaNet-2 (NVIDIA, May).</b> <span>Decouples the <i>erase</i> gate (key side) from the <i>write</i> gate (value side). Tops RULER long-context retrieval — the current frontier of this thread.</span>']
+  ];
+  for(const it of items){ const row=el('div','tl'); row.appendChild(el('div','yr',it[0])); row.appendChild(el('div','body',it[1])); tl.appendChild(row); }
+  tlCard.appendChild(tl);
+  root.appendChild(tlCard);
+
+  root.appendChild(el('div','note','<b>How to use this lab.</b> Every panel runs real linear algebra in your browser (seeded, reproducible). Start with <span class="kbd">Memory</span> to see a matrix hold associations, then <span class="kbd">Write Rules</span> to watch delta beat Hebb, <span class="kbd">Regression</span> for the learning view, <span class="kbd">Capacity</span> for the interference cliff, <span class="kbd">Haystack</span> for long-context forgetting, and <span class="kbd">Decouple</span> for the 2026 Gated DeltaNet-2 idea.'));
+});
+
+/* =========================================================
+   TAB 2 — MEMORY playground
+   ========================================================= */
+tab('memory','Memory',(root)=>{
+  root.appendChild(el('div','hd','<h2>An associative memory you can write to</h2>'
+    +'<p>Write <b>N</b> random key→value pairs into a d×d matrix with a chosen rule, then look at the matrix and probe how well each stored value can be read back. The heatmap is <code style="color:var(--acc)">W</code>; blue = positive, pink = negative. Pick a pair on the right to compare the <i>retrieved</i> value (teal) against the <i>true</i> value (violet).</p>'));
+
+  const card=el('div','card');
+  let d=24, N=10, rho=0.0, rule='delta', beta=1.0, alpha=1.0, sel=0;
+  let pairs=genPairs(N,d,rho), W=Wzeros(d);
+
+  const ctrls=el('div','ctrls');
+  const cd=ctrlRange('dim d',8,40,d,1,v=>v,v=>{d=v|0;});
+  const cn=ctrlRange('# pairs N',1,40,N,1,v=>v,v=>{N=v|0;});
+  const cr=ctrlRange('key corr ρ',0,0.95,rho,0.05,v=>v.toFixed(2),v=>{rho=v;});
+  const cb=ctrlRange('step β',0.1,1.5,beta,0.05,v=>v.toFixed(2),v=>{beta=v;});
+  const ca=ctrlRange('forget α',0.8,1.0,alpha,0.005,v=>v.toFixed(3),v=>{alpha=v;});
+  const rb=el('div','ctrl'); rb.appendChild(el('label',null,'write rule'));
+  const rbb=el('div','rulebtns');
+  const rules=[['hebb','Hebbian'],['delta','Delta'],['gated','Gated Δ']];
+  const rbtns={};
+  rules.forEach(r=>{ const b=el('button','btn'+(r[0]===rule?' sel':''),r[1]); b.onclick=()=>{rule=r[0]; Object.values(rbtns).forEach(x=>x.classList.remove('sel')); b.classList.add('sel'); run();}; rbtns[r[0]]=b; rbb.appendChild(b); });
+  rb.appendChild(rbb);
+  ctrls.appendChild(cd); ctrls.appendChild(cn); ctrls.appendChild(cr); ctrls.appendChild(rb); ctrls.appendChild(cb); ctrls.appendChild(ca);
+  card.appendChild(ctrls);
+
+  const btnrow=el('div','btnrow'); const bWrite=el('button','btn primary','↻ Regenerate & write'); const bSeed=el('button','btn','new seed');
+  btnrow.appendChild(bWrite); btnrow.appendChild(bSeed); card.appendChild(btnrow);
+
+  const wrapv=el('div','grid g2'); wrapv.style.marginTop='16px';
+  const left=el('div'); const right=el('div');
+  const {c:cvW,ctx:ctxW}=dpiCanvas(320,320); left.appendChild(el('div','desc','Memory matrix W (d×d)')); left.appendChild(cvW);
+  const {c:cvB,ctx:ctxB}=dpiCanvas(360,150); right.appendChild(el('div','desc','Retrieved value W·k (teal) vs true value (violet)')); right.appendChild(cvB);
+  const pickWrap=el('div'); pickWrap.style.marginTop='10px'; right.appendChild(el('div','desc','pick a stored pair to probe:')); right.appendChild(pickWrap);
+  const statBox=el('div','stat'); right.appendChild(statBox);
+  wrapv.appendChild(left); wrapv.appendChild(right); card.appendChild(wrapv);
+  card.appendChild(el('div','note','<b>Try:</b> set the rule to <b>Hebbian</b> and push ρ (key correlation) up — recall collapses as keys overlap. Switch to <b>Delta</b>: it stays sharp because each write subtracts the current read first. <b>Gated Δ</b> with α&lt;1 slowly forgets older pairs (watch low indices fade).'));
+  root.appendChild(card);
+
+  function run(){
+    // reflect enabled controls
+    ca.style.opacity = (rule==='gated')?1:0.4;
+    cb.style.opacity = (rule==='hebb')?0.4:1;
+    W=Wzeros(d);
+    for(let i=0;i<pairs.keys.length;i++){
+      if(rule==='hebb') writeHebb(W,pairs.keys[i],pairs.vals[i],d,1);
+      else if(rule==='delta') writeDelta(W,pairs.keys[i],pairs.vals[i],d,beta);
+      else writeGated(W,pairs.keys[i],pairs.vals[i],d,beta,alpha);
+    }
+    ctxW.clearRect(0,0,320,320); heatmap(ctxW,W,d,0,0,320);
+    drawProbe();
+    // pick buttons
+    pickWrap.innerHTML='';
+    for(let i=0;i<pairs.keys.length;i++){ const b=el('button','btn'+(i===sel?' sel':''),''+i); b.style.padding='5px 9px'; b.onclick=()=>{sel=i; drawProbe(); [...pickWrap.children].forEach(x=>x.classList.remove('sel')); b.classList.add('sel');}; if(i===sel)b.classList.add('sel'); pickWrap.appendChild(b); }
+    const rc=recall(W,pairs.keys,pairs.vals,d);
+    statBox.innerHTML='';
+    const s1=el('div','s'); s1.innerHTML='<div class="v">'+(rc*100).toFixed(1)+'%</div><div class="k">avg recall (cosine)</div>';
+    const cV=cos(matVec(W,pairs.keys[sel],d),pairs.vals[sel]);
+    const s2=el('div','s'); s2.innerHTML='<div class="v alt">'+(cV*100).toFixed(1)+'%</div><div class="k">recall of pair #'+sel+'</div>';
+    statBox.appendChild(s1); statBox.appendChild(s2);
+  }
+  function drawProbe(){ if(sel>=pairs.keys.length)sel=0; const vh=matVec(W,pairs.keys[sel],d); ctxB.clearRect(0,0,360,150); bars(ctxB,Array.from(vh),0,10,360,130,'#37e0c8',Array.from(pairs.vals[sel])); }
+
+  bWrite.onclick=()=>{ pairs=genPairs(N,d,rho); sel=0; run(); };
+  bSeed.onclick=()=>{ reseed((Math.random()*1e9)|0); pairs=genPairs(N,d,rho); sel=0; run(); };
+  // recompute when sliders that change structure move
+  [cd,cn,cr].forEach(c=>{ const inp=c.querySelector('input'); inp.addEventListener('change',()=>{ pairs=genPairs(N,d,rho); sel=Math.min(sel,N-1); run(); }); });
+  [cb,ca].forEach(c=>{ const inp=c.querySelector('input'); inp.addEventListener('input',()=>run()); });
+  run();
+});
+
+/* =========================================================
+   TAB 3 — WRITE RULES streaming comparison
+   ========================================================= */
+tab('rules','Write Rules',(root)=>{
+  root.appendChild(el('div','hd','<h2>Hebbian vs Delta vs Gated — streamed live</h2>'
+    +'<p>Stream a sequence of key→value tokens into three memories at once and track how well <i>all pairs written so far</i> can still be read back. Hebbian piles up interference; the delta rule error-corrects; gated delta trades a little capacity to forget stale entries. This is exactly the difference that separates vanilla linear attention from DeltaNet.</p>'));
+
+  const card=el('div','card');
+  let d=32, rho=0.3, beta=1.0, alpha=0.98, speed=1;
+  const ctrls=el('div','ctrls');
+  ctrls.appendChild(ctrlRange('dim d',8,48,d,1,v=>v,v=>{d=v|0;}));
+  ctrls.appendChild(ctrlRange('key corr ρ',0,0.9,rho,0.05,v=>v.toFixed(2),v=>{rho=v;}));
+  ctrls.appendChild(ctrlRange('step β',0.2,1.3,beta,0.05,v=>v.toFixed(2),v=>{beta=v;}));
+  ctrls.appendChild(ctrlRange('gated forget α',0.9,1.0,alpha,0.005,v=>v.toFixed(3),v=>{alpha=v;}));
+  card.appendChild(ctrls);
+  const btnrow=el('div','btnrow'); const bRun=el('button','btn primary','▶ Stream 60 tokens'); const bStop=el('button','btn','■ stop'); const bReset=el('button','btn','reset');
+  btnrow.appendChild(bRun); btnrow.appendChild(bStop); btnrow.appendChild(bReset); card.appendChild(btnrow);
+  const {c:cv,ctx}=dpiCanvas(760,300); const cvWrap=el('div'); cvWrap.style.marginTop='16px'; cvWrap.appendChild(cv); card.appendChild(cvWrap);
+  const leg=el('div','legend'); leg.innerHTML='<div class="li"><span class="sw" style="background:#ff6b8b"></span>Hebbian (linear attn)</div><div class="li"><span class="sw" style="background:#37e0c8"></span>Delta rule</div><div class="li"><span class="sw" style="background:#7c8bff"></span>Gated Δ</div>'; card.appendChild(leg);
+  const statBox=el('div','stat'); card.appendChild(statBox);
+  card.appendChild(el('div','note','<b>Watch:</b> with correlated keys (ρ&gt;0), the pink Hebbian curve peaks then <i>decays</i> — every new token corrupts old memories. The teal delta curve holds near 1 until capacity (~d pairs) runs out. Push β above ~1.1 and delta starts to overshoot (oscillate): the learning rate is too large.'));
+  root.appendChild(card);
+
+  let Wh,Wd,Wg,keys,vals,rH,rD,rG,tk,anim=null;
+  function reset(){ Wh=Wzeros(d);Wd=Wzeros(d);Wg=Wzeros(d); keys=[];vals=[]; rH=[];rD=[];rG=[]; tk=0; draw(); statBox.innerHTML=''; }
+  const base0={v:null};
+  function step(){ const base = keys.length? base0.v : (base0.v=randUnit(d)); const k= rho>0? corrKey(d,base,rho): randUnit(d); const v=randUnit(d); keys.push(k); vals.push(v);
+    writeHebb(Wh,k,v,d,1); writeDelta(Wd,k,v,d,beta); writeGated(Wg,k,v,d,beta,alpha);
+    rH.push(recall(Wh,keys,vals,d)); rD.push(recall(Wd,keys,vals,d)); rG.push(recall(Wg,keys,vals,d)); tk++;
+  }
+  function draw(){ ctx.clearRect(0,0,760,300); plot(ctx,[
+      {data:rH,color:'#ff6b8b',dot:true},{data:rD,color:'#37e0c8',dot:true},{data:rG,color:'#7c8bff',dot:true}
+    ],46,14,690,250,{ymin:0,ymax:1,xmax:Math.max(60,tk),xlabel:'tokens streamed →  (recall of all pairs written so far ↑)'});
+    if(tk>0){ statBox.innerHTML=''; const mk=(lab,arr,cl)=>{const s=el('div','s'); s.innerHTML='<div class="v" style="color:'+cl+'">'+(arr[arr.length-1]*100).toFixed(0)+'%</div><div class="k">'+lab+'</div>'; return s;}; statBox.appendChild(mk('Hebbian recall',rH,'#ff6b8b')); statBox.appendChild(mk('Delta recall',rD,'#37e0c8')); statBox.appendChild(mk('Gated Δ recall',rG,'#7c8bff')); const s=el('div','s'); s.innerHTML='<div class="v a3">'+tk+'</div><div class="k">tokens / pairs</div>'; statBox.appendChild(s); }
+  }
+  function loop(){ for(let i=0;i<speed;i++){ if(tk>=60){ stop(); return; } step(); } draw(); anim=requestAnimationFrame(loop); }
+  function stop(){ if(anim){cancelAnimationFrame(anim); anim=null;} }
+  bRun.onclick=()=>{ if(anim)return; if(tk>=60)reset(); base0.v=randUnit(d); loop(); };
+  bStop.onclick=stop; bReset.onclick=()=>{stop(); base0.v=null; reset();};
+  [...ctrls.querySelectorAll('input')].forEach(inp=>inp.addEventListener('change',()=>{stop();base0.v=null;reset();}));
+  reset();
+});
+
+/* =========================================================
+   TAB 4 — REGRESSION view
+   ========================================================= */
+tab('regression','Regression',(root)=>{
+  root.appendChild(el('div','hd','<h2>Writing to memory <i>is</i> learning</h2>'
+    +'<p>Fix a small set of key→value pairs and sweep the delta rule over them repeatedly. Each update is one SGD step on the regression loss <code style="color:var(--acc)">L = ½ Σ ‖vᵢ − W·kᵢ‖²</code>, so the total loss falls exactly like training a linear model — because it <i>is</i> one. Turn the step β up too far and it diverges; add <b>momentum</b> (the Titans idea) to converge faster and ride through it.</p>'
+    +'<div class="eq">W<sub>t+1</sub> = W<sub>t</sub> + β (v − W<sub>t</sub>k) kᵀ &nbsp;=&nbsp; W<sub>t</sub> − β ∇<sub>W</sub> ½‖v − W<sub>t</sub>k‖²</div>'));
+
+  const card=el('div','card');
+  let d=20, N=8, beta=0.5, mom=0.0;
+  const ctrls=el('div','ctrls');
+  ctrls.appendChild(ctrlRange('dim d',6,32,d,1,v=>v,v=>{d=v|0;}));
+  ctrls.appendChild(ctrlRange('# pairs N',2,20,N,1,v=>v,v=>{N=v|0;}));
+  ctrls.appendChild(ctrlRange('step β',0.05,1.6,beta,0.05,v=>v.toFixed(2),v=>{beta=v; run();}));
+  ctrls.appendChild(ctrlRange('momentum',0,0.95,mom,0.05,v=>v.toFixed(2),v=>{mom=v; run();}));
+  card.appendChild(ctrls);
+  const btnrow=el('div','btnrow'); const bReg=el('button','btn primary','↻ new problem'); btnrow.appendChild(bReg); card.appendChild(btnrow);
+  const {c:cv,ctx}=dpiCanvas(760,300); const w=el('div'); w.style.marginTop='16px'; w.appendChild(cv); card.appendChild(w);
+  const leg=el('div','legend'); leg.innerHTML='<div class="li"><span class="sw" style="background:#37e0c8"></span>regression loss (log scale)</div>'; card.appendChild(leg);
+  const statBox=el('div','stat'); card.appendChild(statBox);
+  card.appendChild(el('div','note','<b>The point:</b> a linear-attention layer with the delta rule is silently solving a least-squares problem inside its forward pass. Small β → slow, safe descent. β&gt;1 with correlated keys → the loss can blow up (overshoot). Momentum smooths the path — this is why Titans/ATLAS add a momentum term to their memory optimizer.'));
+  root.appendChild(card);
+
+  let keys,vals;
+  function gen(){ const p=genPairs(N,d,0.4); keys=p.keys; vals=p.vals; }
+  function run(){ if(!keys)gen(); let W=Wzeros(d); let Vmom=Wzeros(d); const loss=[]; const EP=40; const order=[];
+    for(let e=0;e<EP;e++){ let L=0; for(let i=0;i<keys.length;i++){ L+=0.5*sq(sub(matVec(W,keys[i],d),vals[i])); } loss.push(L/keys.length);
+      for(let i=0;i<keys.length;i++){ const vh=matVec(W,keys[i],d); for(let r=0;r<d;r++){ const e2=beta*(vals[i][r]-vh[r]); for(let c=0;c<d;c++){ const g=e2*keys[i][c]; Vmom[r*d+c]=mom*Vmom[r*d+c]+g; W[r*d+c]+=Vmom[r*d+c]; } } }
+    }
+    // log-scale plot
+    const lg=loss.map(x=>Math.log10(Math.max(x,1e-6)));
+    let lo=Math.min(...lg), hi=Math.max(...lg); if(hi-lo<0.5){hi=lo+0.5;}
+    ctx.clearRect(0,0,760,300);
+    plot(ctx,[{data:lg.map(x=>(x-lo)/(hi-lo)),color:'#37e0c8',w:2.5,dot:true}],46,14,690,250,{ymin:0,ymax:1,xmax:EP,xlabel:'delta-rule sweeps (epochs) →   loss ↓  (log scale)'});
+    ctx.fillStyle='#586579'; ctx.font='10px '+MONO; ctx.textAlign='right'; ctx.fillText('1e'+hi.toFixed(1),40,26); ctx.fillText('1e'+lo.toFixed(1),40,258);
+    statBox.innerHTML='';
+    const final=loss[loss.length-1]; const diverged=final>loss[0]*1.2||!isFinite(final);
+    const s1=el('div','s'); s1.innerHTML='<div class="v">'+(final<1e-3?final.toExponential(1):final.toFixed(3))+'</div><div class="k">final loss / pair</div>';
+    const s2=el('div','s'); s2.innerHTML='<div class="v '+(diverged?'':'alt')+'" style="color:'+(diverged?'#ff6b6b':'#37e0c8')+'">'+(diverged?'diverged':'converged')+'</div><div class="k">β = '+beta.toFixed(2)+', mom = '+mom.toFixed(2)+'</div>';
+    statBox.appendChild(s1); statBox.appendChild(s2);
+  }
+  function sub(a,b){ const o=new Float64Array(a.length); for(let i=0;i<a.length;i++)o[i]=a[i]-b[i]; return o; }
+  function sq(a){ let s=0; for(let i=0;i<a.length;i++)s+=a[i]*a[i]; return s; }
+  bReg.onclick=()=>{gen(); run();};
+  [...ctrls.querySelectorAll('input')].forEach(inp=>inp.addEventListener('change',()=>{gen();run();}));
+  gen(); run();
+});
+
+/* =========================================================
+   TAB 5 — CAPACITY sweep
+   ========================================================= */
+tab('capacity','Capacity',(root)=>{
+  root.appendChild(el('div','hd','<h2>The interference cliff</h2>'
+    +'<p>A d×d memory can only hold so much. Sweep the number of stored pairs from 1 up and plot average recall for each rule. Hebbian degrades early because non-orthogonal keys collide; the delta rule stays near-perfect until it approaches its hard capacity of ~d associations, then falls off a cliff. Increase key correlation ρ and every curve moves left.</p>'));
+  const card=el('div','card');
+  let d=32, rho=0.2, trials=4;
+  const ctrls=el('div','ctrls');
+  ctrls.appendChild(ctrlRange('dim d',8,48,d,1,v=>v,v=>{d=v|0;}));
+  ctrls.appendChild(ctrlRange('key corr ρ',0,0.9,rho,0.05,v=>v.toFixed(2),v=>{rho=v;}));
+  ctrls.appendChild(ctrlRange('trials (avg)',1,10,trials,1,v=>v,v=>{trials=v|0;}));
+  card.appendChild(ctrls);
+  const btnrow=el('div','btnrow'); const bGo=el('button','btn primary','▶ run sweep'); btnrow.appendChild(bGo); card.appendChild(btnrow);
+  const {c:cv,ctx}=dpiCanvas(760,300); const w=el('div'); w.style.marginTop='16px'; w.appendChild(cv); card.appendChild(w);
+  const leg=el('div','legend'); leg.innerHTML='<div class="li"><span class="sw" style="background:#ff6b8b"></span>Hebbian (single write)</div><div class="li"><span class="sw" style="background:#37e0c8"></span>Delta (converged)</div><div class="li"><span class="sw" style="background:#586579"></span>d (capacity marker)</div>'; card.appendChild(leg);
+  const statBox=el('div','stat'); card.appendChild(statBox);
+  card.appendChild(el('div','note','<b>Rule of thumb:</b> iterated to convergence, the delta rule realizes almost the full ≈d capacity of the matrix (it decorrelates keys as it writes, approaching the pseudo-inverse memory), then drops off a cliff once N&gt;d — you cannot fit more than d independent constraints. Hebbian effective capacity scales only like ~d/interference and never gets near the ceiling. That gap is why DeltaNet beats vanilla linear attention on recall-heavy benchmarks like RULER. <i>(The online single-pass dynamics live in the Write&nbsp;Rules tab.)</i>'));
+  root.appendChild(card);
+
+  function run(){ const Nmax=Math.round(d*1.8); const H=[],D=[]; const EP=12;
+    for(let n=1;n<=Nmax;n++){ let sh=0,sd=0; for(let t=0;t<trials;t++){ const p=genPairs(n,d,rho); let Wh=Wzeros(d),Wd=Wzeros(d);
+        for(let i=0;i<n;i++){ writeHebb(Wh,p.keys[i],p.vals[i],d,1); }
+        // delta iterated to convergence = the test-time-regression (pseudo-inverse) memory; reveals the true ~d ceiling
+        for(let e=0;e<EP;e++){ for(let i=0;i<n;i++){ writeDelta(Wd,p.keys[i],p.vals[i],d,0.5); } }
+        sh+=recall(Wh,p.keys,p.vals,d); sd+=recall(Wd,p.keys,p.vals,d); } H.push(Math.max(0,sh/trials)); D.push(Math.max(0,sd/trials)); }
+    ctx.clearRect(0,0,760,300);
+    plot(ctx,[{data:H,color:'#ff6b8b',w:2.5},{data:D,color:'#37e0c8',w:2.5}],46,14,690,250,{ymin:0,ymax:1,xmax:Nmax,xlabel:'# stored pairs N →   avg recall ↑'});
+    // capacity marker at N=d
+    const px=46+690*((d-1)/(Nmax-1)); ctx.strokeStyle='#586579'; ctx.setLineDash([4,4]); ctx.beginPath(); ctx.moveTo(px,14); ctx.lineTo(px,264); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle='#586579'; ctx.font='10px '+MONO; ctx.textAlign='center'; ctx.fillText('N=d='+d, px, 12);
+    // find 90% recall point for delta
+    let cap=0; for(let i=0;i<D.length;i++){ if(D[i]>=0.9)cap=i+1; }
+    statBox.innerHTML='';
+    const s1=el('div','s'); s1.innerHTML='<div class="v">'+cap+'</div><div class="k">delta pairs @ ≥90% recall</div>';
+    let hcap=0; for(let i=0;i<H.length;i++){ if(H[i]>=0.9)hcap=i+1; }
+    const s2=el('div','s'); s2.innerHTML='<div class="v" style="color:#ff6b8b">'+hcap+'</div><div class="k">Hebbian pairs @ ≥90%</div>';
+    const s3=el('div','s'); s3.innerHTML='<div class="v alt">'+(hcap>0?(cap/hcap).toFixed(1)+'×':'—')+'</div><div class="k">delta capacity gain</div>';
+    statBox.appendChild(s1); statBox.appendChild(s2); statBox.appendChild(s3);
+  }
+  bGo.onclick=run;
+  [...ctrls.querySelectorAll('input')].forEach(inp=>inp.addEventListener('change',run));
+  run();
+});
+
+/* =========================================================
+   TAB 6 — HAYSTACK (needle in a haystack)
+   ========================================================= */
+tab('haystack','Haystack',(root)=>{
+  root.appendChild(el('div','hd','<h2>Needle in a haystack: long-context retrieval</h2>'
+    +'<p>This is the RULER benchmark in miniature. A handful of <b>needle</b> key→value facts are dropped into a long stream of random <b>distractor</b> tokens. At the end we query each needle key and measure recall. A forget gate α lets old memories decay: too much decay and early needles vanish; too little and distractors drown everything out. Watch recall vs how long ago the needle appeared.</p>'));
+  const card=el('div','card');
+  let d=40, L=200, needles=8, alpha=0.995, useDelta=1;
+  const ctrls=el('div','ctrls');
+  ctrls.appendChild(ctrlRange('dim d',16,64,d,1,v=>v,v=>{d=v|0;}));
+  ctrls.appendChild(ctrlRange('seq length L',60,400,L,10,v=>v,v=>{L=v|0;}));
+  ctrls.appendChild(ctrlRange('# needles',2,16,needles,1,v=>v,v=>{needles=v|0;}));
+  ctrls.appendChild(ctrlRange('forget α',0.95,1.0,alpha,0.002,v=>v.toFixed(3),v=>{alpha=v;}));
+  const rb=el('div','ctrl'); rb.appendChild(el('label',null,'memory rule'));
+  const rbb=el('div','rulebtns'); const bD=el('button','btn sel','Gated Δ'); const bH=el('button','btn','Gated Hebb'); bD.onclick=()=>{useDelta=1;bD.classList.add('sel');bH.classList.remove('sel');run();}; bH.onclick=()=>{useDelta=0;bH.classList.add('sel');bD.classList.remove('sel');run();}; rbb.appendChild(bD); rbb.appendChild(bH); rb.appendChild(rbb); ctrls.appendChild(rb);
+  card.appendChild(ctrls);
+  const btnrow=el('div','btnrow'); const bGo=el('button','btn primary','▶ run retrieval'); btnrow.appendChild(bGo); card.appendChild(btnrow);
+  const {c:cv,ctx}=dpiCanvas(760,300); const w=el('div'); w.style.marginTop='16px'; w.appendChild(cv); card.appendChild(w);
+  const leg=el('div','legend'); leg.innerHTML='<div class="li"><span class="sw" style="background:#37e0c8"></span>needle recall</div><div class="li"><span class="sw" style="background:#586579;height:8px;width:8px;border-radius:50%"></span>needle position in stream</div>'; card.appendChild(leg);
+  const statBox=el('div','stat'); card.appendChild(statBox);
+  card.appendChild(el('div','note','<b>The tension of long context:</b> a finite matrix memory can’t remember everything. Gating decides what survives. Gated DeltaNet-2’s advance (next tab) is to make erase and write <i>separate, channel-wise</i> gates so the model can hold a few important needles while still overwriting noise — which is why it wins on multi-key RULER.'));
+  root.appendChild(card);
+
+  function run(){ let W=Wzeros(d); const nk=[],nv=[],npos=[]; const positions=new Set(); while(positions.size<needles){ positions.add(1+Math.floor(RND()*(L-2))); } const posArr=[...positions].sort((a,b)=>a-b);
+    // pre-generate needle keys/values
+    for(let i=0;i<needles;i++){ nk.push(randUnit(d)); nv.push(randUnit(d)); }
+    let ni=0;
+    for(let t=0;t<L;t++){ let k,v,isNeedle=false; if(ni<posArr.length && t===posArr[ni]){ k=nk[ni]; v=nv[ni]; npos.push(t); isNeedle=true; ni++; } else { k=randUnit(d); v=randUnit(d); }
+      if(useDelta) writeGated(W,k,v,d,1.0,alpha); else { for(let i=0;i<W.length;i++)W[i]*=alpha; writeHebb(W,k,v,d,1); }
+    }
+    const rec=[]; for(let i=0;i<needles;i++){ rec.push({age:L-npos[i], r:Math.max(0,cos(matVec(W,nk[i],d),nv[i])), pos:npos[i]}); }
+    rec.sort((a,b)=>a.pos-b.pos);
+    ctx.clearRect(0,0,760,300);
+    // custom scatter+line by position
+    const x0=46,y0=14,pw=690,ph=250;
+    ctx.fillStyle='#0b0e15'; ctx.fillRect(x0,y0,pw,ph);
+    ctx.strokeStyle='#1a2333'; for(let g=0;g<=4;g++){ const gy=y0+ph*g/4; ctx.beginPath(); ctx.moveTo(x0,gy); ctx.lineTo(x0+pw,gy); ctx.stroke(); ctx.fillStyle='#586579'; ctx.font='10px '+MONO; ctx.textAlign='right'; ctx.fillText((1-g/4).toFixed(2),x0-6,gy+3);}
+    ctx.strokeStyle='#37e0c8'; ctx.lineWidth=2; ctx.beginPath();
+    rec.forEach((p,i)=>{ const px=x0+pw*(p.pos/(L-1)); const py=y0+ph-ph*p.r; if(i===0)ctx.moveTo(px,py); else ctx.lineTo(px,py); });
+    ctx.stroke();
+    rec.forEach(p=>{ const px=x0+pw*(p.pos/(L-1)); const py=y0+ph-ph*p.r; ctx.fillStyle='#37e0c8'; ctx.beginPath(); ctx.arc(px,py,4,0,7); ctx.fill(); ctx.fillStyle='#586579'; ctx.beginPath(); ctx.arc(px,y0+ph-2,3,0,7); ctx.fill(); });
+    ctx.strokeStyle='#22384f'; ctx.strokeRect(x0+.5,y0+.5,pw,ph);
+    ctx.fillStyle='#586579'; ctx.textAlign='center'; ctx.fillText('needle position in stream  (early ← → recent) ·  recall ↑', x0+pw/2, y0+ph+16);
+    const avg=rec.reduce((a,b)=>a+b.r,0)/rec.length; const recent=rec[rec.length-1].r, oldest=rec[0].r;
+    statBox.innerHTML='';
+    const mk=(lab,val,cl)=>{const s=el('div','s'); s.innerHTML='<div class="v" style="color:'+cl+'">'+(val*100).toFixed(0)+'%</div><div class="k">'+lab+'</div>'; return s;};
+    statBox.appendChild(mk('avg needle recall',avg,'#37e0c8')); statBox.appendChild(mk('most recent needle',recent,'#7c8bff')); statBox.appendChild(mk('oldest needle',oldest,'#ffb454'));
+  }
+  bGo.onclick=run;
+  [...ctrls.querySelectorAll('input')].forEach(inp=>inp.addEventListener('change',run));
+  run();
+});
+
+/* =========================================================
+   TAB 7 — DECOUPLE (Gated DeltaNet-2)
+   ========================================================= */
+tab('decouple','Decouple',(root)=>{
+  root.appendChild(el('div','hd','<h2>Gated DeltaNet-2: decoupling <i>erase</i> from <i>write</i></h2>'
+    +'<p>The 2026 frontier idea. Ordinary gated delta uses a <b>single scalar gate</b> that decays the whole memory equally each step. Gated DeltaNet-2 splits that into two <b>channel-wise</b> gates: an <b>erase</b> gate on the key side (which dimensions to forget) and a <b>write</b> gate on the value side (which dimensions to imprint). Some channels can be long-term registers while others are volatile scratch space — so a few important needles survive while noise gets overwritten.</p>'
+    +'<div class="eq">scalar:&nbsp; W ← α·W(I − β kkᵀ) + β vkᵀ &nbsp;&nbsp;→&nbsp;&nbsp; decoupled:&nbsp; W ← diag(<span style="color:var(--acc3)">e</span>)·W(I − β kkᵀ) + diag(<span style="color:var(--acc)">w</span>)·vkᵀ</div>'));
+  const card=el('div','card');
+  let d=48, L=240, needles=10, gateSpread=0.6;
+  const ctrls=el('div','ctrls');
+  ctrls.appendChild(ctrlRange('dim d',24,64,d,1,v=>v,v=>{d=v|0;}));
+  ctrls.appendChild(ctrlRange('seq length L',80,400,L,10,v=>v,v=>{L=v|0;}));
+  ctrls.appendChild(ctrlRange('# needles',3,20,needles,1,v=>v,v=>{needles=v|0;}));
+  ctrls.appendChild(ctrlRange('channel spread',0,1,gateSpread,0.05,v=>v.toFixed(2),v=>{gateSpread=v;}));
+  card.appendChild(ctrls);
+  const btnrow=el('div','btnrow'); const bGo=el('button','btn primary','▶ compare'); btnrow.appendChild(bGo); card.appendChild(btnrow);
+  const wrapv=el('div','grid g2'); wrapv.style.marginTop='16px';
+  const left=el('div'); const {c:cvBar,ctx:ctxBar}=dpiCanvas(360,220); left.appendChild(el('div','desc','Per-channel gates in Gated DeltaNet-2 (amber = erase eₖ, teal = write w)')); left.appendChild(cvBar);
+  const right=el('div'); const {c:cvP,ctx:ctxP}=dpiCanvas(360,220); right.appendChild(el('div','desc','Needle recall by age — scalar gate vs decoupled')); right.appendChild(cvP);
+  wrapv.appendChild(left); wrapv.appendChild(right); card.appendChild(wrapv);
+  const leg=el('div','legend'); leg.innerHTML='<div class="li"><span class="sw" style="background:#586579"></span>scalar gate (Gated Δ)</div><div class="li"><span class="sw" style="background:#37e0c8"></span>decoupled (GDN-2)</div>'; card.appendChild(leg);
+  const statBox=el('div','stat'); card.appendChild(statBox);
+  card.appendChild(el('div','note','<b>Why it helps:</b> a scalar gate forces one forgetting speed for the whole memory — you either keep noise or lose signal. Channel-wise erase/write lets the model allocate slow-forgetting channels to persistent facts and fast-forgetting channels to transient context. In the plot, the teal (decoupled) curve holds recall for <i>older</i> needles far better than the scalar baseline. This is the mechanism behind Gated DeltaNet-2’s RULER gains (NVIDIA, 2026).'));
+  root.appendChild(card);
+
+  // channel-wise gates: half the channels are "persistent" (erase~1, i.e. slow forget), half volatile
+  function makeGates(){ const eras=new Float64Array(d), wr=new Float64Array(d);
+    for(let i=0;i<d;i++){ const persistent = i < d*0.5; // low channels persistent
+      const base = persistent? 0.9995 : (0.995 - 0.02*gateSpread);
+      eras[i]=Math.min(0.9999, base - (persistent?0:0.01*RND()*gateSpread));
+      wr[i]= persistent? (0.7 + 0.3*RND()) : 1.0; // persistent channels write more gently
+    }
+    return {eras,wr};
+  }
+  function runSeq(mode,gates,nk,nv,posArr){ let W=Wzeros(d); let ni=0; const alphaScalar=0.997;
+    for(let t=0;t<L;t++){ let k,v; if(ni<posArr.length && t===posArr[ni]){ k=nk[ni]; v=nv[ni]; ni++; } else { k=randUnit(d); v=randUnit(d); }
+      if(mode==='scalar'){ writeGated(W,k,v,d,1.0,alphaScalar); }
+      else {
+        // decoupled: erase per row (value dim i) uses eras, write per row uses wr
+        const vh=matVec(W,k,d);
+        for(let i=0;i<d;i++){ const r=i*d; const ei=gates.eras[i]; const wi=gates.wr[i]; const corr=(v[i]-vh[i]); for(let j=0;j<d;j++){ W[r+j]=ei*(W[r+j]) + wi*corr*k[j]; } }
+      }
+    }
+    const rec=[]; for(let i=0;i<nk.length;i++){ rec.push({pos:posArr[i], r:Math.max(0,cos(matVec(W,nk[i],d),nv[i]))}); }
+    return rec;
+  }
+  function run(){ const gates=makeGates();
+    const positions=new Set(); while(positions.size<needles){ positions.add(1+Math.floor(RND()*(L-2))); } const posArr=[...positions].sort((a,b)=>a-b);
+    const nk=[],nv=[]; for(let i=0;i<needles;i++){ nk.push(randUnit(d)); nv.push(randUnit(d)); }
+    const rScalar=runSeq('scalar',gates,nk,nv,posArr); const rDec=runSeq('dec',gates,nk,nv,posArr);
+    // gate bars
+    ctxBar.clearRect(0,0,360,220); const bw=340/d;
+    ctxBar.strokeStyle='#22384f'; ctxBar.beginPath(); ctxBar.moveTo(10,110); ctxBar.lineTo(350,110); ctxBar.stroke();
+    for(let i=0;i<d;i++){ const eh=(gates.eras[i]-0.99)/0.01; ctxBar.fillStyle='#ffb454'; ctxBar.fillRect(10+i*bw, 108-Math.max(0,Math.min(1,eh))*95, bw*0.42, Math.max(1,Math.max(0,Math.min(1,eh))*95));
+      ctxBar.fillStyle='#37e0c8'; const wh=gates.wr[i]; ctxBar.fillRect(10+i*bw+bw*0.5, 112, bw*0.42, wh*95); }
+    ctxBar.fillStyle='#586579'; ctxBar.font='10px '+MONO; ctxBar.textAlign='left'; ctxBar.fillText('erase (retention) ↑',12,16); ctxBar.textAlign='left'; ctxBar.fillText('write strength ↓',12,214);
+    ctxBar.textAlign='center'; ctxBar.fillText('persistent channels', 95, 128); ctxBar.fillText('volatile', 290, 128);
+    // recall-by-position plot
+    ctxP.clearRect(0,0,360,220); const x0=36,y0=10,pw=316,ph=175;
+    ctxP.fillStyle='#0b0e15'; ctxP.fillRect(x0,y0,pw,ph); ctxP.strokeStyle='#1a2333';
+    for(let g=0;g<=4;g++){ const gy=y0+ph*g/4; ctxP.beginPath(); ctxP.moveTo(x0,gy); ctxP.lineTo(x0+pw,gy); ctxP.stroke(); ctxP.fillStyle='#586579'; ctxP.font='9px '+MONO; ctxP.textAlign='right'; ctxP.fillText((1-g/4).toFixed(1),x0-4,gy+3);}
+    const drawLine=(rec,color)=>{ ctxP.strokeStyle=color; ctxP.lineWidth=2; ctxP.beginPath(); rec.forEach((p,i)=>{ const px=x0+pw*(p.pos/(L-1)); const py=y0+ph-ph*p.r; if(i===0)ctxP.moveTo(px,py); else ctxP.lineTo(px,py);}); ctxP.stroke(); rec.forEach(p=>{ const px=x0+pw*(p.pos/(L-1)); const py=y0+ph-ph*p.r; ctxP.fillStyle=color; ctxP.beginPath(); ctxP.arc(px,py,2.5,0,7); ctxP.fill();}); };
+    drawLine(rScalar,'#586579'); drawLine(rDec,'#37e0c8');
+    ctxP.strokeStyle='#22384f'; ctxP.strokeRect(x0+.5,y0+.5,pw,ph); ctxP.fillStyle='#586579'; ctxP.textAlign='center'; ctxP.fillText('needle position (early → recent)',x0+pw/2,y0+ph+16);
+    const avgS=rScalar.reduce((a,b)=>a+b.r,0)/rScalar.length, avgD=rDec.reduce((a,b)=>a+b.r,0)/rDec.length;
+    const oldS=rScalar[0].r, oldD=rDec[0].r;
+    statBox.innerHTML='';
+    const mk=(lab,val,cl)=>{const s=el('div','s'); s.innerHTML='<div class="v" style="color:'+cl+'">'+(val*100).toFixed(0)+'%</div><div class="k">'+lab+'</div>'; return s;};
+    statBox.appendChild(mk('scalar avg',avgS,'#586579')); statBox.appendChild(mk('decoupled avg',avgD,'#37e0c8'));
+    statBox.appendChild(mk('scalar oldest',oldS,'#586579')); statBox.appendChild(mk('decoupled oldest',oldD,'#37e0c8'));
+  }
+  bGo.onclick=run;
+  [...ctrls.querySelectorAll('input')].forEach(inp=>inp.addEventListener('change',run));
+  run();
+});
+
+/* =========================================================
+   TAB 8 — MATH & REFS
+   ========================================================= */
+tab('math','Math & Refs',(root)=>{
+  root.appendChild(el('div','hd','<h2>The equations &amp; the unification</h2>'
+    +'<p>Everything in this lab is one recurrence — a matrix memory <code style="color:var(--acc)">S</code> (we called it W) updated per token and read by a matrix–vector product. The families differ only in how they <i>write</i>.</p>'));
+
+  const c1=el('div','card');
+  c1.appendChild(el('h3',null,'The core recurrence'));
+  c1.appendChild(el('div','eqbox',
+    '<span class="c">// read (all families share this)</span>\n'
+    +'  <span class="hl">o<sub>t</sub></span> = S<sub>t</sub> · <span class="hl2">q<sub>t</sub></span>            <span class="c">query q, output o</span>\n\n'
+    +'<span class="c">// write — linear attention (Hebbian)</span>\n'
+    +'  S<sub>t</sub> = S<sub>t-1</sub> + <span class="hl">v<sub>t</sub> k<sub>t</sub>ᵀ</span>\n\n'
+    +'<span class="c">// write — delta rule (DeltaNet)</span>\n'
+    +'  S<sub>t</sub> = S<sub>t-1</sub> + β<sub>t</sub> (<span class="hl">v<sub>t</sub></span> − S<sub>t-1</sub>k<sub>t</sub>) k<sub>t</sub>ᵀ\n'
+    +'      = S<sub>t-1</sub>(I − β<sub>t</sub> k<sub>t</sub>k<sub>t</sub>ᵀ) + β<sub>t</sub> v<sub>t</sub>k<sub>t</sub>ᵀ   <span class="c">// erase-then-write</span>\n\n'
+    +'<span class="c">// write — gated delta (Gated DeltaNet)</span>\n'
+    +'  S<sub>t</sub> = α<sub>t</sub> S<sub>t-1</sub>(I − β<sub>t</sub> k<sub>t</sub>k<sub>t</sub>ᵀ) + β<sub>t</sub> v<sub>t</sub>k<sub>t</sub>ᵀ\n\n'
+    +'<span class="c">// write — Gated DeltaNet-2 (decoupled, 2026)</span>\n'
+    +'  S<sub>t</sub> = diag(<span class="hl">e<sub>t</sub></span>) S<sub>t-1</sub>(I − β<sub>t</sub> k<sub>t</sub>k<sub>t</sub>ᵀ) + diag(<span class="hl2">w<sub>t</sub></span>) v<sub>t</sub>k<sub>t</sub>ᵀ'
+  ));
+  root.appendChild(c1);
+
+  const c2=el('div','card'); c2.style.marginTop='16px';
+  c2.appendChild(el('h3',null,'One table, many models'));
+  const tbl=el('table','tbl');
+  tbl.innerHTML='<thead><tr><th>Model</th><th>Write rule</th><th>Forget</th><th>Memory view</th></tr></thead><tbody>'
+    +'<tr><td>Linear Transformer (2020)</td><td><code>+ v kᵀ</code></td><td>none</td><td>Hebbian outer-product store</td></tr>'
+    +'<tr><td>Fast Weight Programmers (’91/’21)</td><td><code>+ v kᵀ</code> / delta</td><td>optional</td><td>slow net programs fast weights</td></tr>'
+    +'<tr><td>DeltaNet (2024)</td><td><code>+ β(v−Sk)kᵀ</code></td><td>none</td><td>error-correcting regression</td></tr>'
+    +'<tr><td>Mamba-2 (2024)</td><td>SSM ≈ gated <code>v kᵀ</code></td><td>scalar α</td><td>selective state space</td></tr>'
+    +'<tr><td>Gated DeltaNet (2025)</td><td>gated delta</td><td>scalar α</td><td>decay + delta</td></tr>'
+    +'<tr><td>Titans / ATLAS (2025)</td><td>delta + momentum</td><td>scalar/gated</td><td>test-time regression w/ momentum</td></tr>'
+    +'<tr><td><b>Gated DeltaNet-2 (2026)</b></td><td>decoupled delta</td><td><b>channel-wise e, w</b></td><td>separate erase / write gates</td></tr>'
+    +'</tbody>';
+  c2.appendChild(tbl);
+  root.appendChild(c2);
+
+  const c3=el('div','card'); c3.style.marginTop='16px';
+  c3.appendChild(el('h3',null,'Key references'));
+  c3.appendChild(el('div','desc','This lab is an educational reconstruction; the equations are simplified for interactivity. Primary sources:'));
+  const refs=el('div');
+  refs.style.cssText='font-size:12.5px;line-height:1.9';
+  refs.innerHTML=[
+    'Schmidhuber (1992), <i>Learning to control fast-weight memories</i>. — the fast-weight programmer.',
+    'Katharopoulos et al. (2020), <i>Transformers are RNNs: Linear attention</i>. <a href="https://arxiv.org/abs/2006.16236" target="_blank" rel="noopener">arXiv:2006.16236</a>',
+    'Schlag, Irie, Schmidhuber (2021), <i>Linear Transformers Are Secretly Fast Weight Programmers</i>. <a href="https://arxiv.org/abs/2102.11174" target="_blank" rel="noopener">arXiv:2102.11174</a>',
+    'Yang et al. (2024), <i>Parallelizing Linear Transformers with the Delta Rule</i> (DeltaNet).',
+    'Yang, Gu et al. (2025), <i>Gated DeltaNet</i>.',
+    'Behrouz et al. (2025), <i>Titans: Learning to Memorize at Test Time</i>; <i>ATLAS</i>. <a href="https://arxiv.org/abs/2505.23735" target="_blank" rel="noopener">arXiv:2505.23735</a>',
+    'Wang et al. (2025), <i>Test-time regression: a unifying framework for sequence models with associative memory</i>. <a href="https://arxiv.org/abs/2501.12352" target="_blank" rel="noopener">arXiv:2501.12352</a>',
+    'NVIDIA (2026), <i>Gated DeltaNet-2: Decoupling Erase and Write in Linear Attention</i>. <a href="https://arxiv.org/abs/2605.22791" target="_blank" rel="noopener">arXiv:2605.22791</a>'
+  ].map(s=>'• '+s).join('<br>');
+  c3.appendChild(refs);
+  root.appendChild(c3);
+});
+
+/* ================= ROUTER ================= */
+const tabsEl=document.getElementById('tabs');
+const mainEl=document.getElementById('main');
+let active=null;
+function show(id){ if(active===id)return; active=id;
+  [...tabsEl.children].forEach(b=>b.classList.toggle('active',b.dataset.id===id));
+  mainEl.innerHTML=''; const t=TABS.find(x=>x.id===id); const panel=el('div','panel active'); mainEl.appendChild(panel);
+  reseed(12345); // deterministic per view for reproducibility
+  t.build(panel);
+  location.hash=id;
+}
+TABS.forEach((t,i)=>{ const b=el('button',i===0?'active':'','<span class="n">'+(i+1).toString().padStart(2,'0')+'</span>'+t.name); b.dataset.id=t.id; b.onclick=()=>show(t.id); tabsEl.appendChild(b); });
+window.addEventListener('hashchange',()=>{ const id=(location.hash||'').replace('#',''); if(TABS.find(t=>t.id===id))show(id); });
+const initial=(location.hash||'').replace('#',''); show(TABS.find(t=>t.id===initial)?initial:TABS[0].id);
+</script>
+</body>
+</html>
