@@ -1,0 +1,8 @@
+{
+  "name": "ctmlab",
+  "version": "1.0.0",
+  "description": "Continuous Thought Machine Laboratory — train a real CTM in your browser, zero dependencies.",
+  "scripts": { "test": "node test.js" },
+  "license": "MIT",
+  "author": "Surya Midde (@middesurya)"
+}

@@ -1,0 +1,750 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CTMLab — Continuous Thought Machine Laboratory</title>
+<meta name="description" content="Train a real Continuous Thought Machine in your browser and watch it think in time — neuron-level temporal models, synchronisation as representation, and adaptive internal ticks. Zero dependencies.">
+<style>
+  :root{
+    --bg:#080a0f; --bg2:#0e1219; --panel:#121722; --panel2:#19202e; --line:#233149;
+    --ink:#e9eef8; --mut:#8b9ab0; --dim:#586479;
+    --acc:#5ed1ff; --acc2:#b78bff; --good:#46e6a0; --warn:#ffb454; --bad:#ff6b6b; --hot:#ff8f5e;
+    --mono:'SF Mono',ui-monospace,'JetBrains Mono',Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);
+    font-family:'Inter',system-ui,-apple-system,Segoe UI,Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+  a{color:var(--acc);text-decoration:none} a:hover{text-decoration:underline}
+  .wrap{max-width:1240px;margin:0 auto;padding:0 22px}
+  header.top{border-bottom:1px solid var(--line);background:linear-gradient(180deg,#0c1017,#080a0f);
+    position:sticky;top:0;z-index:50;backdrop-filter:blur(8px)}
+  .brand{display:flex;align-items:center;gap:15px;padding:16px 0}
+  .logo{width:44px;height:44px;border-radius:12px;flex:0 0 auto;position:relative;overflow:hidden;
+    background:radial-gradient(circle at 32% 28%,#5ed1ff,#b78bff 72%);box-shadow:0 0 28px rgba(120,160,255,.4)}
+  .logo canvas{position:absolute;inset:0}
+  .brand h1{font-size:20px;margin:0;letter-spacing:.2px}
+  .brand .sub{color:var(--mut);font-size:12.5px;margin-top:2px}
+  .brand .badge{margin-left:auto;font-family:var(--mono);font-size:11px;color:var(--acc2);
+    border:1px solid var(--line);padding:5px 11px;border-radius:20px;background:var(--panel);white-space:nowrap}
+  nav.tabs{display:flex;gap:2px;overflow-x:auto;padding:4px 0 0;border-top:1px solid var(--line)}
+  nav.tabs button{flex:0 0 auto;background:none;border:none;color:var(--mut);font-family:var(--mono);
+    font-size:12.5px;padding:12px 15px;cursor:pointer;border-bottom:2px solid transparent;white-space:nowrap;transition:.15s}
+  nav.tabs button:hover{color:var(--ink)}
+  nav.tabs button.active{color:var(--ink);border-bottom-color:var(--acc)}
+  nav.tabs button .n{color:var(--dim);margin-right:8px}
+  main{padding:26px 0 90px}
+  .panel{display:none;animation:fade .35s ease}
+  .panel.active{display:block}
+  @keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+  .hd{margin-bottom:18px}
+  .hd h2{font-size:24px;margin:0 0 7px;letter-spacing:.2px}
+  .hd p{color:var(--mut);margin:0;font-size:14px;line-height:1.65;max-width:820px}
+  .grid{display:grid;gap:15px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
+  .card h3{margin:0 0 5px;font-size:13.5px;letter-spacing:.3px;display:flex;align-items:center;gap:8px}
+  .card h3 .t{color:var(--dim);font-family:var(--mono);font-weight:400;font-size:11px}
+  .card .desc{color:var(--mut);font-size:12.5px;line-height:1.6;margin:0 0 12px}
+  .ctrls{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-end}
+  .ctrl{display:flex;flex-direction:column;gap:6px;min-width:120px}
+  .ctrl label{font-size:11px;color:var(--mut);font-family:var(--mono);display:flex;justify-content:space-between;gap:10px}
+  .ctrl label b{color:var(--acc);font-weight:600}
+  input[type=range]{-webkit-appearance:none;appearance:none;height:4px;border-radius:3px;background:var(--line);outline:none;width:150px}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:15px;height:15px;border-radius:50%;
+    background:var(--acc);cursor:pointer;box-shadow:0 0 8px rgba(94,209,255,.5)}
+  input[type=range]::-moz-range-thumb{width:15px;height:15px;border:none;border-radius:50%;background:var(--acc);cursor:pointer}
+  select{background:var(--bg2);border:1px solid var(--line);color:var(--ink);border-radius:8px;padding:8px 10px;font-family:var(--mono);font-size:12px}
+  button.btn{background:var(--panel2);border:1px solid var(--line);color:var(--ink);border-radius:9px;
+    padding:9px 15px;font-family:var(--mono);font-size:12px;cursor:pointer;transition:.15s}
+  button.btn:hover{border-color:var(--acc);color:#fff}
+  button.btn.primary{background:linear-gradient(180deg,#1d6fa3,#164f78);border-color:#2f86bf;color:#fff}
+  button.btn.primary:hover{background:linear-gradient(180deg,#2280ba,#1a5c8a)}
+  button.btn.on{border-color:var(--good);color:var(--good)}
+  button.btn:disabled{opacity:.4;cursor:not-allowed}
+  .seg{display:inline-flex;border:1px solid var(--line);border-radius:9px;overflow:hidden}
+  .seg button{background:var(--panel);border:none;color:var(--mut);font-family:var(--mono);font-size:12px;padding:9px 15px;cursor:pointer}
+  .seg button.active{background:var(--panel2);color:var(--acc)}
+  canvas{display:block;max-width:100%;image-rendering:auto}
+  .cv{background:var(--bg2);border:1px solid var(--line);border-radius:10px}
+  .stat{font-family:var(--mono)}
+  .stat b{color:var(--acc);font-size:20px} .stat span{color:var(--dim);font-size:11px;display:block;margin-top:2px}
+  .row{display:flex;gap:22px;flex-wrap:wrap;align-items:center}
+  .kpis{display:flex;gap:26px;flex-wrap:wrap}
+  .lead{color:var(--ink);font-size:15px;line-height:1.75}
+  .lead b{color:var(--acc)} .lead .p{color:var(--acc2)}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:15px}
+  .three{display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:15px}
+  .mm{font-family:var(--mono);font-size:12px;color:var(--mut)}
+  .pill{display:inline-block;font-family:var(--mono);font-size:10.5px;padding:2px 8px;border-radius:20px;border:1px solid var(--line);color:var(--mut)}
+  .pill.g{color:var(--good);border-color:#1f5c40} .pill.b{color:var(--bad);border-color:#6b2b2b}
+  .legend{display:flex;gap:14px;flex-wrap:wrap;font-family:var(--mono);font-size:10.5px;color:var(--dim);margin-top:8px}
+  .legend i{width:11px;height:11px;border-radius:3px;display:inline-block;margin-right:5px;vertical-align:-1px}
+  .note{font-size:12px;color:var(--dim);line-height:1.6}
+  .tickbar{display:flex;align-items:center;gap:12px;margin-top:4px}
+  .tickbar input[type=range]{width:100%}
+  table.kv{border-collapse:collapse;font-family:var(--mono);font-size:12px;width:100%}
+  table.kv td{padding:5px 8px;border-bottom:1px solid var(--line);color:var(--mut)}
+  table.kv td:last-child{color:var(--ink);text-align:right}
+  .big{font-size:15px} .center{text-align:center}
+  .flash{color:var(--warn)}
+  ul.clean{margin:8px 0 0;padding-left:18px;color:var(--mut);font-size:13px;line-height:1.7}
+  ul.clean b{color:var(--ink)}
+  .foot{color:var(--dim);font-size:12px;border-top:1px solid var(--line);padding:22px 0;margin-top:40px;text-align:center;line-height:1.7}
+  @media(max-width:880px){.two,.three{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <div class="brand">
+      <div class="logo"><canvas id="logoCv" width="88" height="88"></canvas></div>
+      <div>
+        <h1>CTMLab</h1>
+        <div class="sub">Continuous Thought Machine Laboratory — a network that computes <em>through time</em></div>
+      </div>
+      <div class="badge">zero-dependency · trains in your browser</div>
+    </div>
+    <nav class="tabs" id="tabs">
+      <button data-tab="idea" class="active"><span class="n">01</span>The Idea</button>
+      <button data-tab="train"><span class="n">02</span>Train</button>
+      <button data-tab="think"><span class="n">03</span>Watch It Think</button>
+      <button data-tab="sync"><span class="n">04</span>Synchronisation</button>
+      <button data-tab="neurons"><span class="n">05</span>Neuron Models</button>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+
+<!-- ============================== 01 IDEA ============================== -->
+<section class="panel active" id="p-idea">
+  <div class="hd">
+    <h2>A network that thinks in time</h2>
+    <p>Almost every neural network you know is <em>timeless</em>: an input goes in, activations flow through the layers once, an answer comes out. The <b style="color:var(--acc)">Continuous Thought Machine</b> (Sakana AI, 2025) throws that away. It has an internal clock. On every <em>tick</em> its neurons fire, remember, and re-fire — and the thing it reads its answer from is not <em>what</em> the neurons output but <em>when they fire together</em>.</p>
+  </div>
+
+  <div class="two">
+    <div class="card">
+      <h3>① Neuron-level models <span class="t">private weights per neuron</span></h3>
+      <p class="desc">A normal neuron applies one shared nonlinearity to a weighted sum. A CTM neuron is a <b>tiny MLP of its own</b>. It keeps a short rolling <em>history</em> of its recent pre-activations (memory length <span class="mm">M</span>) and maps that whole timeline to its next output. Every neuron learns a <em>different</em> temporal filter — some integrate slowly, some detect changes, some oscillate.</p>
+      <div class="legend"><span><i style="background:var(--acc)"></i>each of D neurons → its own M-tap filter</span></div>
+    </div>
+    <div class="card">
+      <h3>② Synchronisation as representation <span class="t">timing is the code</span></h3>
+      <p class="desc">Instead of reading the neurons' current values, the CTM watches <b>which pairs of neurons fire in sync</b> across the ticks. That D×D synchronisation matrix — a running, decaying dot-product of neural timelines — <em>is</em> the latent the model uses to attend to the input and to produce its answer. Representation lives in the correlations of a dynamical system, not a static vector.</p>
+      <div class="legend"><span><i style="background:var(--acc2)"></i>output &amp; attention are read from neuron-pair sync</span></div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:15px">
+    <h3>③ Adaptive computation <span class="t">think longer when it's hard</span></h3>
+    <p class="desc">The CTM runs for <span class="mm">T</span> internal ticks per input and emits a prediction at <em>every</em> tick. Training doesn't just use the last one — it takes the tick where the model was <b>most correct</b> and the tick where it was <b>most certain</b>. So the model is free to deliberate: easy inputs snap to an answer early, hard ones keep refining. You can literally watch a "thought" unfold.</p>
+    <div class="row" style="margin-top:8px">
+      <div class="stat"><b id="idea-T">16</b><span>internal ticks / thought</span></div>
+      <div class="stat"><b id="idea-D">56</b><span>neurons, each its own MLP</span></div>
+      <div class="stat"><b id="idea-P">≈8.7k</b><span>trainable parameters</span></div>
+      <div class="stat"><b>100%</b><span>runs on your CPU, no WebGL</span></div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:15px">
+    <h3>What you'll do in this lab</h3>
+    <ul class="clean">
+      <li><b>Train</b> a real CTM from scratch — reverse-mode autodiff, Adam, backprop-through-ticks — on a maze-reachability or a counting task, live.</li>
+      <li><b>Watch it think</b>: scrub through the internal ticks and see attention flood the maze, the neuron raster light up, and the prediction crystallise.</li>
+      <li>Inspect the <b>synchronisation matrix</b> that the answer is read from, and the diverse <b>temporal filters</b> each neuron learned.</li>
+    </ul>
+    <div class="row" style="margin-top:14px">
+      <button class="btn primary" onclick="go('train')">Start training →</button>
+      <span class="note">Everything below is real computation. The engine is gradient-checked against finite differences (see the repo's <span class="mm">test.js</span>).</span>
+    </div>
+  </div>
+
+  <div class="note" style="margin-top:16px">Reproduces ideas from Darlow, Regan, et&nbsp;al., <em>“Continuous Thought Machines”</em> (Sakana AI, 2025). This is a compact, from-scratch reconstruction for intuition — small enough that the mechanism stays legible — not the reference implementation.</div>
+</section>
+
+<!-- ============================== 02 TRAIN ============================== -->
+<section class="panel" id="p-train">
+  <div class="hd">
+    <h2>Train a Continuous Thought Machine</h2>
+    <p>Pick a task and press play. The model trains by unrolling <span class="mm">T</span> ticks per example, scoring the min-loss and max-certainty ticks, and backpropagating through the whole thought. No pretraining, no data downloads — the dataset is generated in your browser.</p>
+  </div>
+
+  <div class="card">
+    <div class="ctrls">
+      <div class="ctrl" style="min-width:auto">
+        <label>Task</label>
+        <div class="seg" id="taskSeg">
+          <button data-task="maze" class="active">Maze reachability</button>
+          <button data-task="count">Counting (majority)</button>
+        </div>
+      </div>
+      <div class="ctrl" id="gridCtrl">
+        <label>Maze size <b id="gridV">4×4</b></label>
+        <input type="range" id="gridR" min="4" max="5" step="1" value="4">
+      </div>
+      <div class="ctrl" id="wallCtrl">
+        <label>Wall density <b id="wallV">0.30</b></label>
+        <input type="range" id="wallR" min="0.15" max="0.45" step="0.01" value="0.30">
+      </div>
+      <div class="ctrl">
+        <label>Learning rate <b id="lrV">0.010</b></label>
+        <input type="range" id="lrR" min="0.002" max="0.02" step="0.001" value="0.010">
+      </div>
+      <div class="ctrl" style="min-width:auto">
+        <label>&nbsp;</label>
+        <div class="row" style="gap:8px">
+          <button class="btn primary" id="playBtn">▶ Train</button>
+          <button class="btn" id="resetBtn">↺ New model</button>
+        </div>
+      </div>
+    </div>
+    <div class="note" id="taskDesc" style="margin-top:12px"></div>
+  </div>
+
+  <div class="two" style="margin-top:15px">
+    <div class="card">
+      <h3>Learning curves <span class="t">loss &amp; accuracy vs step</span></h3>
+      <canvas id="curveCv" class="cv" width="560" height="240"></canvas>
+      <div class="legend">
+        <span><i style="background:var(--hot)"></i>train loss</span>
+        <span><i style="background:var(--acc)"></i>train accuracy</span>
+        <span><i style="background:var(--good)"></i>held-out accuracy</span>
+        <span><i style="background:var(--dim)"></i>chance (50%)</span>
+      </div>
+    </div>
+    <div class="card">
+      <h3>Status</h3>
+      <div class="kpis" style="margin:2px 0 14px">
+        <div class="stat"><b id="kStep">0</b><span>steps</span></div>
+        <div class="stat"><b id="kLoss">—</b><span>batch loss</span></div>
+        <div class="stat"><b id="kTrain">—</b><span>train acc</span></div>
+        <div class="stat"><b id="kTest">—</b><span>held-out acc</span></div>
+      </div>
+      <table class="kv" id="cfgTable"></table>
+      <div class="note" id="trainMsg" style="margin-top:12px"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================== 03 THINK ============================== -->
+<section class="panel" id="p-think">
+  <div class="hd">
+    <h2>Watch it think</h2>
+    <p>One input, <span class="mm">T</span> internal ticks. Scrub the timeline (or hit play) and watch the CTM deliberate: where it looks, how its neurons fire, and how its prediction sharpens tick by tick. Edit the input directly — click maze cells / bits — to probe the model you trained.</p>
+  </div>
+
+  <div class="card">
+    <div class="row" style="justify-content:space-between">
+      <div class="row" style="gap:10px">
+        <button class="btn" id="thinkPlay">▶ Play thought</button>
+        <button class="btn" id="thinkNew">⟳ New input</button>
+        <span class="pill" id="thinkTaskPill">maze</span>
+      </div>
+      <div class="mm" id="thinkVerdict"></div>
+    </div>
+    <div class="tickbar">
+      <span class="mm">tick</span>
+      <input type="range" id="tickR" min="0" max="15" step="1" value="0">
+      <span class="mm" id="tickV" style="min-width:78px;text-align:right">1 / 16</span>
+    </div>
+  </div>
+
+  <div class="three" style="margin-top:15px">
+    <div class="card">
+      <h3 id="thinkInputTitle">Attention on the maze <span class="t">where it looks now</span></h3>
+      <canvas id="inputCv" class="cv" width="360" height="360"></canvas>
+      <div class="legend" id="inputLegend"></div>
+    </div>
+    <div class="card">
+      <h3>Neuron raster <span class="t">D neurons × ticks</span></h3>
+      <canvas id="rasterCv" class="cv" width="360" height="360"></canvas>
+      <div class="legend"><span><i style="background:var(--acc2)"></i>−1</span><span><i style="background:#1a2230"></i>0</span><span><i style="background:var(--acc)"></i>+1</span><span style="color:var(--warn)">▍current tick</span></div>
+    </div>
+    <div class="card">
+      <h3>Prediction over time <span class="t">certainty &amp; the two chosen ticks</span></h3>
+      <canvas id="certCv" class="cv" width="360" height="200"></canvas>
+      <div id="probBars" style="margin-top:12px"></div>
+      <div class="legend"><span style="color:var(--good)">◆ max-certainty tick</span><span style="color:var(--hot)">◆ min-loss tick</span></div>
+    </div>
+  </div>
+  <div class="note" id="thinkNote" style="margin-top:14px"></div>
+</section>
+
+<!-- ============================== 04 SYNC ============================== -->
+<section class="panel" id="p-sync">
+  <div class="hd">
+    <h2>Synchronisation is the representation</h2>
+    <p>This is the part that makes a CTM a CTM. The model never reads the neurons' instantaneous values. It reads <b>S</b>, the matrix of how strongly each pair of neurons has been firing together across the ticks so far. A fixed random set of pairs from <b>S</b> becomes the vector that drives attention; another set becomes the vector that produces the answer. Watch <b>S</b> assemble as the thought runs.</p>
+  </div>
+  <div class="two">
+    <div class="card">
+      <h3>Synchronisation matrix <b class="mm" style="color:var(--dim);font-weight:400">S(t) — running co-firing</b></h3>
+      <canvas id="syncCv" class="cv" width="420" height="420"></canvas>
+      <div class="legend"><span><i style="background:var(--acc2)"></i>anti-sync</span><span><i style="background:#141b28"></i>0</span><span><i style="background:var(--acc)"></i>in-sync</span></div>
+    </div>
+    <div class="card">
+      <h3>How the answer is read out</h3>
+      <p class="desc">Each tick, the running synchronisation over a fixed random set of <span class="mm" id="poutN">40</span> neuron-pairs is normalised and passed through a single linear layer to the logits. Because the pairs and their timing keep changing as the dynamics evolve, the readout is a moving target that the network learns to stabilise onto the right answer.</p>
+      <canvas id="syncReadCv" class="cv" width="420" height="150"></canvas>
+      <div class="tickbar">
+        <span class="mm">tick</span>
+        <input type="range" id="syncTickR" min="0" max="15" step="1" value="15">
+        <span class="mm" id="syncTickV" style="min-width:78px;text-align:right">16 / 16</span>
+      </div>
+      <div class="note">The heatmap uses a running decay identical to the model's readout: <span class="mm">Sᵢⱼ(t) = Σ zᵢ(τ)zⱼ(τ) / √t</span>. Bright cyan = two neurons whose firing timelines line up; violet = consistently opposed.</div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================== 05 NEURONS ============================== -->
+<section class="panel" id="p-neurons">
+  <div class="hd">
+    <h2>Every neuron is its own little model</h2>
+    <p>Each neuron holds the last <span class="mm">M</span> of its own pre-activations and passes that timeline through <em>private</em> weights to decide its next output. After training, the neurons specialise into a zoo of temporal detectors. Left: how much each neuron weights each time-lag. Right: the actual impulse responses of a handful of neurons — feed a single spike and watch how each one rings.</p>
+  </div>
+  <div class="two">
+    <div class="card">
+      <h3>Temporal receptive fields <span class="t">D neurons × M lags</span></h3>
+      <canvas id="filtCv" class="cv" width="440" height="420"></canvas>
+      <div class="legend"><span><i style="background:#141b28"></i>ignores lag</span><span><i style="background:var(--acc)"></i>weights lag strongly</span><span style="color:var(--dim)">lag 0 = most recent tick</span></div>
+    </div>
+    <div class="card">
+      <h3>Impulse responses <span class="t">how 6 neurons ring</span></h3>
+      <canvas id="impCv" class="cv" width="440" height="420"></canvas>
+      <div class="note">Each curve is one neuron's output when its history is a single unit spike swept across the lags — its learned temporal kernel. Flat lines are neurons that didn't specialise; wiggly ones are integrators, differentiators, and oscillators the training discovered on its own.</div>
+    </div>
+  </div>
+</section>
+
+<div class="foot wrap">
+  CTMLab · a Daily Web App · built by <a href="https://github.com/middesurya">@middesurya</a> · MIT licensed ·
+  reconstructs <a href="https://pub.sakana.ai/ctm/" target="_blank" rel="noopener">Sakana AI's Continuous Thought Machines</a> from scratch, zero dependencies.
+</div>
+</main>
+
+<script src="ctm-core.js"></script>
+<script>
+"use strict";
+/* ========================================================================== */
+/*  App: shared model across tabs. Train in 02, explore in 03/04/05.          */
+/* ========================================================================== */
+const CTMLab = window.CTMLab;
+const $ = s => document.querySelector(s);
+const clamp = (x,a,b)=>x<a?a:x>b?b:x;
+
+/* ---- colour maps --------------------------------------------------------- */
+function divColor(v){ // v in [-1,1] : violet(neg) -> dark -> cyan(pos)
+  v=clamp(v,-1,1); const a=Math.abs(v);
+  if(v>=0){ return `rgb(${Math.round(20+ a*74)},${Math.round(27+a*182)},${Math.round(40+a*215)})`; }
+  return `rgb(${Math.round(20+a*163)},${Math.round(27+a*112)},${Math.round(40+a*215)})`;
+}
+function seqColor(v){ v=clamp(v,0,1); return `rgb(${Math.round(12+v*82)},${Math.round(16+v*197)},${Math.round(26+v*229)})`; }
+function hotColor(v){ v=clamp(v,0,1); return `rgb(${Math.round(255)},${Math.round(90+v*90)},${Math.round(60+v*30)})`; }
+
+/* ---- task configs -------------------------------------------------------- */
+const CFG = {
+  maze: { D:60, M:12, Hn:4, Hs:60, dk:20, din:6, T:18, Pout:40, Pact:28, nclass:2, decay:1.0, seed:41 },
+  count:{ D:48, M:12, Hn:4, Hs:48, dk:16, din:3, T:16, Pout:36, Pact:28, nclass:2, decay:1.0, seed:7  }
+};
+const TASKDESC = {
+  maze: "The network sees a grid of walls with a start (top-left) and goal (bottom-right). It must decide whether a path connects them — a genuinely non-local reasoning problem that rewards iterating. Ground-truth labels come from breadth-first search; the training set is balanced 50/50.",
+  count:"The network sees a row of bits and must decide whether 1s outnumber 0s. Simple to state, but the model has to integrate evidence across the whole input — you can watch its attention sweep the bits and its certainty climb. This one trains to near-100%."
+};
+
+/* ---- state --------------------------------------------------------------- */
+let S = {
+  task:'maze', grid:4, wallP:0.30, lr:0.010,
+  model:null, opt:null, rng:null,
+  train:[], holdout:[], step:0,
+  hist:{loss:[],trainAcc:[],testAcc:[]},
+  training:false, probe:null, trace:null, tick:0,
+  thinkPlaying:false, thinkTimer:null,
+};
+
+function taskN(){ return S.task==='maze' ? S.grid*S.grid : 9; }
+
+function newDataset(){
+  S.rng = new CTMLab.RNG(1234 + (S.task==='maze'?S.grid*10:0));
+  if(S.task==='maze'){
+    S.train = CTMLab.makeMazeSet(S.rng, 900, S.grid, S.wallP);
+    S.holdout = CTMLab.makeMazeSet(new CTMLab.RNG(999), 140, S.grid, S.wallP);
+  } else {
+    S.train = CTMLab.makeMajoritySet(S.rng, 800, 9);
+    S.holdout = CTMLab.makeMajoritySet(new CTMLab.RNG(999), 140, 9);
+  }
+}
+function newModel(){
+  const c = Object.assign({}, CFG[S.task]);
+  S.model = new CTMLab.CTM(c);
+  S.opt = new CTMLab.Adam(S.model.params, S.lr);
+  S.step = 0; S.hist = {loss:[],trainAcc:[],testAcc:[]};
+  newDataset();
+  newProbe();
+  updateCfgTable();
+  refreshAll();
+}
+function paramCount(){ return S.model.params.reduce((a,p)=>a+p.data.length,0); }
+
+/* ---- a fixed-ish "probe" example to visualise thinking ------------------- */
+function newProbe(){
+  if(S.task==='maze'){
+    // prefer a reachable maze with a non-trivial path for a prettier flood
+    let best=null;
+    for(let i=0;i<60;i++){ const m=CTMLab.mazeTask(new CTMLab.RNG(4000+i+ (S.grid*137)), S.grid, S.wallP);
+      const openN=m.grid.reduce((a,w)=>a+(w?0:1),0);
+      if(m.y===1 && openN>=S.grid*S.grid*0.55){ best=m; break; } if(!best) best=m; }
+    S.probe = best;
+  } else {
+    S.probe = CTMLab.majorityTask(new CTMLab.RNG(4321), 9);
+  }
+  S.tick=0; runProbe();
+}
+function runProbe(){ if(!S.model||!S.probe) return; S.trace = S.model.infer(S.probe.X); }
+
+/* per-tick loss for the probe (needs the label) -> to mark min-loss tick */
+function perTickLoss(){
+  const T=S.trace.probs.length, y=S.probe.y, out=new Float64Array(T);
+  for(let t=0;t<T;t++){ out[t] = -Math.log(Math.max(S.trace.probs[t][y],1e-12)); }
+  return out;
+}
+
+/* ======================= training loop ==================================== */
+let raf=null;
+function trainChunk(){
+  if(!S.training){ return; }
+  const steps = S.task==='maze'?2:3;
+  const totalPlanned = S.task==='maze'?320:160;
+  for(let k=0;k<steps;k++){
+    // lr decay schedule
+    if(S.step===Math.floor(totalPlanned*0.6)) S.opt.lr = S.lr*0.3;
+    const bs=24, batch=[];
+    for(let b=0;b<bs;b++) batch.push(S.train[S.rng.int(S.train.length)]);
+    const r = S.model.trainBatch(batch, S.opt, 1.0);
+    S.step++;
+    if(S.step%2===0 || S.step<10){ S.hist.loss.push(r.loss); S.hist.trainAcc.push(r.acc); }
+  }
+  // periodic held-out eval (expensive) — throttle
+  if(S.step % 12 === 0){
+    const acc = evalHoldout();
+    S.hist.testAcc.push({x:S.step, y:acc});
+    $('#kTest').textContent = (acc*100).toFixed(0)+'%';
+  }
+  $('#kStep').textContent = S.step;
+  $('#kLoss').textContent = S.hist.loss.length? S.hist.loss[S.hist.loss.length-1].toFixed(3):'—';
+  $('#kTrain').textContent = S.hist.trainAcc.length? (S.hist.trainAcc[S.hist.trainAcc.length-1]*100).toFixed(0)+'%':'—';
+  drawCurves();
+  if(S.step % 8 === 0){ runProbe(); if(cur()==='think'||cur()==='sync'||cur()==='neurons') refreshCurrent(); }
+  raf = requestAnimationFrame(trainChunk);
+}
+function evalHoldout(){ let c=0; for(let i=0;i<S.holdout.length;i++){ const tr=S.model.infer(S.holdout[i].X); if(tr.pred===S.holdout[i].y) c++; } return c/S.holdout.length; }
+
+function setTraining(on){
+  S.training=on;
+  const b=$('#playBtn'); b.textContent = on?'❚❚ Pause':'▶ Train'; b.classList.toggle('on',on);
+  if(on){ raf=requestAnimationFrame(trainChunk); $('#trainMsg').textContent=''; }
+  else if(raf){ cancelAnimationFrame(raf); raf=null; runProbe(); refreshCurrent(); }
+}
+
+/* ======================= drawing ========================================== */
+function setupCanvas(cv, w, h){
+  const dpr = Math.min(window.devicePixelRatio||1, 2);
+  cv.width = w*dpr; cv.height = h*dpr; cv.style.width=w+'px'; cv.style.height=h+'px';
+  const ctx = cv.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0); return ctx;
+}
+function measure(cv){ const r=cv.getBoundingClientRect(); return {w:r.width||parseInt(cv.style.width)||cv.width, h:r.height||parseInt(cv.style.height)||cv.height}; }
+
+function drawCurves(){
+  const cv=$('#curveCv'), W=560,H=240, ctx=setupCanvas(cv,W,H);
+  ctx.clearRect(0,0,W,H); ctx.fillStyle='#0e1219'; ctx.fillRect(0,0,W,H);
+  const padL=38,padR=38,padT=14,padB=26, w=W-padL-padR, h=H-padT-padB;
+  // grid
+  ctx.strokeStyle='#1b2536'; ctx.lineWidth=1; ctx.font='10px ui-monospace';
+  for(let i=0;i<=4;i++){ const yy=padT+h*i/4; ctx.beginPath(); ctx.moveTo(padL,yy); ctx.lineTo(padL+w,yy); ctx.stroke();
+    ctx.fillStyle='#4a566b'; ctx.textAlign='right'; ctx.fillText((100-i*25)+'%', padL-6, yy+3); }
+  // chance line
+  ctx.strokeStyle='#3a4560'; ctx.setLineDash([4,4]); ctx.beginPath(); ctx.moveTo(padL,padT+h*0.5); ctx.lineTo(padL+w,padT+h*0.5); ctx.stroke(); ctx.setLineDash([]);
+  const nSteps = Math.max(S.step,1);
+  const X = i => padL + w*i/Math.max(nSteps,1);
+  // loss (0..~0.9 mapped to top)
+  const L=S.hist.loss; if(L.length>1){ ctx.strokeStyle='#ff8f5e'; ctx.lineWidth=1.5; ctx.beginPath();
+    for(let i=0;i<L.length;i++){ const x=X(i*2), y=padT+h*clamp(L[i]/0.9,0,1); i?ctx.lineTo(x,y):ctx.moveTo(x,y);} ctx.stroke(); }
+  // train acc
+  const A=S.hist.trainAcc; if(A.length>1){ ctx.strokeStyle='#5ed1ff'; ctx.lineWidth=1.5; ctx.globalAlpha=.85; ctx.beginPath();
+    for(let i=0;i<A.length;i++){ const x=X(i*2), y=padT+h*(1-A[i]); i?ctx.lineTo(x,y):ctx.moveTo(x,y);} ctx.stroke(); ctx.globalAlpha=1;}
+  // held-out acc
+  const Te=S.hist.testAcc; if(Te.length>1){ ctx.strokeStyle='#46e6a0'; ctx.lineWidth=2; ctx.beginPath();
+    for(let i=0;i<Te.length;i++){ const x=X(Te[i].x), y=padT+h*(1-Te[i].y); i?ctx.lineTo(x,y):ctx.moveTo(x,y);} ctx.stroke();
+    const last=Te[Te.length-1]; ctx.fillStyle='#46e6a0'; ctx.beginPath(); ctx.arc(X(last.x),padT+h*(1-last.y),3,0,7); ctx.fill(); }
+  ctx.fillStyle='#4a566b'; ctx.textAlign='center'; ctx.fillText('training steps →', padL+w/2, H-6);
+}
+
+/* --- input canvas: maze with attention, or bit row ------------------------ */
+function drawInput(){
+  const cv=$('#inputCv'); const M=360;
+  if(S.task==='maze') drawMaze(cv, M); else drawBits(cv, M);
+}
+function drawMaze(cv, M){
+  const ctx=setupCanvas(cv,M,M); ctx.clearRect(0,0,M,M); ctx.fillStyle='#0e1219'; ctx.fillRect(0,0,M,M);
+  const G=S.probe.G, pad=16, cell=(M-2*pad)/G, attn=S.trace.attn[S.tick];
+  let amax=1e-6; for(let i=0;i<attn.length;i++) amax=Math.max(amax,attn[i]);
+  for(let r=0;r<G;r++)for(let c=0;c<G;c++){
+    const idx=r*G+c, x=pad+c*cell, y=pad+r*cell, wall=S.probe.grid[idx];
+    ctx.fillStyle = wall? '#1a2130' : '#0b1420';
+    ctx.fillRect(x+1,y+1,cell-2,cell-2);
+    if(!wall){ // attention glow
+      const a=attn[idx]/amax; ctx.fillStyle=seqColor(a*a); ctx.globalAlpha=0.85; ctx.fillRect(x+1,y+1,cell-2,cell-2); ctx.globalAlpha=1;
+      if(S.probe.seen[idx]){ ctx.strokeStyle='rgba(70,230,160,.25)'; ctx.lineWidth=1; ctx.strokeRect(x+2.5,y+2.5,cell-5,cell-5);}    }
+    ctx.strokeStyle='#111826'; ctx.lineWidth=1; ctx.strokeRect(x+1,y+1,cell-2,cell-2);
+  }
+  // start & goal
+  function mark(idx,txt,col){ const r=(idx/G|0),c=idx%G,x=pad+c*cell,y=pad+r*cell;
+    ctx.fillStyle=col; ctx.font='bold '+Math.min(15,cell*0.4)+'px ui-monospace'; ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.fillText(txt,x+cell/2,y+cell/2); }
+  mark(0,'S','#ffd479'); mark(G*G-1,'G','#7bffb0');
+  $('#inputLegend').innerHTML='<span><i style="background:'+seqColor(1)+'"></i>attention</span><span style="color:#46e6a0">▢ truly reachable set</span><span style="color:#ffd479">S start</span><span style="color:#7bffb0">G goal</span>';
+}
+function drawBits(cv, M){
+  const ctx=setupCanvas(cv,M,M); ctx.clearRect(0,0,M,M); ctx.fillStyle='#0e1219'; ctx.fillRect(0,0,M,M);
+  const N=S.probe.N, attn=S.trace.attn[S.tick]; let amax=1e-6; for(let i=0;i<attn.length;i++) amax=Math.max(amax,attn[i]);
+  const pad=24, bw=(M-2*pad)/N, cy=M*0.42, bh=Math.min(64,bw*1.4);
+  for(let i=0;i<N;i++){ const x=pad+i*bw, b=S.probe.bits[i];
+    ctx.fillStyle=b? '#173042':'#12161f'; ctx.fillRect(x+2,cy-bh/2,bw-4,bh);
+    ctx.strokeStyle=b?'#2f86bf':'#243044'; ctx.lineWidth=1.4; ctx.strokeRect(x+2,cy-bh/2,bw-4,bh);
+    ctx.fillStyle=b?'#7bd6ff':'#5a6479'; ctx.font='bold 16px ui-monospace'; ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.fillText(b, x+bw/2, cy);
+    // attention bar under each bit
+    const a=attn[i]/amax; ctx.fillStyle=seqColor(a); ctx.fillRect(x+2, cy+bh/2+8, bw-4, 8+a*38);
+  }
+  ctx.fillStyle='#586479'; ctx.font='11px ui-monospace'; ctx.textAlign='center';
+  ctx.fillText('attention (this tick) ↓', M/2, cy+bh/2+8+52+14);
+  ctx.fillText('#ones = '+S.probe.ones+' / '+N+'  →  '+(S.probe.y? 'majority ONES':'majority ZEROS'), M/2, 34);
+  $('#inputLegend').innerHTML='<span><i style="background:'+seqColor(1)+'"></i>attention weight per bit</span>';
+}
+
+/* --- neuron raster -------------------------------------------------------- */
+function drawRaster(){
+  const cv=$('#rasterCv'), M=360, ctx=setupCanvas(cv,M,M); ctx.clearRect(0,0,M,M); ctx.fillStyle='#0e1219'; ctx.fillRect(0,0,M,M);
+  const T=S.trace.z.length, D=S.trace.z[0].length, pad=8, w=(M-2*pad), h=(M-2*pad);
+  const cw=w/T, ch=h/D;
+  for(let t=0;t<T;t++)for(let d=0;d<D;d++){ ctx.fillStyle=divColor(S.trace.z[t][d]); ctx.fillRect(pad+t*cw, pad+d*ch, Math.ceil(cw), Math.ceil(ch)); }
+  // current tick highlight
+  ctx.strokeStyle='#ffb454'; ctx.lineWidth=2; ctx.strokeRect(pad+S.tick*cw, pad, cw, h);
+  ctx.fillStyle='#4a566b'; ctx.font='10px ui-monospace'; ctx.textAlign='left'; ctx.fillText('← neurons', pad+2, pad+12);
+  ctx.textAlign='right'; ctx.fillText('ticks →', M-pad, M-2);
+}
+
+/* --- certainty over ticks + prob bars ------------------------------------- */
+function drawCert(){
+  const cv=$('#certCv'), W=360,H=200, ctx=setupCanvas(cv,W,H); ctx.clearRect(0,0,W,H); ctx.fillStyle='#0e1219'; ctx.fillRect(0,0,W,H);
+  const T=S.trace.certainty.length, padL=30,padR=12,padT=12,padB=22, w=W-padL-padR,h=H-padT-padB;
+  ctx.strokeStyle='#1b2536'; ctx.beginPath(); ctx.moveTo(padL,padT); ctx.lineTo(padL,padT+h); ctx.lineTo(padL+w,padT+h); ctx.stroke();
+  const X=t=>padL+w*t/Math.max(T-1,1), Yc=v=>padT+h*(1-v);
+  // certainty curve
+  ctx.strokeStyle='#5ed1ff'; ctx.lineWidth=2; ctx.beginPath();
+  for(let t=0;t<T;t++){ const x=X(t),y=Yc(S.trace.certainty[t]); t?ctx.lineTo(x,y):ctx.moveTo(x,y);} ctx.stroke();
+  // p(correct) faint
+  const y0=S.probe.y; ctx.strokeStyle='rgba(70,230,160,.5)'; ctx.lineWidth=1.4; ctx.setLineDash([3,3]); ctx.beginPath();
+  for(let t=0;t<T;t++){ const x=X(t),y=Yc(S.trace.probs[t][y0]); t?ctx.lineTo(x,y):ctx.moveTo(x,y);} ctx.stroke(); ctx.setLineDash([]);
+  // marks
+  const pl=perTickLoss(); let tMin=0,tCert=0; for(let t=1;t<T;t++){ if(pl[t]<pl[tMin])tMin=t; if(S.trace.certainty[t]>S.trace.certainty[tCert])tCert=t; }
+  function dot(t,col){ ctx.fillStyle=col; ctx.beginPath(); ctx.arc(X(t),Yc(S.trace.certainty[t]),4,0,7); ctx.fill(); }
+  dot(tMin,'#ff8f5e'); dot(tCert,'#46e6a0');
+  // current tick
+  ctx.strokeStyle='#ffb454'; ctx.lineWidth=1.5; ctx.beginPath(); ctx.moveTo(X(S.tick),padT); ctx.lineTo(X(S.tick),padT+h); ctx.stroke();
+  ctx.fillStyle='#4a566b'; ctx.font='10px ui-monospace'; ctx.textAlign='left'; ctx.fillText('certainty',padL+3,padT+10);
+  ctx.textAlign='center'; ctx.fillText('tick →',padL+w/2,H-5);
+  ctx.textAlign='right'; ctx.fillStyle='rgba(70,230,160,.8)'; ctx.fillText('p(correct)',padL+w,padT+10);
+  // prob bars for current tick
+  drawProbBars();
+}
+function drawProbBars(){
+  const p=S.trace.probs[S.tick]; const labels = S.task==='maze'?['no path','path ✓']:['zeros','ones'];
+  let html='<div class="mm" style="margin-bottom:6px;color:var(--dim)">prediction @ tick '+(S.tick+1)+'</div>';
+  for(let c=0;c<p.length;c++){ const correct=c===S.probe.y; const w=Math.round(p[c]*100);
+    html+=`<div style="display:flex;align-items:center;gap:8px;margin:4px 0">
+      <span class="mm" style="width:56px;color:${correct?'#7bffb0':'#8b9ab0'}">${labels[c]}</span>
+      <span style="flex:1;height:12px;background:#141b28;border-radius:6px;overflow:hidden">
+        <span style="display:block;height:100%;width:${w}%;background:${correct?'linear-gradient(90deg,#1f8f5f,#46e6a0)':'linear-gradient(90deg,#245a86,#5ed1ff)'}"></span></span>
+      <span class="mm" style="width:38px;text-align:right">${w}%</span></div>`; }
+  $('#probBars').innerHTML=html;
+}
+
+/* --- synchronisation matrix ---------------------------------------------- */
+function computeSync(tick){ // running decayed co-firing from z history, up to `tick`
+  const T=S.trace.z.length, D=S.trace.z[0].length, decay=CFG[S.task].decay;
+  const acc=new Float64Array(D*D); let cnt=0;
+  for(let t=0;t<=tick;t++){ const z=S.trace.z[t]; cnt=decay*cnt+1;
+    for(let i=0;i<D;i++){ const zi=z[i]; const base=i*D; for(let j=0;j<D;j++){ acc[base+j]=decay*acc[base+j]+zi*z[j]; } } }
+  const inv=1/Math.sqrt(cnt+1e-6); const S2=new Float64Array(D*D);
+  for(let k=0;k<D*D;k++) S2[k]=acc[k]*inv; return {S:S2,D};
+}
+function drawSync(){
+  const tk = parseInt($('#syncTickR').value);
+  const {S:mat,D}=computeSync(tk);
+  const cv=$('#syncCv'), M=420, ctx=setupCanvas(cv,M,M); ctx.clearRect(0,0,M,M); ctx.fillStyle='#0e1219'; ctx.fillRect(0,0,M,M);
+  const pad=10, w=(M-2*pad)/D;
+  // normalise by max abs (excluding diagonal) for contrast
+  let mx=1e-6; for(let i=0;i<D;i++)for(let j=0;j<D;j++) if(i!==j) mx=Math.max(mx,Math.abs(mat[i*D+j]));
+  for(let i=0;i<D;i++)for(let j=0;j<D;j++){ const v=i===j?1:mat[i*D+j]/mx; ctx.fillStyle=divColor(v); ctx.fillRect(pad+j*w,pad+i*w,Math.ceil(w),Math.ceil(w)); }
+  ctx.strokeStyle='#233149'; ctx.lineWidth=1; ctx.strokeRect(pad,pad,D*w,D*w);
+  // readout strip
+  drawSyncRead(mat,D);
+  $('#syncTickV').textContent=(tk+1)+' / '+S.trace.z.length;
+}
+function drawSyncRead(mat,D){
+  const cv=$('#syncReadCv'), W=420,H=150, ctx=setupCanvas(cv,W,H); ctx.clearRect(0,0,W,H); ctx.fillStyle='#0e1219'; ctx.fillRect(0,0,W,H);
+  const m=S.model, Ai=m.outAi, Bi=m.outBi, P=Ai.length;
+  let mx=1e-6, vals=new Float64Array(P); for(let k=0;k<P;k++){ vals[k]=mat[Ai[k]*D+Bi[k]]; mx=Math.max(mx,Math.abs(vals[k])); }
+  const pad=14, bw=(W-2*pad)/P;
+  ctx.fillStyle='#586479'; ctx.font='10px ui-monospace'; ctx.textAlign='left'; ctx.fillText('the '+P+' sampled pairs → linear readout → logits', pad, 16);
+  for(let k=0;k<P;k++){ const v=vals[k]/mx, x=pad+k*bw, hh=Math.abs(v)*46;
+    ctx.fillStyle=divColor(v); ctx.fillRect(x+1, H/2 - (v>0?hh:0), bw-2, hh); }
+  ctx.strokeStyle='#233149'; ctx.beginPath(); ctx.moveTo(pad,H/2); ctx.lineTo(W-pad,H/2); ctx.stroke();
+}
+
+/* --- neuron temporal filters + impulse responses -------------------------- */
+function drawFilters(){
+  const cv=$('#filtCv'), W=440,H=420, ctx=setupCanvas(cv,W,H); ctx.clearRect(0,0,W,H); ctx.fillStyle='#0e1219'; ctx.fillRect(0,0,W,H);
+  const D=CFG[S.task].D, M=CFG[S.task].M, Hn=CFG[S.task].Hn, W1=S.model.nW1.data;
+  // sensitivity[d][m] = sum_h |W1[d,h,m]|
+  const sens=new Float64Array(D*M); let mx=1e-6;
+  for(let d=0;d<D;d++)for(let m=0;m<M;m++){ let s=0; for(let h=0;h<Hn;h++){ s+=Math.abs(W1[(d*Hn+h)*M+m]); } sens[d*M+m]=s; mx=Math.max(mx,s); }
+  const pad=30, w=(W-pad-12)/M, ch=(H-pad-12)/D;
+  for(let d=0;d<D;d++)for(let m=0;m<M;m++){ ctx.fillStyle=seqColor(sens[d*M+m]/mx); ctx.fillRect(pad+m*w, 24+d*ch, Math.ceil(w), Math.ceil(ch)); }
+  ctx.fillStyle='#586479'; ctx.font='10px ui-monospace'; ctx.textAlign='left'; ctx.fillText('lag →  (0 = now)', pad, 16);
+  ctx.save(); ctx.translate(12,24+ (H-pad)/2); ctx.rotate(-Math.PI/2); ctx.textAlign='center'; ctx.fillText('neurons', 0,0); ctx.restore();
+}
+function drawImpulse(){
+  const cv=$('#impCv'), W=440,H=420, ctx=setupCanvas(cv,W,H); ctx.clearRect(0,0,W,H); ctx.fillStyle='#0e1219'; ctx.fillRect(0,0,W,H);
+  const D=CFG[S.task].D, M=CFG[S.task].M, Hn=CFG[S.task].Hn, W1=S.model.nW1.data, b1=S.model.nb1.data, w2=S.model.nw2.data, b2=S.model.nb2.data;
+  function neuronOut(d, hist){ let acc=b2[d]; for(let h=0;h<Hn;h++){ let s=b1[d*Hn+h]; const wo=(d*Hn+h)*M; for(let m=0;m<M;m++) s+=W1[wo+m]*hist[m]; const g=0.5*s*(1+Math.tanh(0.7978845608*(s+0.044715*s*s*s))); acc+=w2[d*Hn+h]*g; } return Math.tanh(acc); }
+  // pick 6 neurons spread across D
+  const picks=[]; for(let i=0;i<6;i++) picks.push(Math.floor(i*(D-1)/5));
+  const cols=['#5ed1ff','#b78bff','#46e6a0','#ffb454','#ff8f5e','#7bd6ff'];
+  const pad=34, plotW=W-pad-14, plotH=(H-40)/6;
+  for(let pi=0;pi<picks.length;pi++){ const d=picks[pi], y0=24+pi*plotH+plotH/2;
+    // impulse response: spike at lag m -> output; sweep m
+    const resp=new Float64Array(M);
+    for(let m=0;m<M;m++){ const hist=new Float64Array(M); hist[m]=1; resp[m]=neuronOut(d,hist); }
+    ctx.strokeStyle='#1b2536'; ctx.beginPath(); ctx.moveTo(pad,y0); ctx.lineTo(pad+plotW,y0); ctx.stroke();
+    ctx.strokeStyle=cols[pi]; ctx.lineWidth=1.8; ctx.beginPath();
+    for(let m=0;m<M;m++){ const x=pad+plotW*m/(M-1), y=y0 - resp[m]*(plotH*0.42); m?ctx.lineTo(x,y):ctx.moveTo(x,y); } ctx.stroke();
+    ctx.fillStyle=cols[pi]; ctx.font='10px ui-monospace'; ctx.textAlign='right'; ctx.fillText('n'+d, pad-4, y0+3);
+  }
+  ctx.fillStyle='#586479'; ctx.font='10px ui-monospace'; ctx.textAlign='left'; ctx.fillText('spike lag →', pad, 16);
+}
+
+/* ======================= refresh orchestration ============================ */
+function cur(){ return document.querySelector('.panel.active').id.slice(2); }
+function refreshCurrent(){ const c=cur();
+  if(c==='train'){ drawCurves(); }
+  else if(c==='think'){ syncTickSlider(); drawInput(); drawRaster(); drawCert(); updateThinkMeta(); }
+  else if(c==='sync'){ drawSync(); }
+  else if(c==='neurons'){ drawFilters(); drawImpulse(); }
+}
+function refreshAll(){ drawCurves(); refreshCurrent(); }
+function syncTickSlider(){ const T=S.trace?S.trace.z.length:16; $('#tickR').max=T-1; $('#tickR').value=S.tick; $('#tickV').textContent=(S.tick+1)+' / '+T;
+  $('#syncTickR').max=T-1; }
+function updateThinkMeta(){
+  const pred=S.trace.pred, y=S.probe.y, ok=pred===y;
+  $('#thinkTaskPill').textContent=S.task==='maze'?('maze '+S.grid+'×'+S.grid):'counting';
+  const lab = S.task==='maze'?(pred?'PATH EXISTS':'NO PATH'):(pred?'majority ONES':'majority ZEROS');
+  const truth = S.task==='maze'?(y?'path exists':'no path'):(y?'ones':'zeros');
+  $('#thinkVerdict').innerHTML = `settles at tick <b style="color:#46e6a0">${S.trace.predTick+1}</b> · says <b style="color:${ok?'#7bffb0':'#ff6b6b'}">${lab}</b> · truth: ${truth} <span class="pill ${ok?'g':'b'}">${ok?'correct':'wrong'}</span>`;
+  const trained = S.step>0;
+  $('#thinkNote').innerHTML = trained? 'The green dashed line is the probability the model assigns to the <em>correct</em> class — watch it rise as the thought progresses. Training loss uses the min-loss tick (orange) and the max-certainty tick (green); the model is free to pick <em>when</em> it is ready to answer.' : 'This model is <span class="flash">untrained</span> — its thought is random. Head to <a href="#" onclick="go(\'train\');return false">Train</a>, run it, then come back and watch a real thought form.';
+}
+
+/* ======================= events =========================================== */
+function go(tab){ document.querySelector('#tabs button[data-tab="'+tab+'"]').click(); }
+document.querySelectorAll('#tabs button').forEach(b=>b.addEventListener('click',()=>{
+  document.querySelectorAll('#tabs button').forEach(x=>x.classList.remove('active'));
+  document.querySelectorAll('.panel').forEach(x=>x.classList.remove('active'));
+  b.classList.add('active'); document.getElementById('p-'+b.dataset.tab).classList.add('active');
+  refreshCurrent();
+}));
+
+$('#taskSeg').addEventListener('click',e=>{ const b=e.target.closest('button'); if(!b)return;
+  document.querySelectorAll('#taskSeg button').forEach(x=>x.classList.remove('active')); b.classList.add('active');
+  S.task=b.dataset.task; $('#gridCtrl').style.display=$('#wallCtrl').style.display = S.task==='maze'?'':'none';
+  $('#taskDesc').textContent=TASKDESC[S.task];
+  if(S.training) setTraining(false); newModel();
+});
+$('#gridR').addEventListener('input',e=>{ S.grid=+e.target.value; $('#gridV').textContent=S.grid+'×'+S.grid; });
+$('#gridR').addEventListener('change',()=>{ if(S.training)setTraining(false); newModel(); });
+$('#wallR').addEventListener('input',e=>{ S.wallP=+e.target.value; $('#wallV').textContent=S.wallP.toFixed(2); });
+$('#wallR').addEventListener('change',()=>{ if(S.training)setTraining(false); newModel(); });
+$('#lrR').addEventListener('input',e=>{ S.lr=+e.target.value; $('#lrV').textContent=S.lr.toFixed(3); if(S.opt) S.opt.lr=S.lr; });
+$('#playBtn').addEventListener('click',()=>setTraining(!S.training));
+$('#resetBtn').addEventListener('click',()=>{ if(S.training)setTraining(false); CFG[S.task].seed=(CFG[S.task].seed*7+13)%99991; newModel(); $('#trainMsg').textContent='Fresh random weights. Press Train.'; });
+
+$('#tickR').addEventListener('input',e=>{ S.tick=+e.target.value; $('#tickV').textContent=(S.tick+1)+' / '+S.trace.z.length; drawInput(); drawRaster(); drawCert(); });
+$('#syncTickR').addEventListener('input',()=>drawSync());
+$('#thinkNew').addEventListener('click',()=>{ if(S.task==='maze'){ CFG.maze.seed; S.probeSeedBump=(S.probeSeedBump||0)+1; probeResample(); } else probeResample(); });
+function probeResample(){
+  if(S.task==='maze'){ S.probe=CTMLab.mazeTask(new CTMLab.RNG(Math.floor(Math.random()*1e6)), S.grid, S.wallP); }
+  else { S.probe=CTMLab.majorityTask(new CTMLab.RNG(Math.floor(Math.random()*1e6)), 9); }
+  S.tick=0; runProbe(); refreshCurrent();
+}
+$('#thinkPlay').addEventListener('click',()=>{
+  if(S.thinkPlaying){ stopThink(); return; }
+  S.thinkPlaying=true; $('#thinkPlay').textContent='❚❚ Pause'; $('#thinkPlay').classList.add('on'); S.tick=0;
+  const T=S.trace.z.length;
+  S.thinkTimer=setInterval(()=>{ S.tick=(S.tick+1)%T; $('#tickR').value=S.tick; $('#tickV').textContent=(S.tick+1)+' / '+T;
+    drawInput(); drawRaster(); drawCert(); if(S.tick===T-1){ /* pause a beat at the end */ } },260);
+});
+function stopThink(){ S.thinkPlaying=false; clearInterval(S.thinkTimer); $('#thinkPlay').textContent='▶ Play thought'; $('#thinkPlay').classList.remove('on'); }
+
+/* click to edit the probe input */
+$('#inputCv').addEventListener('click',e=>{
+  const rect=e.target.getBoundingClientRect(), mx=e.clientX-rect.left, my=e.clientY-rect.top, M=360;
+  if(S.task==='maze'){ const G=S.probe.G, pad=16, cell=(M-2*pad)/G; const c=Math.floor((mx-pad)/cell), r=Math.floor((my-pad)/cell);
+    if(r<0||c<0||r>=G||c>=G) return; const idx=r*G+c; if(idx===0||idx===G*G-1) return;
+    S.probe.grid[idx]=S.probe.grid[idx]?0:1; recomputeMazeLabel(); }
+  else { const N=S.probe.N, pad=24, bw=(M-2*pad)/N; const i=Math.floor((mx-pad)/bw); if(i<0||i>=N)return;
+    S.probe.bits[i]=S.probe.bits[i]?0:1; recomputeBits(); }
+  S.tick=clamp(S.tick,0,15); runProbe(); refreshCurrent();
+});
+function recomputeMazeLabel(){ const G=S.probe.G, N=G*G, grid=S.probe.grid, seen=new Uint8Array(N), st=[0]; if(!grid[0]){seen[0]=1;}
+  while(st.length){ const cur=st.pop(),r=cur/G|0,c=cur%G; [[r-1,c],[r+1,c],[r,c-1],[r,c+1]].forEach(([nr,nc])=>{ if(nr<0||nc<0||nr>=G||nc>=G)return; const ix=nr*G+nc; if(!grid[ix]&&!seen[ix]){seen[ix]=1;st.push(ix);} }); }
+  S.probe.seen=seen; S.probe.y=seen[N-1]?1:0;
+  // rebuild features
+  const din=6, data=S.probe.X.data; for(let idx=0;idx<N;idx++){ const rr=idx/G|0,cc=idx%G,w=grid[idx],o=idx*din; data[o]=w;data[o+1]=1-w;data[o+2]=idx===0?1:0;data[o+3]=idx===N-1?1:0;data[o+4]=rr/(G-1);data[o+5]=cc/(G-1);} }
+function recomputeBits(){ const N=S.probe.N,data=S.probe.X.data; let ones=0; for(let i=0;i<N;i++){ const b=S.probe.bits[i]; if(b)ones++; const o=i*3; data[o]=b;data[o+1]=1-b;data[o+2]=i/(N-1);} S.probe.ones=ones; S.probe.y=ones*2>N?1:0; }
+
+/* ======================= cfg table & init ================================= */
+function updateCfgTable(){
+  const c=CFG[S.task];
+  $('#cfgTable').innerHTML=`
+    <tr><td>neurons D</td><td>${c.D}</td></tr>
+    <tr><td>memory length M</td><td>${c.M}</td></tr>
+    <tr><td>internal ticks T</td><td>${c.T}</td></tr>
+    <tr><td>sync pairs (out / attn)</td><td>${c.Pout} / ${c.Pact}</td></tr>
+    <tr><td>attention dim</td><td>${c.dk}</td></tr>
+    <tr><td>trainable params</td><td>${paramCount().toLocaleString()}</td></tr>
+    <tr><td>optimizer</td><td>Adam · lr ${S.lr.toFixed(3)}</td></tr>`;
+  $('#idea-T').textContent=CFG.maze.T; $('#idea-D').textContent=CFG.maze.D;
+  $('#poutN').textContent=CFG.maze.Pout;
+  if(S.task==='maze') $('#idea-P').textContent='≈'+(paramCount()/1000).toFixed(1)+'k';
+}
+
+/* ambient logo animation: neurons firing & syncing */
+(function logo(){ const cv=$('#logoCv'), ctx=cv.getContext('2d'), N=7, ph=[]; for(let i=0;i<N;i++)ph.push(Math.random()*6.28);
+  let f=0; function frame(){ f++; ctx.clearRect(0,0,88,88);
+    for(let i=0;i<N;i++){ const a=i/N*6.28, R=30, x=44+Math.cos(a)*R, y=44+Math.sin(a)*R;
+      const v=0.5+0.5*Math.sin(f*0.05+ph[i]); ctx.fillStyle=`rgba(10,14,22,${0.5+0.4*v})`; ctx.beginPath(); ctx.arc(x,y,4+v*2,0,7); ctx.fill(); }
+    ctx.strokeStyle='rgba(10,14,22,.35)'; ctx.lineWidth=1;
+    for(let i=0;i<N;i++)for(let j=i+1;j<N;j++){ const s=Math.cos(ph[i]-ph[j]+f*0.001); if(s>0.6){ const a=i/N*6.28,b=j/N*6.28;
+      ctx.beginPath(); ctx.moveTo(44+Math.cos(a)*30,44+Math.sin(a)*30); ctx.lineTo(44+Math.cos(b)*30,44+Math.sin(b)*30); ctx.stroke(); } }
+    requestAnimationFrame(frame); } frame(); })();
+
+// init
+$('#taskDesc').textContent=TASKDESC.maze;
+$('#gridCtrl').style.display=$('#wallCtrl').style.display='';
+newModel();
+$('#trainMsg').textContent='Untrained model ready — press ▶ Train to watch it learn.';
+window.addEventListener('resize',()=>refreshCurrent());
+</script>
+</body>
+</html>
