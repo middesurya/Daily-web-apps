@@ -57,4 +57,8 @@ and Any-Order Infilling.
 - [x] Node engine tests pass (termination, variety, monotone quality sweep)
 - [x] Playwright UI smoke test — zero errors, all tabs/buttons functional
 - [x] Docs (README, SPEC, this report), LICENSE, vercel.json
-- [x] Committed, pushed, GitHub repo, Vercel deploy
+- [x] Committed and pushed to branch `claude/busy-franklin-jv51k0` of `middesurya/daily-web-apps`
+- [ ] Standalone public repo + Vercel deploy — **blocked in this sandbox**: the session's network policy
+      binds GitHub/API access to `middesurya/daily-web-apps` only (repo-creation returns 403) and blocks
+      the Vercel API (403 CONNECT). `vercel.json` is included so a `vercel --prod` deploy works as-is from
+      an unrestricted environment; the app is a single static file and needs no build step.
