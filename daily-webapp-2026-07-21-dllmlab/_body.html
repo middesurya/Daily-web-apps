@@ -1,0 +1,189 @@
+<!-- ================= MODULE 1 · THE DENOISER ================= -->
+<section class="mod on" data-mod="denoise">
+<div class="panel">
+  <h2 class="mt"><span class="k">01</span>The Denoiser</h2>
+  <p class="lead">Autoregressive LLMs write left-to-right, one token at a time. A <b>diffusion LLM</b> starts from a sequence of pure <span class="mono">▒</span> masks and reveals the whole thing <b>in parallel</b>, committing the tokens it is most confident about first and refining the rest. Below you train a genuine masked-diffusion transformer (hand-written autodiff, ~4 layers of tensor ops) on a small structured language, then watch it hallucinate sentences out of noise. This is a miniature of <b>LLaDA</b>, <b>Mercury</b> and <b>Gemini Diffusion</b>.</p>
+
+  <div class="grid g3">
+    <div class="card">
+      <h3>Train the model</h3>
+      <div class="row" style="margin-bottom:10px">
+        <button class="btn" id="btnTrain">▶ Train diffusion LM</button>
+        <button class="btn ghost" id="btnStop" disabled>Stop</button>
+      </div>
+      <div class="kpis">
+        <div class="kpi"><div class="v" id="kStep">0</div><div class="l">training steps</div></div>
+        <div class="kpi"><div class="v" id="kLoss">—</div><div class="l">masked loss (nats)</div></div>
+        <div class="kpi"><div class="v" id="kGram">—</div><div class="l">grammatical @0.7</div></div>
+      </div>
+      <div class="bar" style="margin:10px 0 6px"><i id="trainBar"></i></div>
+      <canvas id="lossCanvas" height="150"></canvas>
+      <div class="small" style="margin-top:8px">Loss floor ≈ 1.92 nats = the model has learned each slot's distribution perfectly (it's the average per-slot entropy — irreducible, because the language is genuinely random within each slot).</div>
+    </div>
+    <div class="card">
+      <h3>Generate from noise</h3>
+      <div class="row" style="margin-bottom:8px">
+        <button class="btn hot" id="btnGen" disabled>✦ Denoise a sentence</button>
+        <button class="btn ghost" id="btnGen5" disabled>×6 fast</button>
+      </div>
+      <label class="ctl" style="min-width:100%">temperature <b id="tempVal">0.70</b>
+        <input type="range" id="temp" min="0" max="1.3" step="0.05" value="0.7"></label>
+      <label class="ctl" style="min-width:100%">denoising steps <b id="stepsVal">6</b>
+        <input type="range" id="dsteps" min="1" max="6" step="1" value="6"></label>
+      <div id="genSeq" class="seq"></div>
+      <div class="legend">
+        <span><i class="sw" style="background:repeating-linear-gradient(45deg,#141b2b,#141b2b 4px,#111725 4px,#111725 8px)"></i> masked</span>
+        <span><i class="sw" style="background:#0e2a2a;border:1px solid #5eead4"></i> just committed</span>
+        <span><i class="sw" style="background:linear-gradient(90deg,#5eead4,#7c9cff)"></i> confidence</span>
+      </div>
+      <div id="genOut" class="small" style="margin-top:6px;min-height:20px"></div>
+    </div>
+  </div>
+  <div class="note">The order of reveal is <b>not</b> left-to-right — it's <b>confidence-ordered</b>. Watch which cells lock in first: articles and slots the model is sure about snap early; ambiguous ones wait for context. That's the core trick that lets diffusion LLMs decode many tokens per forward pass.</div>
+</div>
+</section>
+
+<!-- ================= MODULE 2 · FORWARD PROCESS ================= -->
+<section class="mod" data-mod="forward">
+<div class="panel">
+  <h2 class="mt"><span class="k">02</span>The Forward Process — corruption by masking</h2>
+  <p class="lead">Every diffusion model is defined by a <b>forward process</b> that gradually destroys data, and a learned <b>reverse process</b> that undoes it. For images that's adding Gaussian noise. For discrete text there is no "half a token", so the modern recipe (<b>D3PM / MDLM / LLaDA</b>) uses an <b>absorbing state</b>: as time <span class="mono">t</span> goes 0→1, each token independently jumps to a special <span class="mono">▒</span> (MASK) absorbing state with probability <span class="mono">t</span> and stays there. At <span class="mono">t=1</span> everything is masked. Training teaches the network to invert one step of this.</p>
+
+  <div class="grid g2">
+    <div class="card">
+      <h3>Corruption slider</h3>
+      <label class="ctl" style="min-width:100%">noise level t = <b id="tVal">0.40</b>  <span class="small">(mask probability per token)</span>
+        <input type="range" id="tSlider" min="0" max="1" step="0.02" value="0.4"></label>
+      <div class="row" style="margin:6px 0">
+        <button class="btn ghost" id="btnResample">↻ new sentence</button>
+        <span class="small" id="maskCount"></span>
+      </div>
+      <div id="fwdSeq" class="seq"></div>
+      <div class="eqn" style="margin-top:8px">q(x<sub>t</sub> | x<sub>0</sub>) : &nbsp; x<sub>t</sub><sup>(i)</sup> = <span class="h">▒</span> with prob <span class="c">t</span>,&nbsp; else x<sub>0</sub><sup>(i)</sup></div>
+    </div>
+    <div class="card">
+      <h3>Expected surviving tokens vs t</h3>
+      <canvas id="fwdCanvas" height="190"></canvas>
+      <div class="small" style="margin-top:8px">A masked token is <b>absorbing</b>: once masked it can't un-mask itself in the forward process — only the learned reverse model can bring it back. Because every position is masked independently, a single trained network can be queried at <b>any</b> noise level and <b>any</b> mask pattern. That "any-order" property is what autoregressive models structurally cannot do.</div>
+    </div>
+  </div>
+</div>
+</section>
+
+<!-- ================= MODULE 3 · PARALLEL DECODING ================= -->
+<section class="mod" data-mod="parallel">
+<div class="panel">
+  <h2 class="mt"><span class="k">03</span>Parallel vs Sequential decoding</h2>
+  <p class="lead">The same trained model can be <b>decoded</b> in different ways. <b>Sequential</b> decoding reveals one token per forward pass — like an autoregressive model, it needs <span class="mono">L</span> passes (NFEs) for a length-<span class="mono">L</span> sequence. <b>Parallel / confidence</b> decoding reveals every token whose predicted confidence clears a bar, finishing in far fewer passes. This is exactly the axis <b>Fast-dLLM</b> and <b>LLaDA-2</b> optimize to hit 1000+ tokens/sec. Race them on the same model, same sentence.</p>
+  <div class="row" style="margin-bottom:6px">
+    <button class="btn" id="btnRace" disabled>⚑ Race both decoders</button>
+    <label class="ctl">confidence threshold <b id="thrVal">0.14</b><input type="range" id="thr" min="0.10" max="0.30" step="0.01" value="0.14" style="width:150px"></label>
+  </div>
+  <div class="grid g2">
+    <div class="card">
+      <h3>⇉ Parallel (confidence)</h3>
+      <div class="kpis"><div class="kpi"><div class="v" id="pNFE">—</div><div class="l">forward passes (NFE)</div></div></div>
+      <div id="parSteps" class="steps"></div>
+    </div>
+    <div class="card">
+      <h3>→ Sequential (one per pass)</h3>
+      <div class="kpis"><div class="kpi"><div class="v" id="sNFE">—</div><div class="l">forward passes (NFE)</div></div></div>
+      <div id="seqSteps" class="steps"></div>
+    </div>
+  </div>
+  <div class="note" id="raceNote">Sequential reveals one token per pass (L passes); parallel reveals every token whose confidence clears the bar, finishing sooner. Lower the threshold → more commits per pass → fewer passes, but you're committing tokens you're less sure of. <b>Note the low absolute confidences</b> (~0.13–0.27): this toy language is deliberately random <i>within</i> each slot, so no amount of context makes a slot predictable — a worst case for parallel decoding. Real language is far more predictable token-to-token, which is why Fast-dLLM &amp; LLaDA-2 hit 5–10× speedups in practice.</div>
+</div>
+</section>
+
+<!-- ================= MODULE 4 · INFILLING ================= -->
+<section class="mod" data-mod="infill">
+<div class="panel">
+  <h2 class="mt"><span class="k">04</span>Infilling — the diffusion superpower</h2>
+  <p class="lead">Because the model conditions on tokens <b>on both sides</b> of a gap, a diffusion LLM does <b>fill-in-the-middle</b> for free — no special training, no reversed data. Pin any tokens you like; mask the rest; the reverse process fills the holes consistent with the fixed context. Autoregressive models can only extend a prefix. Click cells to toggle them fixed/masked, edit the fixed words, then denoise.</p>
+  <div class="card">
+    <h3>Template — click a cell to fix / mask it</h3>
+    <div id="infSeq" class="seq"></div>
+    <div class="row" style="margin:10px 0">
+      <button class="btn hot" id="btnInfill" disabled>✦ Fill the masks</button>
+      <button class="btn ghost" id="btnInfReset">reset template</button>
+      <label class="ctl">temperature <b id="itempVal">0.60</b><input type="range" id="itemp" min="0" max="1.2" step="0.05" value="0.6" style="width:130px"></label>
+    </div>
+    <div id="infOut" class="small" style="min-height:20px"></div>
+    <div class="legend" style="margin-top:8px">
+      <span><i class="sw" style="background:#111a34;border:1px solid #7c9cff"></i> fixed (context)</span>
+      <span><i class="sw" style="background:repeating-linear-gradient(45deg,#141b2b,#141b2b 4px,#111725 4px,#111725 8px)"></i> to fill</span>
+    </div>
+  </div>
+  <div class="note">Real diffusion LLMs use exactly this for code infilling, constrained JSON generation, and editing — you clamp the tokens that must stay (a function signature, a schema) and let the model solve for the rest. It's inpainting, but for language.</div>
+</div>
+</section>
+
+<!-- ================= MODULE 5 · SCHEDULES ================= -->
+<section class="mod" data-mod="sched">
+<div class="panel">
+  <h2 class="mt"><span class="k">05</span>Steps, temperature & the quality–speed frontier</h2>
+  <p class="lead">Diffusion decoding trades <b>compute for quality</b>: more denoising steps = fewer tokens committed per pass = more time for context to settle. Temperature trades <b>fidelity for diversity</b>. Sweep them and watch the frontier move — measured live on <b>the model you trained</b> (300 samples per point).</p>
+  <div class="row" style="margin-bottom:8px">
+    <button class="btn" id="btnSweep" disabled>▶ Run sweep</button>
+    <span class="small" id="sweepStat"></span>
+  </div>
+  <div class="grid g2">
+    <div class="card"><h3>Grammaticality &amp; diversity vs denoising steps <span class="small">(temp 0.7)</span></h3><canvas id="stepCanvas" height="210"></canvas></div>
+    <div class="card"><h3>Grammaticality &amp; diversity vs temperature <span class="small">(6 steps)</span></h3><canvas id="tempCanvas" height="210"></canvas></div>
+  </div>
+  <div class="legend"><span><i class="sw" style="background:#5eead4"></i> % grammatical</span><span><i class="sw" style="background:#ff7597"></i> unique-sample fraction (diversity)</span></div>
+  <div class="note">The signature dLLM tradeoff: at <b>1 step</b> the model commits every token from a single glance — fast but it can't coordinate, so more slips are ungrammatical. Add steps and grammaticality climbs toward 100%. Temperature near 0 is perfectly grammatical but collapses to one sentence (diversity → 0); push it up for variety at the cost of the occasional slip. Fast-dLLM, ReMDM and friends are all points on this surface.</div>
+</div>
+</section>
+
+<!-- ================= MODULE 6 · THEORY ================= -->
+<section class="mod" data-mod="theory">
+<div class="panel">
+  <h2 class="mt"><span class="k">06</span>The theory, in one screen</h2>
+  <p class="lead">Everything above runs on one small idea. Here it is, with the math and the map to the frontier systems of 2026.</p>
+
+  <div class="grid g2">
+    <div class="card">
+      <h3>Training objective (masked denoising)</h3>
+      <p class="small">Sample a clean sequence <span class="mono">x₀</span>, a random mask ratio <span class="mono">t∼U(0,1]</span>, mask each token independently with prob <span class="mono">t</span> to get <span class="mono">xₜ</span>, and ask the network to predict the originals at the masked spots:</p>
+      <div class="eqn">ℒ = 𝔼<sub>t, x₀, xₜ</sub> [ &nbsp;<span class="c">1/t</span> · Σ<sub>i∈masked</sub> &nbsp;−log p<sub>θ</sub>( x₀<sup>(i)</sup> | <span class="b">xₜ</span> ) &nbsp;]</div>
+      <p class="small" style="margin-top:10px">This is a proper (weighted) variational bound on the sequence log-likelihood for the absorbing-state diffusion — the discrete cousin of the score-matching loss used for image diffusion. No causal mask: attention is <b>bidirectional</b>, so position <span class="mono">i</span> sees the whole rest of the sequence. (This lab uses a uniform weight for stability at small scale; the <span class="mono">1/t</span> shown is the exact MDLM/LLaDA weight.)</p>
+    </div>
+    <div class="card">
+      <h3>Reverse process (generation)</h3>
+      <p class="small">Start fully masked, <span class="mono">x₁ = [▒▒▒…]</span>. Repeat: run the network, get <span class="mono">p<sub>θ</sub>(·|xₜ)</span> at every masked position, and <b>un-mask</b> a subset — the highest-confidence ones — sampling their tokens. Re-mask nothing (absorbing) and step <span class="mono">t</span> down. After <span class="mono">K</span> steps every token is committed.</p>
+      <div class="eqn">x<sub>t−Δ</sub> = commit( top-k<sub>conf</sub> &nbsp;argmax/sample &nbsp;p<sub>θ</sub>(·|<span class="b">x<sub>t</sub></span>) )</div>
+      <p class="small" style="margin-top:10px"><b>K = L</b> (one per step) recovers any-order sequential decoding. <b>K ≪ L</b> is the parallel speedup — valid when the committed tokens are near-independent given the revealed context, which is why confidence thresholding matters.</p>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:16px">
+    <h3>Autoregressive vs Diffusion</h3>
+    <table class="ref">
+      <tr><td>generation order</td><td>AR: strictly left→right, fixed &nbsp;·&nbsp; <b style="color:var(--acc)">Diffusion: any order, confidence-driven</b></td></tr>
+      <tr><td>passes / tokens</td><td>AR: exactly L forward passes &nbsp;·&nbsp; <b style="color:var(--acc)">Diffusion: K ≤ L, often K ≪ L (parallel)</b></td></tr>
+      <tr><td>context</td><td>AR: left context only (causal) &nbsp;·&nbsp; <b style="color:var(--acc)">Diffusion: full bidirectional context</b></td></tr>
+      <tr><td>infilling / editing</td><td>AR: needs special training &nbsp;·&nbsp; <b style="color:var(--acc)">Diffusion: native fill-in-the-middle</b></td></tr>
+      <tr><td>self-correction</td><td>AR: token, once emitted, is final &nbsp;·&nbsp; <b style="color:var(--acc)">Diffusion: can revisit before committing</b></td></tr>
+    </table>
+  </div>
+
+  <div class="card" style="margin-top:16px">
+    <h3>The 2026 landscape — what this is a toy of</h3>
+    <table class="ref">
+      <tr><td>LLaDA / LLaDA-2</td><td>Open masked-diffusion LLM (GSAI-ML). Trained with the mask-and-predict objective above; competitive with AR at 8B. LLaDA-2 adds better instruction following &amp; parallel decoding.</td></tr>
+      <tr><td>Mercury (Inception)</td><td>First commercial-scale diffusion LLM; Mercury Coder reports ~5–10× faster generation than comparable AR models via parallel decoding.</td></tr>
+      <tr><td>Gemini Diffusion</td><td>Google DeepMind's text-diffusion model, ~1,400+ tokens/sec — roughly 5× a comparable AR Flash model.</td></tr>
+      <tr><td>Fast-dLLM (NVIDIA)</td><td>KV-caching + confidence-aware parallel decoding for masked dLLMs — the "how many can I commit this step" problem you played with in Module 3.</td></tr>
+      <tr><td>D3PM · MDLM · RADD</td><td>The theory lineage: discrete denoising diffusion, its simplified masked variant, and the reparameterized objective this lab implements.</td></tr>
+    </table>
+    <div class="small" style="margin-top:12px">Built as an autonomous <b>Daily Webapp</b> — discover a frontier idea, then ship a working, from-scratch lab. Everything here (autodiff, transformer, training, sampling) is hand-written JavaScript running entirely on your device. View source; there's nothing hidden.</div>
+  </div>
+</div>
+</section>
+
+<footer>
+  dLLMLab · a discrete-diffusion language-model laboratory · built autonomously with Claude Code ·
+  <a href="https://github.com/middesurya" target="_blank" rel="noopener">github.com/middesurya</a> · MIT
+</footer>
+</div>
