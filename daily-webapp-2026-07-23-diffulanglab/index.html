@@ -1,0 +1,336 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>DiffuLangLab — Train a Diffusion Language Model in Your Browser</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2308080f'/%3E%3Ctext x='16' y='23' font-size='20' text-anchor='middle' fill='%2322d3ee'%3E%E2%97%87%3C/text%3E%3C/svg%3E" />
+<meta property="og:title" content="DiffuLangLab" />
+<meta property="og:description" content="Train a real masked discrete-diffusion language model in your browser and watch text denoise in parallel." />
+<meta name="description" content="An interactive laboratory that trains a real masked discrete-diffusion language model (LLaDA / MDLM style) from scratch in your browser and visualizes parallel text denoising." />
+<style>
+:root{
+  --bg:#08080f; --bg2:#0d0d18; --panel:#12121f; --panel2:#171727;
+  --border:#26263f; --border2:#33334f;
+  --text:#e8e8f4; --muted:#8b8bad; --muted2:#63637f;
+  --pink:#ff3d81; --cyan:#22d3ee; --violet:#a78bfa; --green:#34d399; --amber:#fbbf24;
+  --mono:'SF Mono',ui-monospace,'JetBrains Mono',Menlo,Consolas,monospace;
+  --sans:'Inter',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{background:radial-gradient(1200px 700px at 80% -10%,#16101f 0%,var(--bg) 55%);color:var(--text);font-family:var(--sans);line-height:1.5;-webkit-font-smoothing:antialiased;min-height:100vh}
+a{color:var(--cyan)}
+.wrap{display:grid;grid-template-columns:248px 1fr;min-height:100vh}
+/* ---------- sidebar ---------- */
+.side{border-right:1px solid var(--border);background:linear-gradient(180deg,var(--bg2),transparent);padding:22px 16px;position:sticky;top:0;height:100vh;overflow-y:auto}
+.brand{display:flex;align-items:center;gap:10px;margin-bottom:4px}
+.logo{width:34px;height:34px;border-radius:9px;background:conic-gradient(from 200deg,var(--pink),var(--violet),var(--cyan),var(--pink));box-shadow:0 0 22px rgba(167,139,250,.35);flex:0 0 auto;position:relative}
+.logo::after{content:"";position:absolute;inset:6px;border-radius:5px;background:var(--bg);}
+.logo::before{content:"◇";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:15px;color:var(--cyan);z-index:1;text-shadow:0 0 8px var(--cyan)}
+.brand h1{font-size:16px;margin:0;letter-spacing:.3px;font-weight:700}
+.brand .sub{font-size:10.5px;color:var(--muted);font-family:var(--mono);letter-spacing:.5px}
+.nav{margin-top:22px;display:flex;flex-direction:column;gap:3px}
+.nav a{display:flex;gap:11px;align-items:center;padding:10px 11px;border-radius:9px;color:var(--muted);text-decoration:none;font-size:13.5px;cursor:pointer;border:1px solid transparent;transition:.13s}
+.nav a .ix{font-family:var(--mono);font-size:11px;opacity:.55;width:16px}
+.nav a:hover{background:var(--panel);color:var(--text)}
+.nav a.on{background:linear-gradient(90deg,rgba(167,139,250,.16),rgba(34,211,238,.05));color:#fff;border-color:var(--border2)}
+.nav a.on .ic{filter:drop-shadow(0 0 6px var(--violet))}
+.mstat{margin-top:22px;padding:12px;border:1px solid var(--border);border-radius:10px;background:var(--panel);font-family:var(--mono);font-size:11px}
+.mstat .row{display:flex;justify-content:space-between;padding:3px 0;color:var(--muted)}
+.mstat .row b{color:var(--text);font-weight:600}
+.mstat .dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--green);box-shadow:0 0 8px var(--green);margin-right:5px}
+.sidefoot{margin-top:18px;font-size:10.5px;color:var(--muted2);font-family:var(--mono);line-height:1.7}
+.sidefoot a{color:var(--muted)}
+/* ---------- main ---------- */
+.main{padding:34px 40px 80px;max-width:1080px}
+.mod{display:none;animation:fade .35s ease}
+.mod.on{display:block}
+@keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.mhead{margin-bottom:22px}
+.mhead .tag{font-family:var(--mono);font-size:11px;letter-spacing:2px;text-transform:uppercase;color:var(--violet)}
+.mhead h2{font-size:27px;margin:6px 0 8px;letter-spacing:-.4px}
+.mhead p{color:var(--muted);max-width:680px;margin:0;font-size:14.5px}
+.card{background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:20px;margin-bottom:18px}
+.card h3{margin:0 0 14px;font-size:14px;letter-spacing:.3px;display:flex;align-items:center;gap:8px}
+.card h3 .k{font-family:var(--mono);font-size:10px;color:var(--muted);border:1px solid var(--border2);border-radius:5px;padding:1px 6px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px}
+@media(max-width:900px){.grid2,.grid3{grid-template-columns:1fr}}
+/* token grid */
+.seq{display:flex;flex-wrap:wrap;gap:9px;margin:4px 0}
+.tok{position:relative;min-width:62px;padding:12px 10px;border-radius:10px;text-align:center;font-family:var(--mono);font-size:14px;font-weight:600;border:1.5px solid var(--border2);background:var(--panel2);transition:.28s cubic-bezier(.4,0,.2,1);user-select:none}
+.tok .pos{position:absolute;top:-8px;left:6px;font-size:9px;color:var(--muted2);font-weight:400}
+.tok.mask{color:var(--pink);border-style:dashed;border-color:rgba(255,61,129,.55);background:rgba(255,61,129,.06);letter-spacing:1px}
+.tok.filled{color:#eafcff;border-color:rgba(34,211,238,.5)}
+.tok.just{animation:pop .5s cubic-bezier(.3,1.5,.5,1)}
+@keyframes pop{0%{transform:scale(.6);opacity:.2}60%{transform:scale(1.12)}100%{transform:scale(1)}}
+.tok.clickable{cursor:pointer}
+.tok.clickable:hover{border-color:var(--violet)}
+.tok.fixed{box-shadow:inset 0 0 0 1px var(--amber),0 0 10px rgba(251,191,36,.15)}
+/* controls */
+.ctl{display:flex;flex-wrap:wrap;gap:16px;align-items:center;margin:6px 0}
+.field{display:flex;flex-direction:column;gap:5px;min-width:120px}
+.field label{font-size:11px;color:var(--muted);font-family:var(--mono);display:flex;justify-content:space-between;gap:10px}
+.field label b{color:var(--cyan);font-weight:600}
+input[type=range]{-webkit-appearance:none;appearance:none;height:5px;border-radius:4px;background:linear-gradient(90deg,var(--pink),var(--violet),var(--cyan));outline:none;width:150px}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:15px;height:15px;border-radius:50%;background:#fff;cursor:pointer;box-shadow:0 0 8px rgba(255,255,255,.5);border:2px solid var(--violet)}
+input[type=range]::-moz-range-thumb{width:15px;height:15px;border-radius:50%;background:#fff;cursor:pointer;border:2px solid var(--violet)}
+select,.seg{font-family:var(--mono);font-size:12.5px;background:var(--panel2);color:var(--text);border:1px solid var(--border2);border-radius:8px;padding:7px 9px}
+.seg{display:inline-flex;padding:3px;gap:3px}
+.seg button{background:transparent;border:none;color:var(--muted);font-family:var(--mono);font-size:12px;padding:6px 11px;border-radius:6px;cursor:pointer}
+.seg button.on{background:var(--violet);color:#0a0a14;font-weight:700}
+button.btn{font-family:var(--sans);font-weight:600;font-size:13px;padding:9px 16px;border-radius:9px;border:1px solid var(--border2);background:var(--panel2);color:var(--text);cursor:pointer;transition:.15s}
+button.btn:hover{border-color:var(--violet);background:var(--panel)}
+button.btn.primary{background:linear-gradient(90deg,var(--violet),var(--cyan));color:#08080f;border:none}
+button.btn.primary:hover{filter:brightness(1.1)}
+button.btn:disabled{opacity:.4;cursor:not-allowed}
+.pill{font-family:var(--mono);font-size:11px;padding:4px 9px;border-radius:20px;background:var(--panel2);border:1px solid var(--border);color:var(--muted)}
+.pill b{color:var(--text)}
+canvas{display:block;width:100%;border-radius:8px}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-family:var(--mono);font-size:11px;color:var(--muted);margin-top:8px}
+.legend span{display:flex;align-items:center;gap:6px}
+.sw{width:11px;height:11px;border-radius:3px}
+.note{font-size:12.5px;color:var(--muted);background:rgba(167,139,250,.06);border-left:2px solid var(--violet);padding:10px 14px;border-radius:0 8px 8px 0;margin-top:10px;line-height:1.6}
+.note code{color:var(--cyan);font-family:var(--mono);font-size:12px}
+.stat{text-align:center;padding:14px;background:var(--panel2);border-radius:11px;border:1px solid var(--border)}
+.stat .v{font-size:24px;font-weight:700;font-family:var(--mono);color:var(--cyan)}
+.stat .l{font-size:11px;color:var(--muted);margin-top:3px;font-family:var(--mono)}
+.eq{font-family:var(--mono);background:var(--bg);border:1px solid var(--border);border-radius:10px;padding:14px 16px;font-size:13.5px;color:#dfe;overflow-x:auto;margin:10px 0}
+.eq .c{color:var(--pink)} .eq .v2{color:var(--cyan)} .eq .g{color:var(--muted)}
+.conf-bar{height:5px;border-radius:3px;background:var(--border);margin-top:7px;overflow:hidden}
+.conf-bar>i{display:block;height:100%;border-radius:3px}
+.hint{font-size:12px;color:var(--muted2);font-family:var(--mono);margin-top:6px}
+table.data{width:100%;border-collapse:collapse;font-family:var(--mono);font-size:12.5px}
+table.data th,table.data td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--border)}
+table.data th{color:var(--muted);font-weight:500;font-size:11px}
+.flash{color:var(--amber)}
+.tokbig{min-width:78px;font-size:15px;padding:15px 12px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <aside class="side">
+    <div class="brand">
+      <div class="logo"></div>
+      <div><h1>DiffuLangLab</h1><div class="sub">diffusion · language · lab</div></div>
+    </div>
+    <nav class="nav" id="nav">
+      <a data-m="mask" class="on"><span class="ix">01</span><span class="ic">⌇</span> Forward Masking</a>
+      <a data-m="train"><span class="ix">02</span><span class="ic">⚙</span> Train the Model</a>
+      <a data-m="gen"><span class="ix">03</span><span class="ic">◈</span> Parallel Denoise</a>
+      <a data-m="decode"><span class="ix">04</span><span class="ic">▤</span> Decoding Lab</a>
+      <a data-m="infill"><span class="ix">05</span><span class="ic">⇄</span> Infill &amp; Bidirect.</a>
+      <a data-m="race"><span class="ix">06</span><span class="ic">⚡</span> Parallel vs Serial</a>
+    </nav>
+    <div class="mstat" id="mstat">
+      <div class="row"><span><span class="dot"></span>model</span><b id="ms-name">pretrained</b></div>
+      <div class="row"><span>params</span><b id="ms-params">—</b></div>
+      <div class="row"><span>per-token CE</span><b id="ms-loss">—</b></div>
+      <div class="row"><span>grammatical</span><b id="ms-gram">—</b></div>
+    </div>
+    <div class="sidefoot">
+      Masked discrete diffusion<br>(LLaDA · MDLM · D3PM-absorbing)<br><br>
+      Built autonomously by<br>Claude Code · <a href="https://github.com/middesurya" target="_blank">@middesurya</a>
+    </div>
+  </aside>
+
+  <main class="main">
+    <!-- ===== 01 MASK ===== -->
+    <section class="mod on" id="mod-mask">
+      <div class="mhead"><div class="tag">01 · The Forward Process</div>
+        <h2>Corruption by masking</h2>
+        <p>Diffusion language models don't add Gaussian noise — they <b>erase</b>. The forward process replaces each token with a special <span style="color:var(--pink)">[MASK]</span> independently with probability <code style="font-family:var(--mono);color:var(--cyan)">t</code>. Drag <code style="font-family:var(--mono);color:var(--cyan)">t</code> from 0 (clean) to 1 (pure noise) and watch a real sentence dissolve.</p>
+      </div>
+      <div class="card">
+        <h3>Noised sequence <span class="k">x_t</span></h3>
+        <div class="seq" id="mask-seq"></div>
+        <div class="ctl" style="margin-top:18px">
+          <div class="field" style="min-width:260px">
+            <label>noise level <span>t</span><b id="mask-tv">0.00</b></label>
+            <input type="range" id="mask-t" min="0" max="1" step="0.01" value="0" style="width:100%">
+          </div>
+          <button class="btn" id="mask-new">↻ new sentence</button>
+          <span class="pill">masked <b id="mask-cnt">0</b>/8</span>
+          <span class="pill">keep α<sub>t</sub> = <b id="mask-alpha">1.00</b></span>
+        </div>
+        <div class="note">Linear schedule: a token survives with probability <code>α_t = 1 − t</code>. At <code>t=1</code> every token is <span style="color:var(--pink)">[MASK]</span> — the sequence carries zero information, which is exactly where generation will <i>start</i> from.</div>
+      </div>
+      <div class="grid2">
+        <div class="card"><h3>Keep-probability schedule</h3><canvas id="mask-canvas" height="200"></canvas>
+          <div class="legend"><span><span class="sw" style="background:var(--cyan)"></span>α_t = 1−t (kept)</span><span><span class="sw" style="background:var(--pink)"></span>1−α_t = t (masked)</span></div>
+        </div>
+        <div class="card"><h3>Why absorbing masks?</h3>
+          <p style="font-size:13.5px;color:var(--muted);margin-top:0">Unlike a continuous image, text is discrete — you can't add 0.3 of a "cat". The <b>absorbing-state</b> process (D3PM) instead sends tokens to a sink state <span style="color:var(--pink)">[MASK]</span> that never returns. The reverse process only ever has to answer one question at each site:</p>
+          <div class="eq"><span class="g">predict clean token given the whole noised context:</span><br>p<sub>θ</sub>(<span class="v2">x₀ⁱ</span> | <span class="c">x_t</span>)</div>
+          <p style="font-size:13.5px;color:var(--muted)">Because the model sees the <b>entire</b> sequence at once (bidirectional attention, no causal mask), it can fill any position using context on <i>both</i> sides — the property that powers infilling and beats the "reversal curse".</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== 02 TRAIN ===== -->
+    <section class="mod" id="mod-train">
+      <div class="mhead"><div class="tag">02 · Learning to Denoise</div>
+        <h2>Train a diffusion LM from scratch</h2>
+        <p>This trains a real 70k-parameter bidirectional Transformer <b>in your browser</b> — forward pass, manual backprop, and Adam, all in JavaScript. The objective is the masked-diffusion NELBO: predict the clean token at every masked site, weighted by <code style="font-family:var(--mono);color:var(--cyan)">1/t</code>. To score well it must learn the grammar's hidden dependencies (verb↔subject, object↔subject, adjective agreement) — which only bidirectional <b>attention</b> can capture.</p>
+      </div>
+      <div class="card">
+        <div class="ctl">
+          <div class="field"><label>layers<b id="tp-layers">2</b></label><input type="range" id="tr-layers" min="1" max="3" step="1" value="2"></div>
+          <div class="field"><label>learning rate<b id="tp-lr">3.0e-3</b></label><input type="range" id="tr-lr" min="5" max="60" step="1" value="30"></div>
+          <div class="field"><label>batch<b id="tp-batch">16</b></label><input type="range" id="tr-batch" min="8" max="32" step="4" value="16"></div>
+          <button class="btn primary" id="tr-go">▶ Train from scratch</button>
+          <button class="btn" id="tr-stop" disabled>⏸ Pause</button>
+          <button class="btn" id="tr-use" disabled>Use this model →</button>
+        </div>
+        <div class="grid2" style="margin-top:8px">
+          <div>
+            <canvas id="tr-canvas" height="230"></canvas>
+            <div class="legend"><span><span class="sw" style="background:var(--cyan)"></span>per-token cross-entropy</span><span><span class="sw" style="background:var(--muted2)"></span>entropy floor ≈ 0.62</span></div>
+          </div>
+          <div>
+            <div class="grid3" style="grid-template-columns:1fr 1fr">
+              <div class="stat"><div class="v" id="tr-step">0</div><div class="l">step</div></div>
+              <div class="stat"><div class="v" id="tr-loss">—</div><div class="l">CE / token</div></div>
+              <div class="stat"><div class="v" id="tr-gram">—</div><div class="l">grammatical</div></div>
+              <div class="stat"><div class="v" id="tr-eta">idle</div><div class="l">status</div></div>
+            </div>
+            <div style="margin-top:14px">
+              <div style="font-size:11px;color:var(--muted);font-family:var(--mono);margin-bottom:8px">LIVE SAMPLES (denoised from pure mask)</div>
+              <div id="tr-samples" style="font-family:var(--mono);font-size:13px;line-height:2;color:var(--muted)"></div>
+            </div>
+          </div>
+        </div>
+        <div class="note">The loss can't reach zero — the grammar has <i>irreducibly</i> free choices (subject, adjective, determiners are coin flips). A perfect model converges to the grammar's entropy, <code>≈0.62 nats/token</code>. Watch it fall toward there as the samples snap from gibberish to fully consistent sentences.</div>
+      </div>
+    </section>
+
+    <!-- ===== 03 GEN ===== -->
+    <section class="mod" id="mod-gen">
+      <div class="mhead"><div class="tag">03 · The Reverse Process</div>
+        <h2>Generation as parallel denoising</h2>
+        <p>Autoregressive models emit one token at a time, left to right. A diffusion LM starts from <b>all masks</b> and reveals tokens <b>in parallel</b> over a handful of steps — in any order it likes. Hit play and watch a sentence crystallize out of noise.</p>
+      </div>
+      <div class="card">
+        <div class="seq" id="gen-seq"></div>
+        <div class="ctl" style="margin-top:16px">
+          <button class="btn primary" id="gen-play">▶ Generate</button>
+          <button class="btn" id="gen-step">Step ›</button>
+          <button class="btn" id="gen-reset">↻ Reset</button>
+          <div class="field"><label>denoise steps<b id="gp-steps">8</b></label><input type="range" id="gen-steps" min="1" max="12" step="1" value="8"></div>
+          <div class="field"><label>temperature<b id="gp-temp">0.60</b></label><input type="range" id="gen-temp" min="0" max="120" step="5" value="60"></div>
+          <div class="field" style="min-width:170px"><label>remasking strategy</label>
+            <select id="gen-strat"><option value="lowconf">low-confidence (LLaDA)</option><option value="ancestral">ancestral (MDLM)</option><option value="random">random</option></select>
+          </div>
+        </div>
+        <div class="ctl">
+          <span class="pill">step <b id="gen-scur">0</b>/<span id="gen-stot">8</span></span>
+          <span class="pill">t = <b id="gen-tcur">1.00</b></span>
+          <span class="pill">masked <b id="gen-mcur">8</b></span>
+          <span class="pill">forward passes (NFE) <b id="gen-nfe">0</b></span>
+        </div>
+        <div class="legend" style="margin-top:14px">
+          <span><span class="sw" style="background:rgba(255,61,129,.3);border:1px dashed var(--pink)"></span>masked</span>
+          <span><span class="sw" style="background:var(--pink)"></span>low confidence</span>
+          <span><span class="sw" style="background:var(--violet)"></span>medium</span>
+          <span><span class="sw" style="background:var(--cyan)"></span>high confidence</span>
+          <span style="color:var(--muted2)">tile color = model's confidence p(x₀) when revealed</span>
+        </div>
+        <div class="note" id="gen-explain">Low-confidence remasking reveals the tokens the model is <i>surest</i> about first, then re-reads the sequence and commits the next batch — each decision conditions on the ones already made. That's why <b>4–8 steps</b> can beat one-shot decoding of all 8 tokens at once.</div>
+      </div>
+    </section>
+
+    <!-- ===== 04 DECODE ===== -->
+    <section class="mod" id="mod-decode">
+      <div class="mhead"><div class="tag">04 · Decoding Dynamics</div>
+        <h2>Confidence, order &amp; the steps↔quality tradeoff</h2>
+        <p>The trained model is fixed — but <i>how</i> you run the reverse process changes everything. Explore how confidence evolves, in what order tokens get committed, and how sample quality trades off against the number of denoising steps (compute).</p>
+      </div>
+      <div class="grid2">
+        <div class="card"><h3>Confidence heatmap <span class="k">position × step</span></h3>
+          <canvas id="dec-heat" height="210"></canvas>
+          <div class="hint">Each cell = model confidence p(x₀) at that position on that step. Dark → masked/unsure, cyan → committed &amp; certain. Watch certainty propagate.</div>
+          <button class="btn" id="dec-resample" style="margin-top:12px">↻ New denoising run</button>
+          <span class="pill" style="margin-left:8px" id="dec-out"></span>
+        </div>
+        <div class="card"><h3>Quality vs compute <span class="k">grammaticality × NFE</span></h3>
+          <canvas id="dec-curve" height="210"></canvas>
+          <div class="hint">% fully-consistent (dependencies satisfied) over <b id="dec-n">120</b> samples per step budget. Low-conf needs enough steps to <i>coordinate</i> the grammar's dependencies — then it locks in; ancestral &amp; random degrade gracefully.</div>
+          <button class="btn" id="dec-run" style="margin-top:12px">▶ Sweep step budgets</button>
+          <div class="legend" style="margin-top:10px"><span><span class="sw" style="background:var(--cyan)"></span>low-conf</span><span><span class="sw" style="background:var(--violet)"></span>ancestral</span><span><span class="sw" style="background:var(--pink)"></span>random</span></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== 05 INFILL ===== -->
+    <section class="mod" id="mod-infill">
+      <div class="mhead"><div class="tag">05 · Bidirectionality</div>
+        <h2>Infilling: use the future, not just the past</h2>
+        <p>Click any token to toggle it <span style="color:var(--pink)">[MASK]</span>. The model fills every masked slot at once, conditioning on tokens to the <b>left and the right</b>. This is what an autoregressive model structurally cannot do — and it's why diffusion LMs shrug off the "reversal curse".</p>
+      </div>
+      <div class="card">
+        <h3>Editable sequence <span class="k">click to mask / unmask</span></h3>
+        <div class="seq" id="inf-seq"></div>
+        <div class="ctl" style="margin-top:16px">
+          <button class="btn primary" id="inf-fill">◈ Infill masked slots</button>
+          <button class="btn" id="inf-clear">Unmask all</button>
+          <button class="btn" id="inf-new">↻ New sentence</button>
+          <span class="pill">masked <b id="inf-cnt">0</b></span>
+        </div>
+        <div id="inf-analysis"></div>
+        <div class="note">Try masking <b>only the verb</b> — the model reads subject <i>and</i> object to pick a plausible action. Then mask the <b>subject noun</b> and see it inferred from what comes after. An AR model reading strictly left→right never gets to peek at the right-hand context.</div>
+      </div>
+      <div class="card"><h3>Left-to-right vs bidirectional — the same masked slot</h3>
+        <p style="font-size:13.5px;color:var(--muted);margin-top:0">For the masked position highlighted below, we show the model's top predictions when it can see <b>both sides</b> (diffusion) versus a causal decoder that has only seen the <b>left</b> context so far. Notice how the right-context sharpens the distribution.</p>
+        <div id="inf-compare" class="grid2"></div>
+      </div>
+    </section>
+
+    <!-- ===== 06 RACE ===== -->
+    <section class="mod" id="mod-race">
+      <div class="mhead"><div class="tag">06 · Parallelism &amp; Theory</div>
+        <h2>Parallel vs sequential decoding</h2>
+        <p>The same trained model, decoded two ways: strictly one-token-at-a-time (autoregressive-style, 8 forward passes) versus any-order parallel diffusion (as few as 2). Race them, then read the full mathematics underneath.</p>
+      </div>
+      <div class="card"><h3>Decode race <span class="k">same model, two schedules</span></h3>
+        <div class="grid2">
+          <div><div style="font-family:var(--mono);font-size:12px;color:var(--muted);margin-bottom:8px">⟶ SEQUENTIAL · left-to-right · 1 token/step</div><div class="seq" id="race-ar"></div></div>
+          <div><div style="font-family:var(--mono);font-size:12px;color:var(--muted);margin-bottom:8px">◈ PARALLEL · diffusion · many/step</div><div class="seq" id="race-df"></div></div>
+        </div>
+        <div class="ctl" style="margin-top:16px">
+          <button class="btn primary" id="race-go">▶ Race</button>
+          <div class="field"><label>parallel steps<b id="rp-steps">4</b></label><input type="range" id="race-steps" min="1" max="8" step="1" value="4"></div>
+          <span class="pill">sequential NFE <b>8</b></span>
+          <span class="pill">parallel NFE <b id="race-nfe">4</b></span>
+          <span class="pill">speed-up <b id="race-speed">2.0×</b></span>
+        </div>
+        <div class="note">Sequential decoding needs one forward pass per token — cost scales with length. Diffusion decouples <i>quality</i> from <i>length</i>: you choose the number of passes. That's the core efficiency argument behind production diffusion LLMs (Inception Mercury, Gemini Diffusion) reaching 1000+ tokens/s.</div>
+      </div>
+      <div class="card"><h3>The mathematics, exactly</h3>
+        <div class="grid2">
+          <div>
+            <div style="font-size:12px;color:var(--muted);font-family:var(--mono);margin-bottom:4px">FORWARD (masking)</div>
+            <div class="eq">q(<span class="c">x_t</span> | x₀): each token → <span class="c">[MASK]</span> w.p. t<br><span class="g">keep prob</span> α_t = 1 − t</div>
+            <div style="font-size:12px;color:var(--muted);font-family:var(--mono);margin:14px 0 4px">TRAINING LOSS (NELBO)</div>
+            <div class="eq">L = 𝔼<sub>t~U(0,1)</sub> [ <span class="c">1/t</span> · Σ<sub>i∈mask</sub> −log p<sub>θ</sub>(<span class="v2">x₀ⁱ</span>|x_t) ]</div>
+            <div class="hint">The 1/t weight is the Rao-Blackwellized ELBO weighting: heavily-masked samples (large t, near-noise) count less per token.</div>
+          </div>
+          <div>
+            <div style="font-size:12px;color:var(--muted);font-family:var(--mono);margin-bottom:4px">REVERSE (ancestral, t → s)</div>
+            <div class="eq"><span class="g">for each masked i, unmask w.p.</span><br>(α_s − α_t)/(1 − α_t) = (t − s)/t<br><span class="g">to a draw from</span> p<sub>θ</sub>(<span class="v2">x₀ⁱ</span>|x_t)</div>
+            <div style="font-size:12px;color:var(--muted);font-family:var(--mono);margin:14px 0 4px">LOW-CONFIDENCE REMASKING</div>
+            <div class="eq"><span class="g">predict all; commit the top-k most</span><br><span class="g">confident; re-mask the rest, repeat</span></div>
+            <div class="hint">A greedy, higher-quality alternative to ancestral sampling — commit what you're sure of, revisit the rest with more context.</div>
+          </div>
+        </div>
+        <div class="note" style="margin-top:16px">Everything here is real: the Transformer, its gradients (verified against finite differences to 1e-6), the Adam optimizer, and both samplers all run live in <code>engine.js</code>. Nothing is faked or pre-scripted.</div>
+      </div>
+    </section>
+  </main>
+</div>
+<script src="weights.js"></script>
+<script src="grammar.js"></script>
+<script src="engine.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
