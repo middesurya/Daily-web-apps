@@ -1,0 +1,780 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>EngramLab — Associative & Test-Time Memory Laboratory</title>
+<meta name="description" content="An interactive laboratory tracing the science of memory in neural networks: from Hopfield energy landscapes to modern Hopfield/attention, Titans test-time delta-rule memory, and continual learning without catastrophic forgetting.">
+<style>
+:root{
+  --bg:#07090f; --panel:#0e1220; --panel2:#141a2c; --line:#232c44;
+  --ink:#e8ecf6; --dim:#8b96b3; --faint:#5b678a;
+  --acc:#6ea8fe; --acc2:#8b7dff; --hot:#ff6b8b; --warm:#ffb454; --good:#41d69b; --cool:#38d0e0;
+  --mono:"SFMono-Regular",ui-monospace,"JetBrains Mono",Menlo,Consolas,monospace;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{background:radial-gradient(1200px 700px at 70% -10%,#101832 0%,var(--bg) 55%);color:var(--ink);font-family:var(--sans);line-height:1.55;-webkit-font-smoothing:antialiased}
+a{color:var(--acc);text-decoration:none}
+a:hover{text-decoration:underline}
+.wrap{max-width:1180px;margin:0 auto;padding:0 20px}
+header.hero{padding:52px 0 26px;border-bottom:1px solid var(--line)}
+.badge{display:inline-flex;gap:8px;align-items:center;font-family:var(--mono);font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--acc);background:rgba(110,168,254,.09);border:1px solid rgba(110,168,254,.3);padding:5px 12px;border-radius:100px}
+h1{font-size:clamp(30px,5vw,50px);line-height:1.05;margin:16px 0 6px;letter-spacing:-.02em}
+h1 .grad{background:linear-gradient(100deg,var(--acc),var(--acc2) 45%,var(--cool));-webkit-background-clip:text;background-clip:text;color:transparent}
+.tag{font-family:var(--mono);color:var(--dim);font-size:14px;margin-top:2px}
+.lede{max-width:760px;color:#c4cbe0;font-size:17px;margin:18px 0 8px}
+.metaline{display:flex;flex-wrap:wrap;gap:8px 18px;font-family:var(--mono);font-size:12.5px;color:var(--faint);margin-top:16px}
+.metaline b{color:var(--dim);font-weight:600}
+
+nav.tabs{position:sticky;top:0;z-index:50;background:rgba(7,9,15,.82);backdrop-filter:blur(12px);border-bottom:1px solid var(--line);margin-top:0}
+.tabrow{display:flex;gap:2px;overflow-x:auto;padding:8px 0;scrollbar-width:none}
+.tabrow::-webkit-scrollbar{display:none}
+.tab{flex:0 0 auto;font-family:var(--mono);font-size:13px;color:var(--dim);background:transparent;border:1px solid transparent;padding:9px 15px;border-radius:9px;cursor:pointer;white-space:nowrap;transition:.15s;display:flex;gap:9px;align-items:center}
+.tab .n{color:var(--faint);font-size:11px}
+.tab:hover{color:var(--ink);background:var(--panel)}
+.tab.on{color:var(--ink);background:var(--panel2);border-color:var(--line)}
+.tab.on .n{color:var(--acc)}
+
+section.mod{display:none;padding:34px 0 20px;animation:fade .35s ease}
+section.mod.on{display:block}
+@keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.modhead{margin-bottom:20px}
+.modhead .kicker{font-family:var(--mono);font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--acc2)}
+.modhead h2{font-size:clamp(22px,3vw,30px);margin:6px 0 8px;letter-spacing:-.01em}
+.modhead p{max-width:820px;color:#c0c8de;margin:0}
+
+.grid{display:grid;gap:18px}
+.g2{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.g-side{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr)}
+@media(max-width:860px){.g2,.g-side{grid-template-columns:1fr}}
+
+.card{background:linear-gradient(180deg,var(--panel),#0b0f1b);border:1px solid var(--line);border-radius:16px;padding:18px}
+.card h3{margin:0 0 4px;font-size:15px;letter-spacing:.01em}
+.card .sub{font-family:var(--mono);font-size:11.5px;color:var(--faint);margin:0 0 14px}
+
+canvas{display:block;width:100%;border-radius:10px;background:#060810;border:1px solid var(--line);touch-action:none}
+.canvas-lbl{display:flex;justify-content:space-between;font-family:var(--mono);font-size:11px;color:var(--faint);margin:8px 2px 0}
+
+.ctl{display:flex;flex-direction:column;gap:15px}
+.ctl .row{display:flex;flex-direction:column;gap:6px}
+.ctl label{font-family:var(--mono);font-size:12px;color:var(--dim);display:flex;justify-content:space-between}
+.ctl label b{color:var(--acc);font-weight:600}
+input[type=range]{-webkit-appearance:none;appearance:none;height:5px;border-radius:5px;background:var(--panel2);outline:none;border:1px solid var(--line)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;border-radius:50%;background:var(--acc);cursor:pointer;border:2px solid #0b0f1b;box-shadow:0 0 0 1px var(--acc)}
+input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;background:var(--acc);cursor:pointer;border:2px solid #0b0f1b}
+.btnrow{display:flex;flex-wrap:wrap;gap:8px}
+button.act{font-family:var(--mono);font-size:12.5px;color:var(--ink);background:var(--panel2);border:1px solid var(--line);padding:9px 14px;border-radius:9px;cursor:pointer;transition:.15s}
+button.act:hover{border-color:var(--acc);color:#fff;background:#1a2138}
+button.act.primary{background:linear-gradient(100deg,rgba(110,168,254,.22),rgba(139,125,255,.22));border-color:rgba(110,168,254,.5)}
+button.act.primary:hover{background:linear-gradient(100deg,rgba(110,168,254,.34),rgba(139,125,255,.34))}
+button.act:disabled{opacity:.4;cursor:not-allowed}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font-family:var(--mono);font-size:11.5px;padding:6px 10px;border-radius:7px;border:1px solid var(--line);background:var(--panel2);color:var(--dim);cursor:pointer}
+.chip.on{border-color:var(--acc);color:var(--ink);background:#1a2138}
+
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(84px,1fr));gap:10px;margin-top:4px}
+.stat{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.stat .k{font-family:var(--mono);font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--faint)}
+.stat .v{font-family:var(--mono);font-size:20px;font-weight:600;margin-top:3px}
+.v.good{color:var(--good)}.v.hot{color:var(--hot)}.v.warm{color:var(--warm)}.v.acc{color:var(--acc)}.v.cool{color:var(--cool)}
+
+.note{font-size:13.5px;color:#aeb7d1;background:rgba(139,125,255,.06);border-left:2px solid var(--acc2);padding:10px 14px;border-radius:0 8px 8px 0;margin-top:14px}
+.note b{color:var(--ink)}
+.eq{font-family:var(--mono);font-size:13px;color:var(--cool);background:#060810;border:1px solid var(--line);border-radius:8px;padding:11px 13px;overflow-x:auto;white-space:nowrap}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-family:var(--mono);font-size:11.5px;color:var(--dim);margin-top:10px}
+.legend i{width:11px;height:11px;border-radius:3px;display:inline-block;margin-right:5px;vertical-align:-1px}
+
+.science{margin-top:22px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px 22px}
+.science h4{margin:0 0 8px;font-size:14px;color:var(--acc)}
+.science p{color:#b7bfd6;font-size:14px;margin:0 0 10px}
+.science ul{margin:6px 0 0;padding-left:18px;color:#b7bfd6;font-size:14px}
+.science li{margin:5px 0}
+
+footer{border-top:1px solid var(--line);margin-top:44px;padding:30px 0 60px;color:var(--dim);font-size:13.5px}
+footer h4{color:var(--ink);font-size:14px;margin:0 0 10px}
+.refs{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:8px 26px;font-family:var(--mono);font-size:12.5px}
+.refs a{display:block;padding:3px 0}
+.foot-b{margin-top:22px;font-family:var(--mono);font-size:12px;color:var(--faint)}
+.pill{display:inline-block;font-family:var(--mono);font-size:10.5px;padding:2px 8px;border-radius:100px;border:1px solid var(--line);color:var(--dim);margin-left:6px;vertical-align:2px}
+</style>
+</head>
+<body>
+<header class="hero"><div class="wrap">
+  <span class="badge">◈ EngramLab · Daily Webapp 2026·07·24</span>
+  <h1>The <span class="grad">Memory</span> of a Machine</h1>
+  <div class="tag">engram &nbsp;/&nbsp; <span style="color:var(--dim)">ˈɛnɡram</span> &nbsp;·&nbsp; n. the physical trace a memory leaves in a network</div>
+  <p class="lede">A hands-on laboratory for the science of neural memory — how networks <b>store</b>, <b>retrieve</b>, <b>forget</b>, and <b>learn to remember at test time</b>. Every panel runs the real mathematics in your browser: Hebbian energy descent, softmax retrieval, online delta-rule memorization, and the continual-learning problem the newest architectures were built to solve.</p>
+  <div class="metaline">
+    <span><b>Arc:</b> Hopfield (1982 · Nobel 2024) → Modern Hopfield / Attention (2020) → Titans test-time memory (2025) → Nested Learning / continual (2026)</span>
+  </div>
+  <div class="metaline">
+    <span><b>Stack:</b> zero dependencies · vanilla JS · canvas</span>
+    <span><b>Compute:</b> 100% client-side, real training loops</span>
+    <span><b>License:</b> MIT</span>
+  </div>
+</div></header>
+
+<nav class="tabs"><div class="wrap"><div class="tabrow" id="tabrow">
+  <button class="tab on" data-t="m1"><span class="n">01</span> Hopfield · Energy Memory</button>
+  <button class="tab" data-t="m2"><span class="n">02</span> Modern Hopfield · Attention</button>
+  <button class="tab" data-t="m3"><span class="n">03</span> Titans · Test-Time Memory</button>
+  <button class="tab" data-t="m4"><span class="n">04</span> Forgetting · Nested Learning</button>
+  <button class="tab" data-t="m5"><span class="n">05</span> Field Notes</button>
+</div></div></nav>
+
+<main class="wrap">
+
+<!-- ================= MODULE 1 ================= -->
+<section class="mod on" id="m1">
+  <div class="modhead">
+    <div class="kicker">Module 01 · Content-Addressable Memory</div>
+    <h2>The Hopfield Network — memory as an energy landscape</h2>
+    <p>Store a handful of black-and-white patterns as <b>attractors</b> in a network of interconnected neurons. Corrupt one, release it, and watch the system slide <b>downhill in energy</b> until it snaps onto the closest stored memory. This is content-addressable recall: a fragment retrieves the whole. It is why John Hopfield shared the 2024 Nobel Prize in Physics.</p>
+  </div>
+  <div class="grid g-side">
+    <div class="card">
+      <h3>Recall dynamics</h3>
+      <p class="sub">async neuron updates · sᵢ ← sign(Σⱼ Wᵢⱼ sⱼ)</p>
+      <canvas id="m1cv" height="300"></canvas>
+      <div class="canvas-lbl"><span id="m1state">state: idle</span><span id="m1overlap">overlap with target: —</span></div>
+      <div class="legend"><span><i style="background:#e8ecf6"></i>+1 neuron on</span><span><i style="background:#0d1120"></i>−1 neuron off</span><span><i style="background:var(--hot)"></i>just flipped</span></div>
+      <canvas id="m1energy" height="120" style="margin-top:14px"></canvas>
+      <div class="canvas-lbl"><span>energy E(s) = −½ Σ Wᵢⱼ sᵢ sⱼ over update steps</span><span id="m1E">E: —</span></div>
+    </div>
+    <div class="card">
+      <h3>Controls</h3>
+      <p class="sub">store patterns · corrupt · recall</p>
+      <div class="ctl">
+        <div class="row">
+          <label>Stored memories <b id="m1klbl">3</b></label>
+          <div class="chips" id="m1patterns"></div>
+        </div>
+        <div class="row">
+          <label>Corruption noise <b id="m1noiselbl">30%</b></label>
+          <input type="range" id="m1noise" min="0" max="70" value="30">
+        </div>
+        <div class="btnrow">
+          <button class="act primary" id="m1corrupt">◇ Corrupt a memory</button>
+          <button class="act" id="m1step">▸ Step</button>
+          <button class="act" id="m1run">▶ Recall</button>
+        </div>
+        <div class="stats">
+          <div class="stat"><div class="k">Neurons</div><div class="v acc" id="m1N">100</div></div>
+          <div class="stat"><div class="k">Stored</div><div class="v" id="m1stored">3</div></div>
+          <div class="stat"><div class="k">Capacity 0.14N</div><div class="v warm" id="m1cap">14</div></div>
+          <div class="stat"><div class="k">Recall</div><div class="v good" id="m1recall">—</div></div>
+        </div>
+        <div class="note"><b>Try overloading it.</b> Store more than ~14 patterns and recall starts landing in <i>spurious</i> minima — blends and ghosts that were never stored. Classical Hopfield capacity is only ≈0.138·N memories. Module 02 shows how a single change to the update rule shatters that limit.</div>
+      </div>
+    </div>
+  </div>
+  <div class="science">
+    <h4>What you're watching</h4>
+    <p>Weights are set once by the <b>Hebbian rule</b> Wᵢⱼ = (1/N) Σₚ ξᵢᵖ ξⱼᵖ (neurons that fire together wire together), with zero self-connections. Each stored pattern ξᵖ becomes a local minimum of the energy E(s) = −½ sᵀW s. Asynchronous sign-updates can only decrease E, so the network is guaranteed to converge to a fixed point — an attractor. Retrieval is <b>optimization</b>: memory is the geometry of a landscape, and remembering is rolling downhill.</p>
+  </div>
+</section>
+
+<!-- ================= MODULE 2 ================= -->
+<section class="mod" id="m2">
+  <div class="modhead">
+    <div class="kicker">Module 02 · The Bridge to Transformers</div>
+    <h2>Modern Hopfield — one softmax and memory becomes attention</h2>
+    <p>Replace the sign function with a <b>softmax</b> and the same energy idea gains continuous states, exponential storage capacity, and single-step retrieval. Ramsauer et al. (2020) proved this update <b>is</b> the attention mechanism of a Transformer. The inverse-temperature β controls whether the network retrieves one sharp memory or averages a fuzzy metastable blend.</p>
+  </div>
+  <div class="grid g-side">
+    <div class="card">
+      <h3>Retrieval landscape</h3>
+      <p class="sub">query descends to a stored pattern · ξ_new = Xᵀ softmax(β X ξ)</p>
+      <canvas id="m2cv" height="320"></canvas>
+      <div class="legend">
+        <span><i style="background:var(--acc)"></i>stored memories</span>
+        <span><i style="background:var(--warm)"></i>query</span>
+        <span><i style="background:var(--hot)"></i>retrieval trajectory</span>
+        <span><i style="background:var(--good)"></i>fixed point</span>
+      </div>
+      <div class="note" id="m2msg">Click anywhere in the field to drop a <b>query</b>. It will retrieve in one step, then iterate to a fixed point. Watch how β reshapes what is retrievable.</div>
+    </div>
+    <div class="card">
+      <h3>Controls</h3>
+      <p class="sub">temperature · capacity</p>
+      <div class="ctl">
+        <div class="row">
+          <label>Inverse temperature β <b id="m2blbl">120</b></label>
+          <input type="range" id="m2beta" min="15" max="320" value="120">
+          <div class="canvas-lbl"><span>fuzzy / averaging</span><span>sharp / single memory</span></div>
+        </div>
+        <div class="row">
+          <label>Stored patterns <b id="m2klbl">6</b></label>
+          <input type="range" id="m2k" min="2" max="40" value="6">
+        </div>
+        <div class="btnrow">
+          <button class="act" id="m2reseed">⟳ New memories</button>
+          <button class="act" id="m2iter">✦ Auto-query sweep</button>
+        </div>
+        <div class="stats">
+          <div class="stat"><div class="k">Basins found</div><div class="v acc" id="m2basins">—</div></div>
+          <div class="stat"><div class="k">Retrieval steps</div><div class="v" id="m2steps">1</div></div>
+          <div class="stat"><div class="k">Capacity</div><div class="v good" id="m2capstat">∝ e^d</div></div>
+        </div>
+        <div class="note"><b>Metastability.</b> Lower β and nearby memories merge into one shared basin — the network stores a <i>concept</i> instead of an instance. This is exactly the knob a Transformer head tunes to attend sharply to one token or softly over many.</div>
+      </div>
+    </div>
+  </div>
+  <div class="science">
+    <h4>Why this is the whole game</h4>
+    <p>Stack the memories as rows of a matrix X. The modern-Hopfield update ξ_new = Xᵀ·softmax(β·X·ξ) is <b>literally</b> attention: X are the keys/values, ξ is the query, β is 1/√d. The 2020 result — <i>Hopfield Networks is All You Need</i> — reframed the Transformer as an associative memory that retrieves in a single step, with storage capacity that grows <b>exponentially</b> in the representation dimension d rather than linearly in N. Attention is memory retrieval wearing a different hat.</p>
+  </div>
+</section>
+
+<!-- ================= MODULE 3 ================= -->
+<section class="mod" id="m3">
+  <div class="modhead">
+    <div class="kicker">Module 03 · Learning to Memorize at Test Time · 2025–26</div>
+    <h2>Titans — a memory that writes itself as it reads</h2>
+    <p>The frontier of long-context AI. Instead of a fixed weight matrix, Titans (Behrouz et al., Google, 2025) carry a <b>neural memory M</b> that is updated <i>during inference</i> by gradient descent — no retraining. Each incoming (key→value) pair produces a <b>surprise</b> signal; surprising information is written harder, with momentum, while a forget gate lets stale memories decay. Feed the stream below and watch the memory learn an association table in a single pass.</p>
+  </div>
+  <div class="grid g2">
+    <div class="card">
+      <h3>Neural memory matrix M</h3>
+      <p class="sub">associative memory · d×d, updated online</p>
+      <canvas id="m3mem" height="230"></canvas>
+      <div class="canvas-lbl"><span>|M| heatmap — associations being written</span><span id="m3pos">token 0 / 0</span></div>
+      <canvas id="m3surprise" height="120" style="margin-top:14px"></canvas>
+      <div class="canvas-lbl"><span>surprise sₜ = ‖M kₜ − vₜ‖ (novelty of each token)</span><span id="m3slbl">—</span></div>
+    </div>
+    <div class="card">
+      <h3>Test-time write rule &amp; recall</h3>
+      <p class="sub">gradient memory with momentum &amp; forgetting</p>
+      <div class="eq">Sₜ = η·Sₜ₋₁ − θ·∇‖M kₜ − vₜ‖²&nbsp;&nbsp;&nbsp;Mₜ = (1−α)·Mₜ₋₁ + Sₜ</div>
+      <div class="ctl" style="margin-top:14px">
+        <div class="row"><label>Learning rate θ <b id="m3lrl">0.50</b></label><input type="range" id="m3lr" min="10" max="120" value="50"></div>
+        <div class="row"><label>Momentum η (past surprise) <b id="m3moml">0.20</b></label><input type="range" id="m3mom" min="0" max="90" value="20"></div>
+        <div class="row"><label>Forget gate α <b id="m3fgl">0.01</b></label><input type="range" id="m3fg" min="0" max="20" value="1"></div>
+        <div class="row"><label>Sequence length <b id="m3lenl">16</b></label><input type="range" id="m3len" min="6" max="32" value="16"></div>
+        <div class="btnrow">
+          <button class="act primary" id="m3run">▶ Stream &amp; memorize</button>
+          <button class="act" id="m3reset">⟳ New sequence</button>
+        </div>
+        <div class="stats">
+          <div class="stat"><div class="k">Recall acc</div><div class="v good" id="m3acc">—</div></div>
+          <div class="stat"><div class="k">Baseline (no mem)</div><div class="v hot" id="m3base">—</div></div>
+          <div class="stat"><div class="k">Tokens seen</div><div class="v acc" id="m3seen">0</div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="card" style="margin-top:18px">
+    <h3>Associative recall test</h3>
+    <p class="sub">after one pass over the stream, query each key and read M kₜ back</p>
+    <canvas id="m3recall" height="150"></canvas>
+    <div class="canvas-lbl"><span>per-token recall: cosine(retrieved, true value)</span><span id="m3rmsg">run the stream to test recall</span></div>
+  </div>
+  <div class="science">
+    <h4>Memory as inference-time optimization</h4>
+    <p>Titans reframes long-term memory as a tiny model that <b>trains on the input itself</b>. The write is one gradient step on an associative loss ‖M k − v‖²; the <b>surprise metric</b> is that loss's gradient — how badly current memory predicts the new value. Momentum (η) carries "past surprise" so a surprising <i>region</i> keeps getting written, and the forget gate (α) is a decay that prevents saturation over millions of tokens. The upshot: a recurrent model that scales to 2M+ tokens by <b>learning to memorize at test time</b> — no offline retraining, just gradient descent while it reads.</p>
+  </div>
+</section>
+
+<!-- ================= MODULE 4 ================= -->
+<section class="mod" id="m4">
+  <div class="modhead">
+    <div class="kicker">Module 04 · The Stability–Plasticity Dilemma · 2026</div>
+    <h2>Catastrophic forgetting &amp; Nested Learning</h2>
+    <p>Train a real neural net on <b>Task A</b>, then on <b>Task B</b>. Watch A's accuracy collapse the moment B begins — the network overwrites the very weights that stored A. This is the problem behind every "why won't my model keep learning" complaint. Then switch on <b>replay</b> and <b>multi-timescale (nested) consolidation</b> — the 2026 idea of updating parameters at several frequencies — and watch the old memory survive.</p>
+  </div>
+  <div class="grid g-side">
+    <div class="card">
+      <h3>Learned decision boundary</h3>
+      <p class="sub">2-layer MLP · trained live · SGD</p>
+      <canvas id="m4cv" height="300"></canvas>
+      <div class="legend">
+        <span><i style="background:var(--acc)"></i>Task A class +</span>
+        <span><i style="background:var(--hot)"></i>Task B class +</span>
+        <span><i style="background:#2a3350"></i>class −</span>
+        <span>shaded = model's current belief</span>
+      </div>
+    </div>
+    <div class="card">
+      <h3>Curriculum &amp; mitigations</h3>
+      <p class="sub">sequential training · continual-learning defenses</p>
+      <div class="ctl">
+        <div class="row">
+          <label>Mitigation strategy</label>
+          <div class="chips" id="m4strat">
+            <div class="chip on" data-s="none">Naïve (forget)</div>
+            <div class="chip" data-s="replay">Replay buffer</div>
+            <div class="chip" data-s="nested">Nested / multi-timescale</div>
+            <div class="chip" data-s="both">Replay + Nested</div>
+          </div>
+        </div>
+        <div class="row"><label>Speed <b id="m4spdl">fast</b></label><input type="range" id="m4spd" min="1" max="20" value="10"></div>
+        <div class="btnrow">
+          <button class="act primary" id="m4run">▶ Run curriculum: A → B</button>
+          <button class="act" id="m4reset">⟳ Reset weights</button>
+        </div>
+        <div class="stats">
+          <div class="stat"><div class="k">Phase</div><div class="v acc" id="m4phase">—</div></div>
+          <div class="stat"><div class="k">Acc · Task A</div><div class="v good" id="m4accA">—</div></div>
+          <div class="stat"><div class="k">Acc · Task B</div><div class="v cool" id="m4accB">—</div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="card" style="margin-top:18px">
+    <h3>Accuracy through the curriculum</h3>
+    <p class="sub">the signature of forgetting: A drops as B rises — unless memory is protected</p>
+    <canvas id="m4plot" height="170"></canvas>
+    <div class="canvas-lbl"><span>← Task A phase | Task B phase →</span><span id="m4plotmsg">green = A · cyan = B</span></div>
+  </div>
+  <div class="science">
+    <h4>Why nesting helps</h4>
+    <p>Standard SGD gives every weight one learning rate and one timescale, so learning B is free to bulldoze A. <b>Replay</b> interleaves a small buffer of old A-examples, turning sequential learning back into joint learning. <b>Nested Learning</b> (Google, 2026) goes further: it treats a model as many optimization problems running at <i>different update frequencies</i> — fast weights adapt to the new task while slow, consolidated weights change reluctantly and preserve old skills, mirroring how the brain separates hippocampal fast learning from cortical slow consolidation. Here that consolidated pathway is a <b>frozen slow snapshot</b> taken after Task A: while the fast weights learn B, we <i>pseudo-rehearse</i> it — sampling random inputs and re-teaching the network its own past answers, so A's function survives without storing a single old datapoint (deep generative replay / pseudo-rehearsal). The same principle powers the "Hope" self-modifying architecture and the test-time memories of Module 03 — memory, at every scale, is about protecting what you learned while staying plastic enough to learn what's next.</p>
+  </div>
+</section>
+
+<!-- ================= MODULE 5 ================= -->
+<section class="mod" id="m5">
+  <div class="modhead">
+    <div class="kicker">Module 05 · Context</div>
+    <h2>Field notes — why memory is the 2026 frontier</h2>
+    <p>The through-line connecting every panel, and where the research is heading.</p>
+  </div>
+  <div class="grid g2">
+    <div class="card">
+      <h3>The one idea</h3>
+      <p style="color:#c0c8de;font-size:14.5px">Every system here is the same trick at a different scale: <b>store associations, retrieve by descending an objective.</b> Hopfield descends an energy. Attention descends it in one softmax step. Titans descends a loss <i>while it reads</i>. Nested Learning stacks descents at many timescales so old memories aren't crushed by new ones. Once you see memory as optimization, "storing," "attending," "learning at test time," and "not forgetting" stop being separate topics.</p>
+    </div>
+    <div class="card">
+      <h3>The 2026 arc <span class="pill">from the feeds</span></h3>
+      <p style="color:#c0c8de;font-size:14.5px">Context windows hit millions of tokens, so the field pivoted from <i>bigger attention</i> to <i>real memory</i>: Titans and MIRAS gave models a neural memory updated by surprise at test time; Nested Learning / "Hope" tackled continual learning by nesting optimizers at multiple frequencies; agent frameworks bolted on sleep-time consolidation and long-term stores. The 2024 Physics Nobel to Hopfield & Hinton drew a straight line from 1982 energy networks to all of it. Memory — not scale — is where the next capability jump is being fought.</p>
+    </div>
+  </div>
+  <div class="science">
+    <h4>Honesty box · what these demos are and aren't</h4>
+    <ul>
+      <li>All four panels run <b>real</b> algorithms client-side — Hebbian storage &amp; async recall, softmax retrieval, an online delta-rule memory with momentum &amp; forgetting, and a live-trained MLP with experience replay and snapshot pseudo-rehearsal.</li>
+      <li>They are <b>faithful miniatures</b>, not the published models: dimensions are tiny, the Titans panel uses a linear associative memory (the paper uses a deep memory MLP + parallel scan), and "Nested Learning" here is a two-timescale fast-weights + consolidated-snapshot approximation of the multi-frequency idea, sized to run at 60fps in a browser tab.</li>
+      <li>The goal is <b>intuition you can feel in your hands</b> — turn the knobs until the concepts click, then read the papers below.</li>
+    </ul>
+  </div>
+</section>
+
+</main>
+
+<footer><div class="wrap">
+  <h4>Papers &amp; further reading</h4>
+  <div class="refs">
+    <a href="https://www.pnas.org/doi/10.1073/pnas.79.8.2554" target="_blank" rel="noopener">Hopfield (1982) — Neural networks &amp; physical systems ↗</a>
+    <a href="https://arxiv.org/abs/2008.02217" target="_blank" rel="noopener">Ramsauer et al. (2020) — Hopfield Networks is All You Need ↗</a>
+    <a href="https://arxiv.org/abs/2501.00663" target="_blank" rel="noopener">Behrouz et al. (2025) — Titans: Learning to Memorize at Test Time ↗</a>
+    <a href="https://research.google/blog/introducing-nested-learning-a-new-ml-paradigm-for-continual-learning/" target="_blank" rel="noopener">Google (2026) — Nested Learning &amp; the "Hope" architecture ↗</a>
+    <a href="https://arxiv.org/abs/1612.00796" target="_blank" rel="noopener">Kirkpatrick et al. (2017) — EWC: overcoming catastrophic forgetting ↗</a>
+    <a href="https://www.nobelprize.org/prizes/physics/2024/summary/" target="_blank" rel="noopener">Nobel Prize in Physics 2024 — Hopfield &amp; Hinton ↗</a>
+  </div>
+  <div class="foot-b">EngramLab · Daily Webapp 2026·07·24 · built autonomously with Claude Code · MIT License · <a href="https://github.com/middesurya" target="_blank" rel="noopener">github.com/middesurya</a></div>
+</div></footer>
+
+<script>
+"use strict";
+/* ============================ shared utils ============================ */
+const $=id=>document.getElementById(id);
+const clamp=(x,a,b)=>x<a?a:x>b?b:x;
+const dpr=()=>Math.min(window.devicePixelRatio||1,2);
+function fit(cv,h){const r=cv.getBoundingClientRect();const w=r.width||cv.clientWidth||600;cv.width=w*dpr();cv.height=h*dpr();const c=cv.getContext('2d');c.setTransform(dpr(),0,0,dpr(),0,0);cv._w=w;cv._h=h;return c;}
+// deterministic PRNG (Math.random avoided for reproducibility)
+let _seed=1234567;
+function rnd(){_seed=(_seed*1664525+1013904223)&0x7fffffff;return _seed/0x7fffffff;}
+function seed(s){_seed=s>>>0||1;}
+function gauss(){let u=0,v=0;while(u===0)u=rnd();while(v===0)v=rnd();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+function softmax(a){let m=-1e9;for(const x of a)if(x>m)m=x;let s=0;const o=a.map(x=>{const e=Math.exp(x-m);s+=e;return e;});return o.map(x=>x/s);}
+function dot(a,b){let s=0;for(let i=0;i<a.length;i++)s+=a[i]*b[i];return s;}
+function cosine(a,b){const d=dot(a,b),na=Math.sqrt(dot(a,a)),nb=Math.sqrt(dot(b,b));return na*nb<1e-9?0:d/(na*nb);}
+
+/* ============================ tab switching ============================ */
+const tabs=[...document.querySelectorAll('.tab')];
+tabs.forEach(t=>t.addEventListener('click',()=>{
+  tabs.forEach(x=>x.classList.remove('on'));t.classList.add('on');
+  document.querySelectorAll('.mod').forEach(m=>m.classList.remove('on'));
+  const el=$(t.dataset.t);el.classList.add('on');
+  if(t.dataset.t==='m1')M1.draw();
+  if(t.dataset.t==='m2')M2.draw();
+  if(t.dataset.t==='m3')M3.draw();
+  if(t.dataset.t==='m4')M4.draw();
+}));
+
+/* ============================ MODULE 1 : Hopfield ============================ */
+const M1=(function(){
+  const S=10, N=S*S;               // 10x10 grid = 100 neurons
+  // hand-drawn 10x10 bitmaps (1=on)
+  const LIB={
+    A:["0001111000","0011001100","0110000110","0110000110","0111111110","0110000110","0110000110","0110000110","0000000000","0000000000"],
+    E:["0111111110","0110000000","0110000000","0111111100","0110000000","0110000000","0110000000","0111111110","0000000000","0000000000"],
+    H:["0110000110","0110000110","0110000110","0111111110","0110000110","0110000110","0110000110","0110000110","0000000000","0000000000"],
+    T:["0111111110","0000110000","0000110000","0000110000","0000110000","0000110000","0000110000","0000110000","0000000000","0000000000"],
+    X:["0110000110","0011001100","0001111000","0000110000","0001111000","0011001100","0110000110","0000000000","0000000000","0000000000"],
+    O:["0001111000","0011001100","0110000110","0110000110","0110000110","0110000110","0011001100","0001111000","0000000000","0000000000"],
+    Z:["0111111110","0000001100","0000011000","0000110000","0001100000","0011000000","0110000000","0111111110","0000000000","0000000000"]
+  };
+  const names=Object.keys(LIB);
+  function toVec(bm){const v=new Float32Array(N);for(let r=0;r<S;r++)for(let c=0;c<S;c++)v[r*S+c]=bm[r][c]==='1'?1:-1;return v;}
+  const patterns=names.map(nm=>toVec(LIB[nm]));
+  let selected=[0,1,3];            // which library patterns are stored
+  let W=new Float32Array(N*N);
+  let s=new Float32Array(N);
+  let target=0, flipped=new Set(), Ehist=[], running=false, timer=null;
+  let cv,c,ec,ecc;
+
+  function train(){
+    W.fill(0);
+    for(const idx of selected){const p=patterns[idx];
+      for(let i=0;i<N;i++)for(let j=0;j<N;j++)if(i!==j)W[i*N+j]+=p[i]*p[j]/N;}
+  }
+  function energy(st){let e=0;for(let i=0;i<N;i++){let f=0;for(let j=0;j<N;j++)f+=W[i*N+j]*st[j];e-=0.5*st[i]*f;}return e;}
+  function overlap(st){let best=-2,bi=0;for(const idx of selected){let o=0;for(let i=0;i<N;i++)o+=st[i]*patterns[idx][i];o/=N;if(o>best){best=o;bi=idx;}}return{o:best,idx:bi};}
+
+  function corrupt(){
+    train();
+    target=selected[Math.floor(rnd()*selected.length)];
+    const noise=+$('m1noise').value/100;
+    s=Float32Array.from(patterns[target]);
+    for(let i=0;i<N;i++)if(rnd()<noise)s[i]=-s[i];
+    flipped=new Set();Ehist=[energy(s)];
+    $('m1state').textContent='state: corrupted — press Recall';
+    updateStats();draw();drawE();
+  }
+  function stepOnce(){
+    // one async sweep in random order
+    flipped=new Set();let changed=0;
+    const order=[...Array(N).keys()];for(let i=N-1;i>0;i--){const j=Math.floor(rnd()*(i+1));[order[i],order[j]]=[order[j],order[i]];}
+    for(const i of order){let f=0;for(let j=0;j<N;j++)f+=W[i*N+j]*s[j];const ns=f>=0?1:-1;if(ns!==s[i]){s[i]=ns;flipped.add(i);changed++;}}
+    Ehist.push(energy(s));
+    updateStats();draw();drawE();
+    return changed;
+  }
+  function run(){
+    if(running){running=false;clearInterval(timer);$('m1run').textContent='▶ Recall';return;}
+    running=true;$('m1run').textContent='⏸ Pause';
+    timer=setInterval(()=>{const ch=stepOnce();if(ch===0){running=false;clearInterval(timer);$('m1run').textContent='▶ Recall';const ov=overlap(s);$('m1state').textContent=ov.o>0.98?'state: converged ✓ perfect recall':'state: converged (attractor reached)';}},420);
+  }
+  function updateStats(){
+    const ov=overlap(s);
+    $('m1overlap').textContent='overlap with target: '+ov.o.toFixed(2);
+    $('m1recall').textContent=(ov.o*100).toFixed(0)+'%';
+    $('m1recall').className='v '+(ov.o>0.95?'good':ov.o>0.6?'warm':'hot');
+    $('m1stored').textContent=selected.length;
+    $('m1klbl').textContent=selected.length;
+    $('m1E').textContent='E: '+energy(s).toFixed(1);
+  }
+  function draw(){
+    if(!c)c=fit(cv,300);else fit(cv,300);
+    const w=cv._w,h=cv._h,cell=Math.min(w,h)/S,ox=(w-cell*S)/2,oy=(h-cell*S)/2;
+    c.clearRect(0,0,w,h);
+    for(let r=0;r<S;r++)for(let col=0;col<S;col++){const i=r*S+col;const on=s[i]>0;
+      c.fillStyle=on?'#e8ecf6':'#0d1120';
+      if(flipped.has(i))c.fillStyle=on?'#ff9db1':'#5a1f2c';
+      c.fillRect(ox+col*cell+1,oy+r*cell+1,cell-2,cell-2);
+      c.strokeStyle='#161c2e';c.strokeRect(ox+col*cell+1,oy+r*cell+1,cell-2,cell-2);
+    }
+  }
+  function drawE(){
+    if(!ecc)ecc=fit(ec,120);else fit(ec,120);
+    const w=ec._w,h=ec._h,pad=8;ecc.clearRect(0,0,w,h);
+    if(Ehist.length<1)return;
+    let mn=Math.min(...Ehist),mx=Math.max(...Ehist);if(mx-mn<1e-6)mx=mn+1;
+    ecc.strokeStyle='#232c44';ecc.beginPath();ecc.moveTo(pad,h-pad);ecc.lineTo(w-pad,h-pad);ecc.stroke();
+    ecc.beginPath();ecc.strokeStyle='#6ea8fe';ecc.lineWidth=2;
+    Ehist.forEach((e,i)=>{const x=pad+(w-2*pad)*(Ehist.length<2?0:i/(Ehist.length-1));const y=pad+(h-2*pad)*(e-mn)/(mx-mn);i?ecc.lineTo(x,y):ecc.moveTo(x,y);});
+    ecc.stroke();
+    Ehist.forEach((e,i)=>{const x=pad+(w-2*pad)*(Ehist.length<2?0:i/(Ehist.length-1));const y=pad+(h-2*pad)*(e-mn)/(mx-mn);ecc.fillStyle='#8b7dff';ecc.beginPath();ecc.arc(x,y,2.5,0,7);ecc.fill();});
+  }
+  function renderChips(){
+    const box=$('m1patterns');box.innerHTML='';
+    names.forEach((nm,idx)=>{const d=document.createElement('div');d.className='chip'+(selected.includes(idx)?' on':'');d.textContent=nm;
+      d.onclick=()=>{if(selected.includes(idx)){if(selected.length>1)selected=selected.filter(x=>x!==idx);}else selected.push(idx);renderChips();corrupt();};
+      box.appendChild(d);});
+  }
+  function init(){
+    cv=$('m1cv');ec=$('m1energy');
+    renderChips();
+    $('m1noise').oninput=e=>$('m1noiselbl').textContent=e.target.value+'%';
+    $('m1corrupt').onclick=corrupt;
+    $('m1step').onclick=()=>{if(!running)stepOnce();};
+    $('m1run').onclick=run;
+    corrupt();
+  }
+  return {init,draw};
+})();
+
+/* ============================ MODULE 2 : Modern Hopfield ============================ */
+const M2=(function(){
+  let cv,c,mem=[],beta=120,K=6,query=null,traj=[],running=false;
+  function reseed(){
+    mem=[];const pad=0.16;
+    for(let i=0;i<K;i++)mem.push([pad+(1-2*pad)*rnd(),pad+(1-2*pad)*rnd()]);
+    query=null;traj=[];draw();scan();
+  }
+  // one modern-Hopfield update step in 2D (Gaussian/RBF kernel: softmax over −β·‖q−m‖²,
+  // equivalent to softmax(β·q·m) attention for normalized patterns)
+  function step(q){
+    const sims=mem.map(m=>{const dx=m[0]-q[0],dy=m[1]-q[1];return -beta*(dx*dx+dy*dy);});
+    const w=softmax(sims);
+    return [mem.reduce((s,m,i)=>s+w[i]*m[0],0),mem.reduce((s,m,i)=>s+w[i]*m[1],0)];
+  }
+  function retrieve(q){
+    let p=[q[0],q[1]];const path=[p.slice()];
+    for(let i=0;i<40;i++){const n=step(p);const d=Math.hypot(n[0]-p[0],n[1]-p[1]);p=n;path.push(p.slice());if(d<1e-4)break;}
+    return path;
+  }
+  function scan(){ // count distinct fixed points over a grid -> basins
+    const found=[];const G=14;
+    for(let i=0;i<G;i++)for(let j=0;j<G;j++){const q=[(i+.5)/G,(j+.5)/G];const path=retrieve(q);const fp=path[path.length-1];
+      if(!found.some(f=>Math.hypot(f[0]-fp[0],f[1]-fp[1])<0.02))found.push(fp);}
+    $('m2basins').textContent=found.length;
+  }
+  function draw(){
+    if(!c)c=fit(cv,320);else fit(cv,320);
+    const w=cv._w,h=cv._h;c.clearRect(0,0,w,h);
+    const X=x=>x*w,Y=y=>y*h;
+    // faint energy-ish shading via retrieval density
+    const G=44;const img=c.createImageData(1,1);
+    for(let i=0;i<G;i++)for(let j=0;j<G;j++){const q=[(i+.5)/G,(j+.5)/G];const n=step(q);
+      const pull=Math.hypot(n[0]-q[0],n[1]-q[1]);const t=clamp(1-pull*3.2,0,1);
+      c.fillStyle='rgba(110,168,254,'+(0.05+0.14*t)+')';c.fillRect(X(i/G),Y(j/G),w/G+1,h/G+1);}
+    // memories
+    mem.forEach(m=>{c.fillStyle='#6ea8fe';c.beginPath();c.arc(X(m[0]),Y(m[1]),6,0,7);c.fill();
+      c.strokeStyle='rgba(110,168,254,.35)';c.beginPath();c.arc(X(m[0]),Y(m[1]),13,0,7);c.stroke();});
+    // trajectory
+    if(traj.length){c.strokeStyle='#ff6b8b';c.lineWidth=2;c.beginPath();traj.forEach((p,i)=>{i?c.lineTo(X(p[0]),Y(p[1])):c.moveTo(X(p[0]),Y(p[1]));});c.stroke();
+      traj.forEach((p,i)=>{if(i%2===0){c.fillStyle='rgba(255,107,139,.6)';c.beginPath();c.arc(X(p[0]),Y(p[1]),2,0,7);c.fill();}});
+      const q0=traj[0],fp=traj[traj.length-1];
+      c.fillStyle='#ffb454';c.beginPath();c.arc(X(q0[0]),Y(q0[1]),5,0,7);c.fill();
+      c.fillStyle='#41d69b';c.beginPath();c.arc(X(fp[0]),Y(fp[1]),7,0,7);c.fill();}
+  }
+  function fire(q){traj=retrieve(q);$('m2steps').textContent=traj.length-1;
+    const fp=traj[traj.length-1];const near=Math.min(...mem.map(m=>Math.hypot(m[0]-fp[0],m[1]-fp[1])));
+    $('m2msg').innerHTML=near<0.02?'Retrieved a <b>stored memory</b> exactly in '+(traj.length-1)+' steps (green). This is one attention lookup.':'Settled into a <b>metastable blend</b> — β is low enough that several memories share this basin. Raise β to sharpen.';
+    draw();}
+  function autosweep(){
+    let i=0;running=true;
+    const iv=setInterval(()=>{if(i++>=6||!running){clearInterval(iv);return;}fire([0.12+0.76*rnd(),0.12+0.76*rnd()]);},650);
+  }
+  function init(){
+    cv=$('m2cv');
+    $('m2beta').oninput=e=>{beta=+e.target.value;$('m2blbl').textContent=beta.toFixed(0);draw();scan();if(traj.length)fire(traj[0]);};
+    $('m2k').oninput=e=>{K=+e.target.value;$('m2klbl').textContent=K;reseed();};
+    $('m2reseed').onclick=reseed;
+    $('m2iter').onclick=autosweep;
+    cv.addEventListener('click',ev=>{const r=cv.getBoundingClientRect();fire([(ev.clientX-r.left)/r.width,(ev.clientY-r.top)/r.height]);});
+    reseed();
+  }
+  return {init,draw};
+})();
+
+/* ============================ MODULE 3 : Titans test-time memory ============================ */
+const M3=(function(){
+  const D=24;                       // key/value dimension (memory rank ⇒ capacity)
+  let cv,c,sc,scc,rc,rcc,keys=[],vals=[],L=16,M=null,surprise=[],busy=false;
+  function newSeq(){
+    L=+$('m3len').value;keys=[];vals=[];
+    for(let t=0;t<L;t++){const k=new Float32Array(D),v=new Float32Array(D);
+      for(let i=0;i<D;i++){k[i]=gauss();v[i]=gauss();}
+      // normalize keys
+      let nk=Math.hypot(...k);for(let i=0;i<D;i++)k[i]/=nk;
+      keys.push(k);vals.push(v);}
+    M=new Float32Array(D*D);surprise=[];$('m3acc').textContent='—';$('m3base').textContent='—';$('m3seen').textContent='0';
+    drawMem();drawSurprise();drawRecall(true);
+  }
+  function Mk(mat,k){const o=new Float32Array(D);for(let i=0;i<D;i++){let s=0;for(let j=0;j<D;j++)s+=mat[i*D+j]*k[j];o[i]=s;}return o;}
+  async function run(){
+    if(busy)return;busy=true;$('m3run').disabled=true;
+    const theta=+$('m3lr').value/100,eta=+$('m3mom').value/100,alpha=+$('m3fg').value/100;
+    M=new Float32Array(D*D);const Sm=new Float32Array(D*D);surprise=[];
+    for(let t=0;t<L;t++){
+      const pred=Mk(M,keys[t]);            // current memory's guess
+      const err=new Float32Array(D);let sn=0;for(let i=0;i<D;i++){err[i]=pred[i]-vals[t][i];sn+=err[i]*err[i];}
+      surprise.push(Math.sqrt(sn));
+      // grad of ||Mk - v||^2 wrt M = 2 (Mk - v) k^T ; momentum + forget
+      for(let i=0;i<D;i++)for(let j=0;j<D;j++){const g=2*err[i]*keys[t][j];const idx=i*D+j;
+        Sm[idx]=eta*Sm[idx]-theta*g;M[idx]=(1-alpha)*M[idx]+Sm[idx];}
+      $('m3seen').textContent=(t+1);$('m3pos').textContent='token '+(t+1)+' / '+L;
+      if(t%2===0){drawMem(t);drawSurprise();await new Promise(r=>setTimeout(r,55));}
+    }
+    drawMem(L-1);drawSurprise();
+    // recall test
+    let acc=0,base=0;const cosines=[];
+    for(let t=0;t<L;t++){const r=Mk(M,keys[t]);const cs=cosine(r,vals[t]);cosines.push(cs);if(cs>0.5)acc++;
+      // baseline: no memory -> random guess cosine ~0
+      const bs=cosine(vals[(t+1)%L],vals[t]);if(bs>0.5)base++;}
+    $('m3acc').textContent=(100*acc/L).toFixed(0)+'%';
+    $('m3base').textContent=(100*base/L).toFixed(0)+'%';
+    drawRecall(false,cosines);
+    $('m3rmsg').textContent='recalled '+acc+'/'+L+' associations from one pass';
+    busy=false;$('m3run').disabled=false;
+  }
+  function drawMem(hl){
+    if(!c)c=fit(cv,230);else fit(cv,230);
+    const w=cv._w,h=cv._h;c.clearRect(0,0,w,h);
+    const cw=w/D,ch=h/D;let mx=1e-6;for(const x of M)mx=Math.max(mx,Math.abs(x));
+    for(let i=0;i<D;i++)for(let j=0;j<D;j++){const v=M[i*D+j]/mx;
+      const r=v>0?Math.floor(110+120*v):20,g=v>0?Math.floor(168*Math.abs(v)+40):Math.floor(40+60*Math.abs(v)),b=v>0?254:Math.floor(60+120*Math.abs(v));
+      c.fillStyle=v>=0?`rgba(110,168,254,${Math.abs(v)})`:`rgba(255,107,139,${Math.abs(v)})`;
+      c.fillRect(j*cw,i*ch,cw-1,ch-1);}
+  }
+  function drawSurprise(){
+    if(!scc)scc=fit(sc,120);else fit(sc,120);
+    const w=sc._w,h=sc._h,pad=8;scc.clearRect(0,0,w,h);
+    scc.strokeStyle='#232c44';scc.beginPath();scc.moveTo(pad,h-pad);scc.lineTo(w-pad,h-pad);scc.stroke();
+    if(!surprise.length)return;const mx=Math.max(...surprise,1e-6);
+    scc.beginPath();scc.strokeStyle='#ffb454';scc.lineWidth=2;
+    surprise.forEach((sv,i)=>{const x=pad+(w-2*pad)*(surprise.length<2?0:i/(L-1));const y=h-pad-(h-2*pad)*sv/mx;i?scc.lineTo(x,y):scc.moveTo(x,y);});
+    scc.stroke();
+    scc.fillStyle='rgba(255,180,84,.12)';scc.lineTo(pad+(w-2*pad)*(surprise.length-1)/(L-1),h-pad);scc.lineTo(pad,h-pad);scc.fill();
+    $('m3slbl').textContent='peak surprise '+mx.toFixed(2);
+  }
+  function drawRecall(empty,cos){
+    if(!rcc)rcc=fit(rc,150);else fit(rc,150);
+    const w=rc._w,h=rc._h,pad=10;rcc.clearRect(0,0,w,h);
+    // 0.5 threshold line
+    const y0=h-pad,y1=pad;const yThr=y1+(y0-y1)*(1-0.5);
+    rcc.strokeStyle='#232c44';rcc.setLineDash([4,4]);rcc.beginPath();rcc.moveTo(pad,yThr);rcc.lineTo(w-pad,yThr);rcc.stroke();rcc.setLineDash([]);
+    rcc.fillStyle='#5b678a';rcc.font='10px monospace';rcc.fillText('recall threshold 0.5',pad+4,yThr-4);
+    if(empty||!cos)return;
+    const bw=(w-2*pad)/cos.length;
+    cos.forEach((cs,i)=>{const t=clamp(cs,-0.2,1);const bh=(y0-y1)*clamp((cs+0.2)/1.2,0,1);
+      rcc.fillStyle=cs>0.5?'#41d69b':'#ff6b8b';rcc.fillRect(pad+i*bw+1,y0-bh,bw-2,bh);});
+  }
+  function init(){
+    cv=$('m3mem');sc=$('m3surprise');rc=$('m3recall');
+    $('m3lr').oninput=e=>$('m3lrl').textContent=(+e.target.value/100).toFixed(2);
+    $('m3mom').oninput=e=>$('m3moml').textContent=(+e.target.value/100).toFixed(2);
+    $('m3fg').oninput=e=>$('m3fgl').textContent=(+e.target.value/100).toFixed(2);
+    $('m3len').oninput=e=>{$('m3lenl').textContent=e.target.value;};
+    $('m3len').addEventListener('change',newSeq);
+    $('m3run').onclick=run;
+    $('m3reset').onclick=newSeq;
+    newSeq();
+  }
+  function draw(){drawMem();drawSurprise();drawRecall(true);}
+  return {init,draw};
+})();
+
+/* ============================ MODULE 4 : Forgetting & Nested Learning ============================ */
+const M4=(function(){
+  // tiny MLP: 2 -> H(tanh) -> 1(sigmoid)
+  const H=16;let W1,b1,W2,b2;      // fast (plastic) weights
+  let snap=null;                    // consolidated slow snapshot taken after Task A
+  let cv,c,pc,pcc,dataA=[],dataB=[],strat='none',running=false,histA=[],histB=[],phase='—';
+  function initW(){
+    W1=[],b1=[],W2=[],b2=0;
+    for(let i=0;i<H;i++){W1.push([gauss()*0.9,gauss()*0.9]);b1.push(0);W2.push(gauss()*0.9);}
+    snap=null;histA=[];histB=[];phase='—';
+  }
+  function makeData(kind){
+    const pts=[];
+    for(let n=0;n<140;n++){const x=rnd(),y=rnd();
+      // two balanced, orthogonal tasks — clean 50/50 so accuracy is meaningful
+      const lab=(kind==='A')?(x<0.5?1:0)   // Task A: left vs right
+                            :(y<0.5?1:0);  // Task B: bottom vs top
+      pts.push({x,y,lab});}
+    return pts;
+  }
+  function fwdSnap(x,y){ // forward pass through the frozen post-A snapshot
+    let o=snap.b2;for(let i=0;i<H;i++)o+=snap.W2[i]*Math.tanh(snap.W1[i][0]*x+snap.W1[i][1]*y+snap.b1[i]);
+    return 1/(1+Math.exp(-o));
+  }
+  function fwd(x,y){
+    const hpre=[],h=[];for(let i=0;i<H;i++){const p=W1[i][0]*x+W1[i][1]*y+b1[i];hpre.push(p);h.push(Math.tanh(p));}
+    let o=b2;for(let i=0;i<H;i++)o+=W2[i]*h[i];const p=1/(1+Math.exp(-o));
+    return{h,p};
+  }
+  function accuracy(data){let ok=0;for(const d of data){const {p}=fwd(d.x,d.y);if((p>0.5?1:0)===d.lab)ok++;}return ok/data.length;}
+  function trainStep(data,useReplay,useNested){
+    const lr=0.35;const both=useReplay&&useNested;
+    const REP=both?7:12, PSE=both?6:11;   // rehearsal counts (halved when combined)
+    const gW1=W1.map(()=>[0,0]),gb1=W1.map(()=>0),gW2=W2.map(()=>0);let gb2=0;
+    let batch=[];for(let b=0;b<16;b++)batch.push(data[Math.floor(rnd()*data.length)]);
+    // Replay: interleave real stored examples of Task A
+    if(useReplay&&dataA.length)for(let b=0;b<REP;b++)batch.push(dataA[Math.floor(rnd()*dataA.length)]);
+    // Nested / multi-timescale: pseudo-rehearse the consolidated snapshot's *function*
+    // (sample random inputs, label them with the frozen post-A network — no old data stored)
+    if(useNested&&snap)for(let b=0;b<PSE;b++){const x=rnd(),y=rnd();batch.push({x,y,lab:fwdSnap(x,y)>0.5?1:0});}
+    for(const d of batch){const {h,p}=fwd(d.x,d.y);const err=p-d.lab; // dL/do for BCE+sigmoid
+      gb2+=err;for(let i=0;i<H;i++){gW2[i]+=err*h[i];const dh=err*W2[i]*(1-h[i]*h[i]);gW1[i][0]+=dh*d.x;gW1[i][1]+=dh*d.y;gb1[i]+=dh;}}
+    const m=batch.length;
+    for(let i=0;i<H;i++){W2[i]-=lr*gW2[i]/m;b1[i]-=lr*gb1[i]/m;W1[i][0]-=lr*gW1[i][0]/m;W1[i][1]-=lr*gW1[i][1]/m;}
+    b2-=lr*gb2/m;
+  }
+  async function run(){
+    if(running)return;running=true;$('m4run').disabled=true;
+    initW();dataA=makeData('A');dataB=makeData('B');
+    const useReplay=(strat==='replay'||strat==='both');
+    const useNested=(strat==='nested'||strat==='both');
+    const spd=+$('m4spd').value;const stepsPerFrame=spd, epochsA=60, epochsB=60;
+    // ---- Phase A ----
+    phase='Task A';$('m4phase').textContent='Task A';
+    for(let e=0;e<epochsA;e++){for(let k=0;k<stepsPerFrame;k++)trainStep(dataA,false,false);
+      histA.push(accuracy(dataA));histB.push(accuracy(dataB));
+      if(e%2===0){render();await new Promise(r=>setTimeout(r,16));}}
+    // consolidate: freeze a slow snapshot of what the net knows after Task A
+    snap={W1:W1.map(r=>r.slice()),b1:b1.slice(),W2:W2.slice(),b2};
+    // ---- Phase B ----
+    phase='Task B';$('m4phase').textContent='Task B';
+    for(let e=0;e<epochsB;e++){for(let k=0;k<stepsPerFrame;k++)trainStep(dataB,useReplay,useNested);
+      histA.push(accuracy(dataA));histB.push(accuracy(dataB));
+      if(e%2===0){render();await new Promise(r=>setTimeout(r,16));}}
+    phase='done';$('m4phase').textContent='done';render();
+    const fA=accuracy(dataA);
+    $('m4plotmsg').innerHTML=fA>0.6?'Task A memory largely protected ✓':'Task A overwritten — catastrophic forgetting';
+    running=false;$('m4run').disabled=false;
+  }
+  function render(){
+    drawField();drawPlot();
+    $('m4accA').textContent=(accuracy(dataA)*100).toFixed(0)+'%';
+    $('m4accB').textContent=(accuracy(dataB)*100).toFixed(0)+'%';
+  }
+  function drawField(){
+    if(!c)c=fit(cv,300);else fit(cv,300);
+    const w=cv._w,h=cv._h;c.clearRect(0,0,w,h);
+    const G=40;
+    for(let i=0;i<G;i++)for(let j=0;j<G;j++){const {p}=fwd(i/G,j/G);
+      c.fillStyle=`rgba(110,168,254,${0.08+0.5*Math.abs(p-0.2)})`;
+      c.fillStyle=p>0.5?`rgba(110,168,254,${0.12+0.42*(p-0.5)})`:`rgba(42,51,80,${0.1+0.3*(0.5-p)})`;
+      c.fillRect((i/G)*w,(j/G)*h,w/G+1,h/G+1);}
+    // data points
+    const drawPts=(data,col)=>{for(const d of data){c.fillStyle=d.lab?col:'#2a3350';c.beginPath();c.arc(d.x*w,d.y*h,d.lab?3.2:2.2,0,7);c.fill();if(d.lab){c.strokeStyle='rgba(0,0,0,.4)';c.stroke();}}};
+    if(phase==='Task A'||phase==='—')drawPts(dataA,'#6ea8fe');
+    else{drawPts(dataA,'#6ea8fe');drawPts(dataB,'#ff6b8b');}
+  }
+  function drawPlot(){
+    if(!pcc)pcc=fit(pc,170);else fit(pc,170);
+    const w=pc._w,h=pc._h,pad=10;pcc.clearRect(0,0,w,h);
+    const n=histA.length;if(!n)return;
+    // phase divider at midpoint (120 epochs total)
+    const total=120;const divx=pad+(w-2*pad)*0.5;
+    pcc.fillStyle='rgba(255,180,84,.05)';pcc.fillRect(divx,pad,w-pad-divx,h-2*pad);
+    pcc.strokeStyle='#33406a';pcc.setLineDash([3,4]);pcc.beginPath();pcc.moveTo(divx,pad);pcc.lineTo(divx,h-pad);pcc.stroke();pcc.setLineDash([]);
+    const line=(hist,col)=>{pcc.beginPath();pcc.strokeStyle=col;pcc.lineWidth=2;
+      hist.forEach((a,i)=>{const x=pad+(w-2*pad)*(i/Math.max(total-1,n-1));const y=h-pad-(h-2*pad)*a;i?pcc.lineTo(x,y):pcc.moveTo(x,y);});pcc.stroke();};
+    line(histA,'#41d69b');line(histB,'#38d0e0');
+    pcc.fillStyle='#5b678a';pcc.font='10px monospace';pcc.fillText('100%',w-30,pad+8);pcc.fillText('0%',w-24,h-pad-2);
+  }
+  function init(){
+    cv=$('m4cv');pc=$('m4plot');
+    document.querySelectorAll('#m4strat .chip').forEach(ch=>ch.onclick=()=>{document.querySelectorAll('#m4strat .chip').forEach(x=>x.classList.remove('on'));ch.classList.add('on');strat=ch.dataset.s;});
+    $('m4spd').oninput=e=>$('m4spdl').textContent=(+e.target.value>13?'fast':+e.target.value>6?'medium':'slow');
+    $('m4run').onclick=run;
+    $('m4reset').onclick=()=>{initW();dataA=makeData('A');dataB=makeData('B');render();$('m4phase').textContent='—';};
+    initW();dataA=makeData('A');dataB=makeData('B');render();
+  }
+  function draw(){render();}
+  return {init,draw};
+})();
+
+/* ============================ boot ============================ */
+window.addEventListener('load',()=>{seed(20260724);M1.init();M2.init();M3.init();M4.init();});
+window.addEventListener('resize',()=>{const on=document.querySelector('.tab.on').dataset.t;({m1:M1,m2:M2,m3:M3,m4:M4})[on]&&({m1:M1,m2:M2,m3:M3,m4:M4})[on].draw();});
+</script>
+</body>
+</html>
