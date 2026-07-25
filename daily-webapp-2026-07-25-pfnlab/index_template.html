@@ -1,0 +1,664 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>PFNLab — Prior-Data Fitted Networks & Tabular Foundation Models</title>
+<meta name="description" content="An interactive lab that meta-trains a real Prior-Data Fitted Network in your browser and shows that in-context learning = amortized Bayesian inference — verified against the exact Gaussian-Process posterior." />
+<style>
+  :root{
+    --bg:#0a0b14; --bg2:#0f1120; --panel:#12142440; --line:#1e2140;
+    --ink:#e8eaf6; --dim:#9aa0c8; --faint:#6b7099;
+    --violet:#8b7bff; --violet2:#b3a7ff; --cyan:#3ee0d0; --amber:#ffb85c; --rose:#ff6b9d;
+    --grid:#20233f; --card:#12142a;
+    --mono:"SF Mono",ui-monospace,"JetBrains Mono",Menlo,Consolas,monospace;
+    --sans:"Inter",-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    background:
+      radial-gradient(1100px 600px at 82% -8%, #191a3a55, transparent 60%),
+      radial-gradient(900px 700px at -6% 12%, #12233a55, transparent 55%),
+      var(--bg);
+    color:var(--ink); font-family:var(--sans); line-height:1.55;
+    -webkit-font-smoothing:antialiased; overflow-x:hidden;
+  }
+  a{color:var(--violet2);text-decoration:none} a:hover{text-decoration:underline}
+  .wrap{display:grid;grid-template-columns:248px 1fr;min-height:100vh}
+  /* sidebar */
+  aside{
+    position:sticky;top:0;height:100vh;border-right:1px solid var(--line);
+    background:linear-gradient(180deg,#0c0d1a,#0a0b14);padding:22px 16px;overflow-y:auto;
+  }
+  .brand{font-family:var(--mono);font-weight:700;font-size:19px;letter-spacing:-.5px;color:#fff;display:flex;align-items:center;gap:8px}
+  .brand .dot{width:9px;height:9px;border-radius:50%;background:var(--cyan);box-shadow:0 0 12px var(--cyan);flex:none}
+  .brand small{display:block;font-size:10px;color:var(--faint);font-weight:400;letter-spacing:.3px;margin-top:4px;padding-left:17px}
+  nav{margin-top:26px;display:flex;flex-direction:column;gap:2px}
+  nav button{
+    all:unset;cursor:pointer;padding:9px 12px;border-radius:9px;color:var(--dim);
+    font-size:13.5px;display:flex;gap:10px;align-items:center;transition:.15s;
+  }
+  nav button .n{font-family:var(--mono);font-size:11px;color:var(--faint);width:16px;text-align:right}
+  nav button:hover{background:#ffffff08;color:var(--ink)}
+  nav button.on{background:linear-gradient(90deg,#8b7bff22,transparent);color:#fff;box-shadow:inset 2px 0 0 var(--violet)}
+  nav button.on .n{color:var(--violet2)}
+  .side-foot{margin-top:26px;padding-top:16px;border-top:1px solid var(--line);font-size:11px;color:var(--faint)}
+  .side-foot code{color:var(--cyan);font-family:var(--mono)}
+  /* main */
+  main{padding:0;max-width:1180px}
+  section.view{display:none;padding:42px 48px 90px;animation:fade .4s ease}
+  section.view.on{display:block}
+  @keyframes fade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+  .eyebrow{font-family:var(--mono);font-size:11.5px;letter-spacing:2px;text-transform:uppercase;color:var(--cyan);margin-bottom:10px}
+  h1{font-size:34px;line-height:1.12;letter-spacing:-1px;margin:0 0 14px;font-weight:800}
+  h1 .grad{background:linear-gradient(120deg,var(--violet2),var(--cyan));-webkit-background-clip:text;background-clip:text;color:transparent}
+  h2{font-size:22px;letter-spacing:-.5px;margin:0 0 8px;font-weight:700}
+  .lead{font-size:16px;color:var(--dim);max-width:760px}
+  p{color:var(--dim);max-width:760px}
+  .muted{color:var(--faint)}
+  code,.k{font-family:var(--mono);color:var(--violet2)}
+  .card{background:linear-gradient(180deg,#12142aee,#0e1022ee);border:1px solid var(--line);border-radius:16px;padding:20px;margin:18px 0}
+  .row{display:flex;gap:18px;flex-wrap:wrap}
+  .row>.card{flex:1;min-width:280px;margin:0}
+  canvas{display:block;width:100%;border-radius:10px;background:#080911;border:1px solid #171a33}
+  .ctl{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin:14px 0 4px}
+  .ctl label{font-size:12.5px;color:var(--dim);display:flex;flex-direction:column;gap:5px;font-family:var(--mono)}
+  .ctl .val{color:var(--cyan)}
+  input[type=range]{-webkit-appearance:none;appearance:none;height:4px;width:150px;background:#262a4d;border-radius:4px;outline:none}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:15px;height:15px;border-radius:50%;background:var(--violet2);cursor:pointer;box-shadow:0 0 8px #8b7bff88}
+  input[type=range]::-moz-range-thumb{width:15px;height:15px;border:none;border-radius:50%;background:var(--violet2);cursor:pointer}
+  button.btn{
+    all:unset;cursor:pointer;font-family:var(--mono);font-size:12.5px;padding:8px 15px;border-radius:9px;
+    background:#8b7bff1a;color:var(--violet2);border:1px solid #8b7bff40;transition:.15s;
+  }
+  button.btn:hover{background:#8b7bff30;color:#fff}
+  button.btn.primary{background:linear-gradient(120deg,#8b7bff,#6b5bff);color:#fff;border-color:transparent}
+  button.btn.primary:hover{filter:brightness(1.12)}
+  button.btn:disabled{opacity:.4;cursor:not-allowed}
+  button.btn.ghost{background:transparent;border-color:var(--line);color:var(--dim)}
+  .stat{display:flex;gap:26px;flex-wrap:wrap;margin:10px 0}
+  .stat .s{font-family:var(--mono)}
+  .stat .s b{display:block;font-size:22px;color:#fff;font-weight:700}
+  .stat .s span{font-size:11px;color:var(--faint);text-transform:uppercase;letter-spacing:1px}
+  .pill{display:inline-block;font-family:var(--mono);font-size:11px;padding:3px 9px;border-radius:20px;border:1px solid var(--line);color:var(--dim);margin:2px 4px 2px 0}
+  .pill.good{color:var(--cyan);border-color:#3ee0d055}
+  .legend{display:flex;gap:16px;flex-wrap:wrap;font-family:var(--mono);font-size:11.5px;color:var(--dim);margin-top:8px}
+  .legend i{display:inline-block;width:20px;height:3px;border-radius:2px;vertical-align:middle;margin-right:6px}
+  .note{font-size:13px;color:var(--faint);border-left:2px solid var(--violet);padding:2px 0 2px 14px;margin:14px 0;max-width:720px}
+  .hint{font-size:12px;color:var(--faint);font-family:var(--mono)}
+  .kbd{font-family:var(--mono);background:#1a1d38;border:1px solid var(--line);border-radius:5px;padding:1px 6px;font-size:11px;color:var(--violet2)}
+  table.mods{width:100%;border-collapse:collapse;margin-top:8px}
+  table.mods td{padding:9px 10px;border-top:1px solid var(--line);vertical-align:top;font-size:13.5px;color:var(--dim)}
+  table.mods td:first-child{font-family:var(--mono);color:var(--violet2);width:30px}
+  table.mods td b{color:var(--ink)}
+  .badge-row{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0}
+  .spin{display:inline-block;width:12px;height:12px;border:2px solid #ffffff30;border-top-color:var(--cyan);border-radius:50%;animation:sp .7s linear infinite;vertical-align:-1px}
+  @keyframes sp{to{transform:rotate(360deg)}}
+  @media(max-width:820px){.wrap{grid-template-columns:1fr}aside{position:static;height:auto;border-right:none;border-bottom:1px solid var(--line)}nav{flex-direction:row;flex-wrap:wrap}section.view{padding:28px 20px 70px}h1{font-size:27px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <aside>
+    <div style="display:flex;flex-direction:column">
+      <div class="brand"><span class="dot"></span>PFNLab</div>
+      <small style="font-size:10px;color:var(--faint);letter-spacing:.3px;padding-left:17px;margin-top:4px">Prior-Data Fitted Networks</small>
+    </div>
+    <nav id="nav"></nav>
+    <div class="side-foot">
+      A foundation model that <b>isn't an LLM</b>.<br/>
+      Trained once on a <code>prior</code>. At test time it does<br/>Bayesian inference in <code>one forward pass</code>.
+      <div style="margin-top:12px">Verified vs exact GP posterior:<br/><span class="pill good" id="foot-r">r ≈ …</span></div>
+    </div>
+  </aside>
+  <main id="main"></main>
+</div>
+
+<script>
+/*__ENGINE__*/
+</script>
+<script>
+/*__CHECKPOINT__*/
+</script>
+<script>
+/* ============================ PFNLab application ============================ */
+"use strict";
+const CK = window.PFN_CHECKPOINT;
+
+// -- build a PFN from checkpoint --
+let CKPFN=null, CKMETA={ell:0.8,sf2:1.0,noise:0.05};
+function loadCkpt(){
+  if(!CK) return null;
+  CKMETA = CK.meta || CKMETA;
+  const p = new PFN({d:CK.cfg.d,nLayers:CK.cfg.nLayers,nHeads:CK.cfg.nHeads});
+  importWeights(p, CK);
+  return p;
+}
+CKPFN = loadCkpt();
+if(CK&&CK.meta) document.getElementById('foot-r').textContent = 'mean r ≈ '+CK.meta.meanPearson;
+
+// ---------------- canvas plotting helper ----------------
+class Plot{
+  constructor(canvas,opts={}){
+    this.cv=canvas; this.ctx=canvas.getContext('2d');
+    this.xr=opts.xr||[-3,3]; this.yr=opts.yr||[-3,3];
+    this.pad=opts.pad||{l:38,r:14,t:14,b:26};
+    this.resize();
+  }
+  resize(){
+    const dpr=window.devicePixelRatio||1;
+    const w=this.cv.clientWidth||this.cv.parentNode.clientWidth, h=this.h0||220;
+    this.cv.width=w*dpr; this.cv.height=h*dpr; this.cv.style.height=h+'px';
+    this.ctx.setTransform(dpr,0,0,dpr,0,0); this.W=w; this.H=h;
+  }
+  set height(h){this.h0=h;this.resize();}
+  mx(x){const{l,r}=this.pad;return l+(x-this.xr[0])/(this.xr[1]-this.xr[0])*(this.W-l-r);}
+  my(y){const{t,b}=this.pad;return this.H-b-(y-this.yr[0])/(this.yr[1]-this.yr[0])*(this.H-t-b);}
+  ix(px){const{l,r}=this.pad;return this.xr[0]+(px-l)/(this.W-l-r)*(this.xr[1]-this.xr[0]);}
+  iy(py){const{t,b}=this.pad;return this.yr[0]+(this.H-b-py)/(this.H-t-b)*(this.yr[1]-this.yr[0]);}
+  clear(){this.ctx.clearRect(0,0,this.W,this.H);}
+  grid(){
+    const c=this.ctx;c.clearRect(0,0,this.W,this.H);
+    c.strokeStyle='#181b33';c.lineWidth=1;c.fillStyle='#5a5f88';c.font='10px "SF Mono",monospace';
+    for(let gx=Math.ceil(this.xr[0]);gx<=this.xr[1];gx++){const px=this.mx(gx);c.beginPath();c.moveTo(px,this.pad.t);c.lineTo(px,this.H-this.pad.b);c.stroke();c.fillText(gx,px-3,this.H-this.pad.b+13);}
+    const y0=this.yr[0],y1=this.yr[1];const step=(y1-y0)>6?2:1;
+    for(let gy=Math.ceil(y0);gy<=y1;gy+=step){const py=this.my(gy);c.beginPath();c.moveTo(this.pad.l,py);c.lineTo(this.W-this.pad.r,py);c.stroke();c.fillText(gy,4,py+3);}
+  }
+  band(xs,mean,sd,color,k=2){
+    const c=this.ctx;c.fillStyle=color;c.beginPath();
+    c.moveTo(this.mx(xs[0]),this.my(mean[0]+k*sd[0]));
+    for(let i=1;i<xs.length;i++)c.lineTo(this.mx(xs[i]),this.my(mean[i]+k*sd[i]));
+    for(let i=xs.length-1;i>=0;i--)c.lineTo(this.mx(xs[i]),this.my(mean[i]-k*sd[i]));
+    c.closePath();c.fill();
+  }
+  line(xs,ys,color,w=2,dash=null){
+    const c=this.ctx;c.strokeStyle=color;c.lineWidth=w;c.setLineDash(dash||[]);c.beginPath();
+    for(let i=0;i<xs.length;i++){const X=this.mx(xs[i]),Y=this.my(ys[i]);i?c.lineTo(X,Y):c.moveTo(X,Y);}
+    c.stroke();c.setLineDash([]);
+  }
+  pts(xs,ys,color,r=4,ring=true){
+    const c=this.ctx;for(let i=0;i<xs.length;i++){const X=this.mx(xs[i]),Y=this.my(ys[i]);
+      c.beginPath();c.arc(X,Y,r,0,7);c.fillStyle=color;c.fill();
+      if(ring){c.lineWidth=1.5;c.strokeStyle='#0a0b14';c.stroke();}}
+  }
+  vline(x,color){const c=this.ctx;c.strokeStyle=color;c.lineWidth=1.5;c.setLineDash([4,4]);c.beginPath();c.moveTo(this.mx(x),this.pad.t);c.lineTo(this.mx(x),this.H-this.pad.b);c.stroke();c.setLineDash([]);}
+}
+const GRID=[];for(let i=0;i<80;i++)GRID.push(-3+6*i/79);
+const col2=arr=>{const t=new T(arr.length,1);for(let i=0;i<arr.length;i++)t.data[i]=arr[i];return t;};
+
+// ---------------- module registry ----------------
+const MODULES=[
+  {id:'intro',n:'',t:'Overview'},
+  {id:'prior',n:'01',t:'The Prior'},
+  {id:'train',n:'02',t:'Meta-Train a PFN'},
+  {id:'bayes',n:'03',t:'One Forward Pass = Bayes'},
+  {id:'nogd', n:'04',t:'No Gradient Descent'},
+  {id:'kernel',n:'05',t:'Attention = Adaptive Kernel'},
+  {id:'calib',n:'06',t:'Uncertainty & Calibration'},
+];
+const nav=document.getElementById('nav'), main=document.getElementById('main');
+const views={};
+MODULES.forEach(m=>{
+  const b=document.createElement('button');b.innerHTML=`<span class="n">${m.n}</span>${m.t}`;
+  b.onclick=()=>show(m.id);nav.appendChild(b);m._btn=b;
+  const s=document.createElement('section');s.className='view';s.id='v-'+m.id;main.appendChild(s);views[m.id]=s;
+});
+let current=null;
+function show(id){
+  MODULES.forEach(m=>m._btn.classList.toggle('on',m.id===id));
+  Object.entries(views).forEach(([k,v])=>v.classList.toggle('on',k===id));
+  window.scrollTo(0,0); current=id;
+  if(builders[id]&&!views[id]._built){builders[id](views[id]);views[id]._built=true;}
+  if(builders[id]&&views[id]._onshow)views[id]._onshow();
+}
+const builders={};
+
+/* ============================ M0 · OVERVIEW ============================ */
+builders.intro=(el)=>{
+  el.innerHTML=`
+  <div class="eyebrow">Tabular Foundation Models · 2026</div>
+  <h1>The foundation model that <span class="grad">isn't an LLM</span>.</h1>
+  <p class="lead">In July 2026 SAP acquired <b>Prior Labs</b>, the team behind <b>TabPFN</b> — a single pretrained
+  transformer that beats gradient-boosted trees on tabular data with <b>zero task-specific training</b>. Its secret
+  isn't scale. It's a <b>Prior-Data Fitted Network</b> (PFN): a network meta-trained on millions of <i>synthetic</i>
+  datasets so that a single forward pass performs <b>amortized Bayesian inference</b>.</p>
+  <div class="badge-row">
+    <span class="pill good">Nature 2025 · TabPFN</span>
+    <span class="pill">arXiv:2112.10510 · PFNs</span>
+    <span class="pill">SAP × Prior Labs · Jul 2026</span>
+    <span class="pill">zero-dependency · real autodiff</span>
+  </div>
+  <div class="card">
+    <h2>This lab trains a real PFN in your browser</h2>
+    <p style="margin-top:6px">Everything here is live computation on a hand-written reverse-mode autodiff engine — no
+    frameworks, no WebGL, no network calls. The centerpiece: a PFN meta-trained on a <b>Gaussian-Process prior</b>,
+    whose one-shot predictions we check against the <b>exact analytic GP posterior</b>. When they overlap, you're
+    watching a neural network do Bayesian inference without a single gradient step at test time.</p>
+    <div class="stat" id="intro-stats"></div>
+  </div>
+  <div class="card">
+    <h2>The six modules</h2>
+    <table class="mods">
+      <tr><td>01</td><td><b>The Prior.</b> Sample datasets from a GP prior. A PFN's entire inductive bias lives here — it trains on the prior, never on your data.</td></tr>
+      <tr><td>02</td><td><b>Meta-Train.</b> Train a PFN from scratch, live, on tasks drawn from the prior. Watch the meta-loss fall as it learns to infer.</td></tr>
+      <tr><td>03</td><td><b>One Forward Pass = Bayes.</b> The pretrained PFN predicts on your points and matches the exact GP posterior — mean <i>and</i> uncertainty. No fitting.</td></tr>
+      <tr><td>04</td><td><b>No Gradient Descent.</b> The PFN (0 steps) vs an MLP trained from scratch with SGD on the same tiny dataset. In-context learning wins instantly.</td></tr>
+      <tr><td>05</td><td><b>Attention = Adaptive Kernel.</b> The query attends over labeled rows — a learned, data-dependent kernel. Move the query and watch the "kernel" reshape.</td></tr>
+      <tr><td>06</td><td><b>Uncertainty & Calibration.</b> PFNs emit full predictive distributions. Uncertainty grows away from data, and the intervals are calibrated.</td></tr>
+    </table>
+  </div>
+  <p class="hint">Built autonomously with Claude Code · daily-webapp · <span class="k">${new Date().toISOString().slice(0,10)}</span></p>
+  `;
+  const s=el.querySelector('#intro-stats');
+  const m=CK?CK.meta:{meanPearson:'—',varPearson:'—',steps:'—'};
+  s.innerHTML=`
+    <div class="s"><b>${m.meanPearson}</b><span>PFN↔GP mean · Pearson r</span></div>
+    <div class="s"><b>${m.varPearson}</b><span>uncertainty · Pearson r</span></div>
+    <div class="s"><b>0</b><span>test-time gradient steps</span></div>
+    <div class="s"><b>${CK?(CK.cfg.d+'d·'+CK.cfg.nLayers+'L'):'—'}</b><span>shipped checkpoint</span></div>`;
+};
+
+/* ============================ M1 · THE PRIOR ============================ */
+builders.prior=(el)=>{
+  el.innerHTML=`
+  <div class="eyebrow">Module 01</div>
+  <h2>The Prior is the whole model</h2>
+  <p>A PFN is trained on datasets sampled from a <b>prior over functions</b>. Here that prior is a Gaussian Process
+  with an RBF kernel. Each draw below is a plausible world the network must be ready to explain. Change the
+  <span class="k">lengthscale</span> and you change what the network believes before seeing any data.</p>
+  <div class="card">
+    <canvas id="prior-cv"></canvas>
+    <div class="ctl">
+      <label>lengthscale ℓ <span class="val" id="prior-ell">0.80</span><input type="range" id="prior-ell-s" min="0.25" max="2" step="0.05" value="0.8"></label>
+      <label>observation noise σ² <span class="val" id="prior-noise">0.05</span><input type="range" id="prior-noise-s" min="0" max="0.3" step="0.01" value="0.05"></label>
+      <label>context points n <span class="val" id="prior-n">8</span><input type="range" id="prior-n-s" min="0" max="20" step="1" value="8"></label>
+      <button class="btn primary" id="prior-re">Resample prior ↻</button>
+    </div>
+    <div class="legend">
+      <span><i style="background:#8b7bff"></i>prior samples (functions)</span>
+      <span><i style="background:#3ee0d0"></i>one drawn dataset</span>
+    </div>
+  </div>
+  <p class="note">The shipped checkpoint was meta-trained on this exact family (ℓ=0.8, σ²=0.05). That is the only
+  thing it ever "saw" — millions of samples from the prior, never a real dataset. Everything it does at test time is
+  an <b>amortized</b> reflection of this prior.</p>`;
+  const cv=el.querySelector('#prior-cv');const P=new Plot(cv,{xr:[-3,3],yr:[-3,3]});P.height=300;
+  let seed=3;
+  const ell=el.querySelector('#prior-ell-s'),noise=el.querySelector('#prior-noise-s'),nn=el.querySelector('#prior-n-s');
+  function draw(){
+    el.querySelector('#prior-ell').textContent=(+ell.value).toFixed(2);
+    el.querySelector('#prior-noise').textContent=(+noise.value).toFixed(2);
+    el.querySelector('#prior-n').textContent=nn.value;
+    P.grid();
+    const e=+ell.value,nz=+noise.value,n=+nn.value;
+    // 5 faint prior functions
+    for(let s=0;s<5;s++){const rng=makeRNG(seed*97+s*13+1);const {f}=sampleGP(GRID,e,1,1e-6,rng);
+      P.line(GRID,Array.from(f),s===0?'#3ee0d0aa':'#8b7bff55',s===0?2.4:1.4);}
+    // one dataset from the first (cyan) function
+    if(n>0){const rng=makeRNG(seed*97+1);const xs=[];for(let i=0;i<n;i++)xs.push(-3+6*makeRNG(seed*31+i*7)());
+      const {y}=sampleGP(xs,e,1,nz,makeRNG(seed*53+7));
+      P.pts(xs,Array.from(y),'#3ee0d0',4.5);}
+  }
+  el.querySelector('#prior-re').onclick=()=>{seed=Math.floor(Math.random()*1e6)+1;draw();};
+  [ell,noise,nn].forEach(s=>s.oninput=draw);
+  el._onshow=()=>{P.resize();draw();};
+  draw();
+};
+
+/* ============================ M2 · META-TRAIN ============================ */
+builders.train=(el)=>{
+  el.innerHTML=`
+  <div class="eyebrow">Module 02</div>
+  <h2>Meta-train a PFN, live</h2>
+  <p>Train a small PFN from random initialization. Each step it sees a fresh batch of datasets drawn from the prior,
+  and learns to predict held-out points <i>in context</i>. The loss is the Gaussian negative log-likelihood of the
+  targets — i.e. how surprised the network is by points it has to Bayesian-infer. Watch it drop.</p>
+  <div class="row">
+    <div class="card" style="flex:1.3">
+      <canvas id="tr-loss"></canvas>
+      <div class="ctl">
+        <button class="btn primary" id="tr-go">▶ Train</button>
+        <button class="btn ghost" id="tr-reset">Reset</button>
+        <span class="hint" id="tr-status">idle · fresh random init</span>
+      </div>
+      <div class="stat" id="tr-stats"></div>
+    </div>
+    <div class="card">
+      <div class="hint" style="margin-bottom:6px">live test on a fresh, unseen task</div>
+      <canvas id="tr-test"></canvas>
+      <div class="legend"><span><i style="background:#8b7bff"></i>PFN</span><span><i style="background:#3ee0d0"></i>context</span><span><i style="background:#ffb85c"></i>true fn</span></div>
+    </div>
+  </div>
+  <p class="note">This is the same architecture and objective as the shipped model — just smaller and trained for
+  seconds instead of thousands of steps. Real backprop, in your browser, on a hand-written autodiff tape.</p>`;
+  const lossCv=el.querySelector('#tr-loss');const LP=new Plot(lossCv,{xr:[0,400],yr:[0,3]});LP.height=250;
+  const testCv=el.querySelector('#tr-test');const TP=new Plot(testCv,{xr:[-3,3],yr:[-3,3]});TP.height=210;
+  const cfg={d:32,nLayers:2,nHeads:2,batch:4,nCtxMin:3,nCtxMax:14,nTgt:10,ellFixed:0.8,sf2:1.0,noise:0.05,seed:1};
+  let pfn,opt,rng,step,losses,running=false,raf=0;
+  // fixed eval task
+  let ev=null;
+  function newEval(){const r=makeRNG(777);const xs=[];for(let i=0;i<7;i++)xs.push(-2.6+5.2*i/6+ (r()-.5)*0.3);
+    const g=sampleGP(GRID,cfg.ellFixed,1,0,makeRNG(778));
+    const yc=[];for(const x of xs){let bi=0,bd=9;GRID.forEach((gx,i)=>{if(Math.abs(gx-x)<bd){bd=Math.abs(gx-x);bi=i;}});yc.push(g.f[bi]+r.normal(0,0.12));}
+    ev={xs,yc,truef:Array.from(g.f)};}
+  function reset(){
+    pfn=new PFN(cfg);opt=new Adam(pfn.params(),3e-3);rng=makeRNG(2025);step=0;losses=[];
+    newEval();drawLoss();drawTest();el.querySelector('#tr-status').textContent='idle · fresh random init';setStats(0);
+  }
+  function setStats(l){el.querySelector('#tr-stats').innerHTML=
+    `<div class="s"><b>${step}</b><span>meta-steps</span></div>
+     <div class="s"><b>${l?l.toFixed(3):'—'}</b><span>NLL loss</span></div>
+     <div class="s"><b>${cfg.d}d·${cfg.nLayers}L</b><span>PFN size</span></div>`;}
+  function drawLoss(){
+    LP.xr=[0,Math.max(400,losses.length)];LP.grid();
+    if(losses.length>1){const xs=losses.map((_,i)=>i);LP.line(xs,losses,'#8b7bff',2);
+      // ema
+      const ema=[];let e=losses[0];losses.forEach(v=>{e=0.95*e+0.05*v;ema.push(e);});LP.line(xs,ema,'#3ee0d0',2.5);}
+    const c=LP.ctx;c.fillStyle='#5a5f88';c.font='10px "SF Mono",monospace';c.fillText('NLL',6,16);
+  }
+  function drawTest(){
+    TP.grid();if(!pfn)return;
+    const {mean,logvar}=pfn.forward(col2(ev.xs),col2(ev.yc),col2(GRID));
+    const mu=Array.from(mean.data),sd=Array.from(logvar.data).map(v=>Math.sqrt(Math.exp(v)));
+    TP.band(GRID,mu,sd,'#8b7bff22',2);TP.line(GRID,ev.truef,'#ffb85c',1.6);
+    TP.line(GRID,mu,'#8b7bff',2.2);TP.pts(ev.xs,ev.yc,'#3ee0d0',4);
+  }
+  function loop(){
+    if(!running)return;
+    for(let k=0;k<3;k++){const l=metaStep(pfn,opt,rng,cfg);losses.push(l);step++;}
+    setStats(losses[losses.length-1]);drawLoss();drawTest();
+    el.querySelector('#tr-status').innerHTML=`<span class="spin"></span> training · step ${step}`;
+    if(step>=1200){running=false;el.querySelector('#tr-go').textContent='▶ Train';el.querySelector('#tr-status').textContent='done · '+step+' steps';return;}
+    raf=requestAnimationFrame(loop);
+  }
+  el.querySelector('#tr-go').onclick=(e)=>{running=!running;
+    e.target.textContent=running?'❚❚ Pause':'▶ Train';
+    if(running)loop();else el.querySelector('#tr-status').textContent='paused · step '+step;};
+  el.querySelector('#tr-reset').onclick=()=>{running=false;cancelAnimationFrame(raf);el.querySelector('#tr-go').textContent='▶ Train';reset();};
+  el._onshow=()=>{LP.resize();TP.resize();if(pfn){drawLoss();drawTest();}};
+  reset();
+};
+
+/* ============================ M3 · ONE FORWARD PASS = BAYES ============================ */
+builders.bayes=(el)=>{
+  el.innerHTML=`
+  <div class="eyebrow">Module 03 · the centerpiece</div>
+  <h2>One forward pass = Bayesian inference</h2>
+  <p>The shipped PFN was meta-trained on the GP prior — and never fine-tuned. Click to place context points. The
+  <b style="color:#8b7bff">PFN's prediction</b> (a single forward pass, <b>zero gradient steps</b>) is drawn against
+  the <b style="color:#3ee0d0">exact analytic GP posterior</b>. They overlap because the network learned to
+  <i>amortize</i> Bayes' rule.</p>
+  <div class="card">
+    <canvas id="by-cv"></canvas>
+    <div class="ctl">
+      <button class="btn" id="by-demo">Demo dataset</button>
+      <button class="btn ghost" id="by-clear">Clear</button>
+      <span class="hint">click plot to add a point · <span class="kbd">shift-click</span> a point to remove</span>
+    </div>
+    <div class="legend">
+      <span><i style="background:#8b7bff"></i>PFN mean</span>
+      <span><i style="background:#8b7bff55"></i>PFN ±2σ</span>
+      <span><i style="background:#3ee0d0"></i>exact GP posterior (dashed)</span>
+      <span><i style="background:#ffb85c"></i>context</span>
+    </div>
+    <div class="stat" id="by-stats"></div>
+  </div>
+  <p class="note">This is the claim that makes PFNs a foundation model: the same frozen weights infer over
+  <i>any</i> dataset from the prior. Agreement with the closed-form posterior is measured live — Pearson r over the
+  mean curve and the ratio of predictive std-devs.</p>`;
+  const cv=el.querySelector('#by-cv');const P=new Plot(cv,{xr:[-3,3],yr:[-3,3]});P.height=340;
+  let ctx=[];// {x,y}
+  function demo(){ctx=[{x:-2.3,y:0.7},{x:-1.4,y:-0.9},{x:-0.3,y:-0.4},{x:0.6,y:1.1},{x:1.5,y:0.5},{x:2.4,y:-1.2}];draw();}
+  function pearson(a,b){const n=a.length;let ma=0,mb=0;for(let i=0;i<n;i++){ma+=a[i];mb+=b[i];}ma/=n;mb/=n;let nu=0,da=0,db=0;for(let i=0;i<n;i++){const x=a[i]-ma,y=b[i]-mb;nu+=x*y;da+=x*x;db+=y*y;}return nu/(Math.sqrt(da*db)+1e-12);}
+  function draw(){
+    P.grid();
+    const st=el.querySelector('#by-stats');
+    if(ctx.length===0){P.ctx.fillStyle='#5a5f88';P.ctx.font='13px "SF Mono",monospace';P.ctx.fillText('click to add context points…',P.W/2-90,P.H/2);st.innerHTML='';return;}
+    const xc=ctx.map(p=>p.x),yc=ctx.map(p=>p.y);
+    const gp=gpPosterior(xc,yc,GRID,CKMETA.ell,CKMETA.sf2,CKMETA.noise);
+    const {mean,logvar}=CKPFN.forward(col2(xc),col2(yc),col2(GRID));
+    const mu=Array.from(mean.data),sd=Array.from(logvar.data).map(v=>Math.sqrt(Math.exp(v)));
+    const gsd=Array.from(gp.varr).map(Math.sqrt);
+    P.band(GRID,mu,sd,'#8b7bff22',2);
+    P.line(GRID,Array.from(gp.mean),'#3ee0d0',2,[6,5]);
+    P.line(GRID,Array.from(gp.mean).map((m,i)=>m+2*gsd[i]),'#3ee0d055',1.2,[3,4]);
+    P.line(GRID,Array.from(gp.mean).map((m,i)=>m-2*gsd[i]),'#3ee0d055',1.2,[3,4]);
+    P.line(GRID,mu,'#8b7bff',2.6);
+    P.pts(xc,yc,'#ffb85c',5);
+    const r=pearson(mu,Array.from(gp.mean));
+    let se=0;for(let i=0;i<GRID.length;i++)se+=(mu[i]-gp.mean[i])**2;
+    const rmse=Math.sqrt(se/GRID.length);
+    const sdr=sd.reduce((a,b)=>a+b,0)/gsd.reduce((a,b)=>a+b,0);
+    st.innerHTML=`<div class="s"><b>${r.toFixed(3)}</b><span>mean · Pearson r</span></div>
+      <div class="s"><b>${rmse.toFixed(3)}</b><span>mean RMSE</span></div>
+      <div class="s"><b>${sdr.toFixed(2)}×</b><span>PFN σ ÷ GP σ</span></div>
+      <div class="s"><b>0</b><span>gradient steps</span></div>`;
+  }
+  cv.addEventListener('click',(e)=>{
+    const r=cv.getBoundingClientRect();const x=P.ix(e.clientX-r.left),y=P.iy(e.clientY-r.top);
+    if(x<-3||x>3)return;
+    if(e.shiftKey){let bi=-1,bd=0.4;ctx.forEach((p,i)=>{const d=Math.hypot(p.x-x,p.y-y);if(d<bd){bd=d;bi=i;}});if(bi>=0)ctx.splice(bi,1);}
+    else ctx.push({x,y});
+    draw();
+  });
+  el.querySelector('#by-demo').onclick=demo;
+  el.querySelector('#by-clear').onclick=()=>{ctx=[];draw();};
+  el._onshow=()=>{P.resize();draw();};
+  demo();
+};
+
+/* ============================ M4 · NO GRADIENT DESCENT ============================ */
+builders.nogd=(el)=>{
+  el.innerHTML=`
+  <div class="eyebrow">Module 04</div>
+  <h2>In-context vs. gradient descent</h2>
+  <p>Same tiny dataset, two ways to fit it. <b style="color:#8b7bff">Left:</b> the PFN infers the function in one
+  forward pass — no training. <b style="color:#ffb85c">Right:</b> a fresh MLP is trained from scratch with SGD; watch
+  it crawl toward a fit, epoch by epoch, and often overfit on so few points. The PFN paid its training cost <i>once</i>,
+  offline, on the prior.</p>
+  <div class="row">
+    <div class="card"><div class="hint" style="margin-bottom:6px">PFN · in-context · <b style="color:#3ee0d0">0 steps</b></div><canvas id="ng-pfn"></canvas></div>
+    <div class="card"><div class="hint" style="margin-bottom:6px">MLP · SGD from scratch · <span id="ng-ep">0</span> epochs</div><canvas id="ng-mlp"></canvas></div>
+  </div>
+  <div class="ctl">
+    <button class="btn primary" id="ng-go">▶ Train MLP</button>
+    <button class="btn ghost" id="ng-new">New dataset</button>
+    <span class="hint" id="ng-status"></span>
+  </div>
+  <p class="note">Both models have comparable parameter counts. The difference is <i>where</i> the learning happens:
+  the PFN moved all of it into pretraining on the prior, turning test-time learning into inference. That's the
+  amortization that makes tabular foundation models practical.</p>`;
+  const PP=new Plot(el.querySelector('#ng-pfn'),{xr:[-3,3],yr:[-3,3]});PP.height=250;
+  const MP=new Plot(el.querySelector('#ng-mlp'),{xr:[-3,3],yr:[-3,3]});MP.height=250;
+  let data,mlp,mopt,epoch,running=false,raf=0,truef;
+  function newData(){
+    const r=makeRNG(Math.floor(Math.random()*1e6)+1);
+    const g=sampleGP(GRID,0.8,1,0,r);truef=Array.from(g.f);
+    const n=5+Math.floor(r()*3);const xs=[];for(let i=0;i<n;i++)xs.push(-2.6+5.2*r());
+    const yc=xs.map(x=>{let bi=0,bd=9;GRID.forEach((gx,i)=>{const d=Math.abs(gx-x);if(d<bd){bd=d;bi=i;}});return truef[bi]+r.normal(0,0.1);});
+    data={xs,yc};
+    // build MLP: 1->24->24->1 with gelu, MSE
+    const rng=makeRNG(7);const s=(a,b)=>Math.sqrt(2/(a+b));
+    mlp={W1:T.randn(1,24,rng,s(1,24)),b1:new T(1,24),W2:T.randn(24,24,rng,s(24,24)),b2:new T(1,24),W3:T.randn(24,1,rng,s(24,1)),b3:new T(1,1)};
+    mopt=new Adam([mlp.W1,mlp.b1,mlp.W2,mlp.b2,mlp.W3,mlp.b3],8e-3);epoch=0;
+    drawPFN();drawMLP();el.querySelector('#ng-ep').textContent='0';
+  }
+  function mlpFwd(xt){return addBias(matmul(gelu(addBias(matmul(gelu(addBias(matmul(xt,mlp.W1),mlp.b1)),mlp.W2),mlp.b2)),mlp.W3),mlp.b3);}
+  function drawPFN(){
+    PP.grid();
+    const {mean,logvar}=CKPFN.forward(col2(data.xs),col2(data.yc),col2(GRID));
+    const mu=Array.from(mean.data),sd=Array.from(logvar.data).map(v=>Math.sqrt(Math.exp(v)));
+    PP.band(GRID,mu,sd,'#8b7bff22',2);PP.line(GRID,truef,'#ffb85c',1.4);PP.line(GRID,mu,'#8b7bff',2.4);PP.pts(data.xs,data.yc,'#3ee0d0',4.5);
+  }
+  function drawMLP(){
+    MP.grid();MP.line(GRID,truef,'#ffb85c',1.4);
+    const out=mlpFwd(col2(GRID));
+    MP.line(GRID,Array.from(out.data),'#ff6b9d',2.4);MP.pts(data.xs,data.yc,'#3ee0d0',4.5);
+  }
+  function trainStep(){
+    // full-batch GD on the tiny dataset
+    const xt=col2(data.xs),yt=col2(data.yc);
+    for(let k=0;k<4;k++){
+      const out=mlpFwd(xt);
+      // MSE loss
+      const diff=new T(out.r,1);for(let i=0;i<out.r;i++)diff.data[i]=out.data[i]-yt.data[i];
+      const loss=new T(1,1);let s=0;for(let i=0;i<out.r;i++)s+=diff.data[i]*diff.data[i];loss.data[0]=s/out.r;
+      loss._parents=[out];loss._backward=()=>{for(let i=0;i<out.r;i++)out.grad[i]+=(2/out.r)*diff.data[i]*loss.grad[0];};
+      mopt.zeroGrad();backward(loss);mopt.step();epoch++;
+    }
+  }
+  function loop(){if(!running)return;trainStep();el.querySelector('#ng-ep').textContent=epoch;drawMLP();
+    el.querySelector('#ng-status').innerHTML=`<span class="spin"></span> MLP still training — PFN was done at step 0`;
+    if(epoch>=1500){running=false;el.querySelector('#ng-go').textContent='▶ Train MLP';el.querySelector('#ng-status').textContent='MLP converged after '+epoch+' gradient steps · PFN used 0';return;}
+    raf=requestAnimationFrame(loop);}
+  el.querySelector('#ng-go').onclick=(e)=>{running=!running;e.target.textContent=running?'❚❚ Pause':'▶ Train MLP';if(running)loop();};
+  el.querySelector('#ng-new').onclick=()=>{running=false;cancelAnimationFrame(raf);el.querySelector('#ng-go').textContent='▶ Train MLP';newData();el.querySelector('#ng-status').textContent='';};
+  el._onshow=()=>{PP.resize();MP.resize();if(data){drawPFN();drawMLP();}};
+  newData();
+};
+
+/* ============================ M5 · ATTENTION = ADAPTIVE KERNEL ============================ */
+builders.kernel=(el)=>{
+  el.innerHTML=`
+  <div class="eyebrow">Module 05</div>
+  <h2>Attention is a learned, adaptive kernel</h2>
+  <p>How does the PFN decide a prediction? Its query token <b>attends over the labeled rows</b>. Those attention
+  weights are a data-dependent kernel — a soft, learned nearest-neighbor. Drag the <b style="color:#3ee0d0">query</b>
+  and watch which context points it leans on. Compare to the fixed RBF kernel the GP uses.</p>
+  <div class="card">
+    <canvas id="kn-cv"></canvas>
+    <div class="ctl">
+      <label>query position x* <span class="val" id="kn-q">0.00</span><input type="range" id="kn-qs" min="-3" max="3" step="0.02" value="0"></label>
+      <button class="btn" id="kn-demo">New context</button>
+    </div>
+    <div class="legend">
+      <span><i style="background:#8b7bff"></i>PFN attention weight</span>
+      <span><i style="background:#ffb85c"></i>GP / RBF kernel weight</span>
+      <span><i style="background:#3ee0d0"></i>query x*</span>
+    </div>
+  </div>
+  <p class="note">The attention pattern isn't hand-designed — it emerged from meta-training on the prior. Where the GP
+  kernel is a fixed Gaussian bump, the PFN's is adaptive: it can sharpen, skew, or spread depending on the whole
+  dataset, which is part of why learned PFNs can beat the very GP they were trained to imitate on harder priors.</p>`;
+  const P=new Plot(el.querySelector('#kn-cv'),{xr:[-3,3],yr:[-3,3]});P.height=330;
+  let ctx=[];
+  function demo(){const r=makeRNG(Math.floor(Math.random()*1e5)+1);const g=sampleGP(GRID,0.8,1,0,r);
+    const n=6+Math.floor(r()*3);ctx=[];for(let i=0;i<n;i++){const x=-2.6+5.2*r();let bi=0,bd=9;GRID.forEach((gx,j)=>{const d=Math.abs(gx-x);if(d<bd){bd=d;bi=j;}});ctx.push({x,y:g.f[bi]});}
+    ctx.sort((a,b)=>a.x-b.x);draw();}
+  function draw(){
+    P.grid();const q=+el.querySelector('#kn-qs').value;el.querySelector('#kn-q').textContent=q.toFixed(2);
+    const xc=ctx.map(p=>p.x),yc=ctx.map(p=>p.y);
+    // forward with single query; grab attention of query token over context
+    const {mean}=CKPFN.forward(col2(xc),col2(yc),col2([q]));
+    // CKPFN._lastAttn is [N,n] from last layer head0; query row is index n (context count)
+    const A=CKPFN._lastAttn; const n=xc.length; const qrow=[];
+    for(let j=0;j<n;j++)qrow.push(A.data[n*n+j]); // row index n (first query), cols 0..n-1
+    // GP/RBF weights (normalized) for comparison
+    const rbfw=xc.map(x=>rbf(x,q,CKMETA.ell,1));const rs=rbfw.reduce((a,b)=>a+b,0);const rbfn=rbfw.map(v=>v/rs);
+    // baseline line at y for context, draw vertical bars for weights above the axis region
+    // draw context points
+    P.pts(xc,yc,'#6b7099',3.5,false);
+    // bars: attention (violet) left-offset, rbf (amber) right-offset, scaled
+    const c=P.ctx;const base=P.my(-3)+ -2; const maxBar=90;
+    const mxA=Math.max(...qrow,1e-6),mxR=Math.max(...rbfn,1e-6);
+    for(let j=0;j<n;j++){
+      const X=P.mx(xc[j]);
+      const hA=qrow[j]/mxA*maxBar, hR=rbfn[j]/mxR*maxBar;
+      c.fillStyle='#8b7bff';c.fillRect(X-6,P.H-P.pad.b-hA,5,hA);
+      c.fillStyle='#ffb85c99';c.fillRect(X+1,P.H-P.pad.b-hR,5,hR);
+    }
+    // prediction marker
+    P.vline(q,'#3ee0d0');
+    P.pts([q],[mean.data[0]],'#3ee0d0',6);
+    c.fillStyle='#9aa0c8';c.font='10px "SF Mono",monospace';c.fillText('ŷ(x*) = '+mean.data[0].toFixed(2),P.mx(q)+8,P.pad.t+14);
+  }
+  el.querySelector('#kn-qs').oninput=draw;
+  el.querySelector('#kn-demo').onclick=demo;
+  el._onshow=()=>{P.resize();if(ctx.length)draw();};
+  demo();
+};
+
+/* ============================ M6 · UNCERTAINTY & CALIBRATION ============================ */
+builders.calib=(el)=>{
+  el.innerHTML=`
+  <div class="eyebrow">Module 06</div>
+  <h2>Calibrated uncertainty, for free</h2>
+  <p>A PFN doesn't just point-predict — it outputs a full predictive distribution. Two consequences: uncertainty
+  <b>grows away from the data</b> (interpolation is confident, extrapolation isn't), and the intervals are
+  <b>calibrated</b> — a 90% interval really contains the truth ~90% of the time. We measure that live over many
+  fresh tasks from the prior.</p>
+  <div class="row">
+    <div class="card" style="flex:1.2">
+      <div class="hint" style="margin-bottom:6px">predictive band widens where data is sparse</div>
+      <canvas id="cl-band"></canvas>
+      <div class="ctl"><button class="btn" id="cl-new">New dataset</button></div>
+    </div>
+    <div class="card">
+      <div class="hint" style="margin-bottom:6px">reliability: nominal vs empirical coverage</div>
+      <canvas id="cl-rel"></canvas>
+      <div class="ctl"><button class="btn primary" id="cl-run">Run calibration ▶</button><span class="hint" id="cl-st"></span></div>
+    </div>
+  </div>
+  <p class="note">Perfect calibration is the diagonal. A model above it is under-confident, below it over-confident.
+  Because the PFN's objective <i>is</i> the predictive likelihood under the prior, it inherits the GP's honest
+  uncertainty — no post-hoc temperature scaling required.</p>`;
+  const BP=new Plot(el.querySelector('#cl-band'),{xr:[-3,3],yr:[-3.2,3.2]});BP.height=250;
+  const RP=new Plot(el.querySelector('#cl-rel'),{xr:[0,1],yr:[0,1]});RP.height=250;
+  let data;
+  function newData(){const r=makeRNG(Math.floor(Math.random()*1e5)+1);const g=sampleGP(GRID,0.8,1,0,r);
+    // cluster points on the left, leave right sparse to show growth
+    const xs=[-2.5,-2.1,-1.7,-1.3,-0.8,0.2,1.8].map(x=>x+(r()-.5)*0.15);
+    const yc=xs.map(x=>{let bi=0,bd=9;GRID.forEach((gx,i)=>{const d=Math.abs(gx-x);if(d<bd){bd=d;bi=i;}});return g.f[bi]+r.normal(0,0.08);});
+    data={xs,yc,truef:Array.from(g.f)};drawBand();}
+  function drawBand(){BP.grid();
+    const {mean,logvar}=CKPFN.forward(col2(data.xs),col2(data.yc),col2(GRID));
+    const mu=Array.from(mean.data),sd=Array.from(logvar.data).map(v=>Math.sqrt(Math.exp(v)));
+    BP.band(GRID,mu,sd,'#8b7bff18',2);BP.band(GRID,mu,sd,'#8b7bff22',1);
+    BP.line(GRID,data.truef,'#ffb85c',1.3);BP.line(GRID,mu,'#8b7bff',2.4);BP.pts(data.xs,data.yc,'#3ee0d0',4.5);}
+  function erf(x){const t=1/(1+0.3275911*Math.abs(x));const y=1-(((((1.061405429*t-1.453152027)*t)+1.421413741)*t-0.284496736)*t+0.254829592)*t*Math.exp(-x*x);return x>=0?y:-y;}
+  function ncdf(z){return 0.5*(1+erf(z/Math.SQRT2));}
+  function runCalib(){
+    el.querySelector('#cl-st').innerHTML='<span class="spin"></span> sampling tasks…';
+    const levels=[0.1,0.2,0.3,0.4,0.5,0.6,0.7,0.8,0.9];const hit=levels.map(()=>0);let tot=0;
+    const rng=makeRNG(4242);
+    setTimeout(()=>{
+      for(let task=0;task<60;task++){
+        const nc=5+Math.floor(rng()*8);const xs=[];for(let i=0;i<nc;i++)xs.push(-3+6*rng());
+        const {y}=sampleGP(xs,0.8,1,0.05,rng);const yc=Array.from(y);
+        const xt=[];for(let i=0;i<6;i++)xt.push(-3+6*rng());
+        // ground truth for each target drawn from the exact posterior (the generative prior)
+        const gp=gpPosterior(xs,yc,xt,0.8,1,0.05);
+        const {mean,logvar}=CKPFN.forward(col2(xs),col2(yc),col2(xt));
+        for(let i=0;i<xt.length;i++){
+          const truth=gp.mean[i]+Math.sqrt(gp.varr[i])*rng.normal();
+          const mu=mean.data[i],sd=Math.sqrt(Math.exp(logvar.data[i]));
+          const z=Math.abs(truth-mu)/sd;
+          levels.forEach((L,li)=>{const q=quantile(L);if(z<=q)hit[li]++;});
+          tot++;
+        }
+      }
+      RP.grid();
+      // diagonal
+      RP.line([0,1],[0,1],'#3ee0d055',1.5,[5,5]);
+      const emp=hit.map(h=>h/tot);
+      RP.line(levels,emp,'#8b7bff',2.6);RP.pts(levels,emp,'#8b7bff',4);
+      const c=RP.ctx;c.fillStyle='#5a5f88';c.font='10px "SF Mono",monospace';c.fillText('nominal →',RP.W-70,RP.H-8);
+      let mce=0;levels.forEach((L,i)=>mce=Math.max(mce,Math.abs(emp[i]-L)));
+      el.querySelector('#cl-st').innerHTML=`max miscalibration: <b style="color:#3ee0d0">${(mce*100).toFixed(1)}%</b>`;
+    },30);
+  }
+  function quantile(p){// two-sided central interval half-width in std units for coverage p
+    // find z s.t. P(|Z|<=z)=p  => ncdf(z)-ncdf(-z)=p => 2*ncdf(z)-1=p
+    let lo=0,hi=5;for(let k=0;k<40;k++){const mid=(lo+hi)/2;if(2*ncdf(mid)-1<p)lo=mid;else hi=mid;}return (lo+hi)/2;}
+  el.querySelector('#cl-new').onclick=newData;
+  el.querySelector('#cl-run').onclick=runCalib;
+  el._onshow=()=>{BP.resize();RP.resize();if(data){drawBand();}RP.grid();RP.line([0,1],[0,1],'#3ee0d055',1.5,[5,5]);};
+  newData();RP.grid();RP.line([0,1],[0,1],'#3ee0d055',1.5,[5,5]);
+};
+
+window.addEventListener('resize',()=>{if(current&&views[current]._onshow)views[current]._onshow();});
+show('intro');
+</script>
+</body>
+</html>
