@@ -1,0 +1,811 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>RoPELab — Rotary Position Embeddings &amp; Long-Context Extrapolation Laboratory</title>
+<meta name="description" content="Interactive laboratory for Rotary Position Embeddings (RoPE): real rotations, real attention decay, the extrapolation cliff, and how Position Interpolation, NTK-aware scaling and YaRN extend context — all computed live in your browser." />
+<meta property="og:title" content="RoPELab — Rotary Position Embeddings & Long-Context Extrapolation Laboratory" />
+<meta property="og:description" content="See why LLMs break past their training length — and how PI, NTK-aware scaling and YaRN fix it. Real math, live in the browser." />
+<meta property="og:type" content="website" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='46' fill='%230b0f1a'/%3E%3Ccircle cx='50' cy='50' r='30' fill='none' stroke='%235eead4' stroke-width='4'/%3E%3Cline x1='50' y1='50' x2='74' y2='32' stroke='%23f472b6' stroke-width='5' stroke-linecap='round'/%3E%3Ccircle cx='74' cy='32' r='6' fill='%23f472b6'/%3E%3C/svg%3E" />
+<style>
+:root{
+  --bg:#070a12; --panel:#0e131f; --panel2:#131a29; --ink:#e6ebf5; --muted:#8b98b3;
+  --line:#1e2740; --teal:#5eead4; --pink:#f472b6; --amber:#fbbf24; --violet:#a78bfa;
+  --blue:#60a5fa; --green:#34d399; --red:#fb7185; --mono:'JetBrains Mono',ui-monospace,'SF Mono',Menlo,Consolas,monospace;
+  --sans:'Inter',system-ui,-apple-system,Segoe UI,Roboto,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{background:radial-gradient(1200px 700px at 78% -8%,#12203a 0%,rgba(18,32,58,0) 55%),var(--bg);color:var(--ink);font-family:var(--sans);line-height:1.5;-webkit-font-smoothing:antialiased}
+a{color:var(--teal)}
+h1,h2,h3{line-height:1.15;margin:0}
+.wrap{max-width:1160px;margin:0 auto;padding:0 20px}
+.mono{font-family:var(--mono)}
+.small{font-size:12.5px;color:var(--muted)}
+
+/* ---- header ---- */
+header{border-bottom:1px solid var(--line);position:sticky;top:0;z-index:40;background:rgba(7,10,18,.86);backdrop-filter:blur(12px)}
+.hd{display:flex;align-items:center;gap:14px;padding:12px 0}
+.logo{width:34px;height:34px;flex:0 0 auto}
+.brand{font-weight:750;letter-spacing:.2px;font-size:16px}
+.brand span{color:var(--teal)}
+.tag{color:var(--muted);font-size:12px;margin-left:2px}
+nav.tabs{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto}
+nav.tabs button{background:transparent;border:1px solid transparent;color:var(--muted);font-family:var(--sans);font-size:12.5px;font-weight:600;padding:7px 11px;border-radius:9px;cursor:pointer;transition:.15s}
+nav.tabs button:hover{color:var(--ink);background:var(--panel)}
+nav.tabs button.active{color:var(--bg);background:var(--teal);border-color:var(--teal)}
+
+/* ---- hero ---- */
+.hero{padding:52px 0 30px}
+.hero h1{font-size:clamp(30px,5.2vw,52px);font-weight:800;letter-spacing:-.5px}
+.hero h1 .g{background:linear-gradient(92deg,var(--teal),var(--violet) 60%,var(--pink));-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero p.lead{font-size:17px;color:#c4cde0;max-width:760px;margin:18px 0 0}
+.pills{display:flex;flex-wrap:wrap;gap:8px;margin-top:22px}
+.pill{font-size:12px;color:var(--muted);border:1px solid var(--line);background:var(--panel);padding:6px 11px;border-radius:999px}
+.pill b{color:var(--teal);font-weight:700}
+.cta{display:flex;gap:12px;flex-wrap:wrap;margin-top:26px}
+.btn{font-family:var(--sans);font-weight:650;font-size:14px;border-radius:11px;padding:11px 18px;cursor:pointer;border:1px solid var(--line);background:var(--panel);color:var(--ink);transition:.15s}
+.btn:hover{border-color:var(--teal);transform:translateY(-1px)}
+.btn.primary{background:linear-gradient(92deg,var(--teal),var(--violet));color:#06121a;border-color:transparent}
+
+/* ---- section / panels ---- */
+section.view{display:none;padding:34px 0 70px;animation:fade .35s ease}
+section.view.active{display:block}
+@keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.eyebrow{font-family:var(--mono);font-size:12px;letter-spacing:2px;text-transform:uppercase;color:var(--teal);font-weight:600}
+.h-sec{font-size:clamp(24px,3.6vw,34px);font-weight:800;letter-spacing:-.3px;margin:8px 0 10px}
+.intro{color:#c0cade;max-width:820px;font-size:15.5px}
+.grid{display:grid;gap:18px}
+.card{background:linear-gradient(180deg,var(--panel),var(--panel2));border:1px solid var(--line);border-radius:16px;padding:18px}
+.card h3{font-size:15px;font-weight:700;margin-bottom:10px;display:flex;align-items:center;gap:8px}
+.dot{width:9px;height:9px;border-radius:50%;display:inline-block}
+canvas{display:block;width:100%;border-radius:10px;background:#060912;touch-action:none}
+.ctrls{display:grid;gap:14px;margin-top:4px}
+.ctrl{display:grid;gap:5px}
+.ctrl .row{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.ctrl label{font-size:12.5px;color:var(--muted);font-weight:600}
+.ctrl .val{font-family:var(--mono);font-size:12.5px;color:var(--teal)}
+input[type=range]{-webkit-appearance:none;appearance:none;height:5px;border-radius:5px;background:var(--line);outline:none;width:100%}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:16px;height:16px;border-radius:50%;background:var(--teal);cursor:pointer;border:2px solid #06121a;box-shadow:0 0 0 1px var(--teal)}
+input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;background:var(--teal);cursor:pointer;border:2px solid #06121a}
+select,input[type=number]{background:var(--panel2);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:7px 9px;font-family:var(--mono);font-size:12.5px}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.seg button{flex:1;min-width:64px;background:var(--panel2);border:1px solid var(--line);color:var(--muted);font-family:var(--sans);font-weight:600;font-size:12.5px;padding:8px 6px;border-radius:9px;cursor:pointer;transition:.15s}
+.seg button:hover{color:var(--ink)}
+.seg button.on{background:var(--teal);border-color:var(--teal);color:#06121a}
+.stat{display:flex;flex-direction:column;gap:2px}
+.stat .k{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.6px}
+.stat .v{font-family:var(--mono);font-size:20px;font-weight:600}
+.legend{display:flex;flex-wrap:wrap;gap:14px;margin-top:10px;font-size:12px;color:var(--muted)}
+.legend span{display:flex;align-items:center;gap:6px}
+.note{font-size:13px;color:#aab6ce;border-left:2px solid var(--teal);padding:6px 0 6px 12px;margin-top:12px;background:linear-gradient(90deg,rgba(94,234,212,.06),transparent)}
+.kbd{font-family:var(--mono);font-size:11.5px;background:var(--panel2);border:1px solid var(--line);border-radius:5px;padding:1px 6px}
+table.eq{width:100%;border-collapse:collapse;font-size:13px;margin-top:6px}
+table.eq td{padding:5px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+table.eq td:first-child{color:var(--muted);white-space:nowrap;font-family:var(--mono);font-size:12px}
+.verdict{border-radius:12px;padding:12px 14px;font-size:13.5px;margin-top:12px;border:1px solid var(--line)}
+.verdict b{color:var(--ink)}
+.good{background:rgba(52,211,153,.08);border-color:rgba(52,211,153,.35)}
+.bad{background:rgba(251,113,133,.08);border-color:rgba(251,113,133,.35)}
+.warn{background:rgba(251,191,36,.08);border-color:rgba(251,191,36,.32)}
+footer{border-top:1px solid var(--line);padding:34px 0;color:var(--muted);font-size:13px}
+footer a{color:var(--teal);text-decoration:none}
+.cols-2{grid-template-columns:1.15fr .85fr}
+.cols-2b{grid-template-columns:.85fr 1.15fr}
+@media(max-width:860px){.cols-2,.cols-2b{grid-template-columns:1fr}nav.tabs{display:none}.menuBtn{display:inline-flex!important}}
+.menuBtn{display:none;margin-left:auto;background:var(--panel);border:1px solid var(--line);color:var(--ink);border-radius:9px;padding:8px 11px;font-size:13px;cursor:pointer}
+.mnav{display:none;flex-wrap:wrap;gap:6px;padding:0 0 12px}
+.mnav.open{display:flex}
+.mnav button{background:var(--panel);border:1px solid var(--line);color:var(--muted);font-size:12.5px;font-weight:600;padding:7px 10px;border-radius:8px;cursor:pointer}
+.mnav button.active{background:var(--teal);color:#06121a;border-color:var(--teal)}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0 0}
+.chip{font-size:12px;color:var(--muted);border:1px solid var(--line);border-radius:8px;padding:6px 10px;background:var(--panel2);cursor:pointer}
+.chip:hover{color:var(--ink);border-color:var(--teal)}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <div class="hd">
+      <svg class="logo" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46" fill="#0b0f1a"/><circle cx="50" cy="50" r="30" fill="none" stroke="#5eead4" stroke-width="4"/><line x1="50" y1="50" x2="74" y2="32" stroke="#f472b6" stroke-width="5" stroke-linecap="round"/><circle cx="74" cy="32" r="6" fill="#f472b6"/></svg>
+      <div>
+        <div class="brand">RoPE<span>Lab</span></div>
+        <div class="tag mono">rotary embeddings · long-context extrapolation</div>
+      </div>
+      <nav class="tabs" id="tabs"></nav>
+      <button class="menuBtn" id="menuBtn">Menu ▾</button>
+    </div>
+    <div class="mnav" id="mnav"></div>
+  </div>
+</header>
+
+<main class="wrap" id="main"></main>
+
+<footer>
+  <div class="wrap" style="display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;align-items:center">
+    <div>Built <span class="mono">2026-07-26</span> · a Daily Webapp · MIT licensed · every number computed live in your browser.</div>
+    <div>RoPE (Su et al. 2021) · Position Interpolation (Chen 2023) · NTK-aware (bloc97) · YaRN (Peng 2023)</div>
+  </div>
+</footer>
+
+<script>
+"use strict";
+/* ============================================================
+   RoPELab — real RoPE math, live in the browser.
+   No external data, no fetch. All numbers computed on demand.
+   ============================================================ */
+
+/* ---------- core RoPE math ---------- */
+// inverse frequencies for a head dimension d and base theta.
+function invFreqs(dim, base){
+  const half = dim>>1, f = new Float64Array(half);
+  for(let i=0;i<half;i++) f[i] = Math.pow(base, -(2*i)/dim);
+  return f;
+}
+// rotate a vector v (length dim) by position m using freqs -> new vector
+function ropeRotate(v, m, freqs){
+  const out = new Float64Array(v.length), half = freqs.length;
+  for(let i=0;i<half;i++){
+    const a = m*freqs[i], c=Math.cos(a), s=Math.sin(a);
+    const x=v[2*i], y=v[2*i+1];
+    out[2*i]   = x*c - y*s;
+    out[2*i+1] = x*s + y*c;
+  }
+  return out;
+}
+// attention logit between query at pos m and key at pos n (pre-softmax dot product)
+// with per-dim inverse frequencies. Depends only on (m-n) for RoPE.
+function ropeScore(q, k, m, n, freqs){
+  let dot=0; const half=freqs.length;
+  for(let i=0;i<half;i++){
+    const ang=(m-n)*freqs[i], c=Math.cos(ang), s=Math.sin(ang);
+    const qx=q[2*i], qy=q[2*i+1], kx=k[2*i], ky=k[2*i+1];
+    // <R_m q_i , R_n k_i> = q_i^T R(m-n) k_i
+    dot += qx*(kx*c - ky*s) + qy*(kx*s + ky*c);
+  }
+  return dot;
+}
+// seeded RNG so plots are stable & reproducible
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function gauss(rng){let u=0,v=0;while(!u)u=rng();while(!v)v=rng();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+function randVec(dim,rng){const v=new Float64Array(dim);for(let i=0;i<dim;i++)v[i]=gauss(rng);return v;}
+
+/* ---------- context-extension frequency remaps ----------
+   Each returns an "effective frequency" array used at inference for a target
+   scale factor s = L_target / L_train, given original freqs at training. */
+function extendFreqs(method, baseFreqs, dim, base, s, opts){
+  const half=baseFreqs.length, out=new Float64Array(half);
+  opts=opts||{};
+  if(method==='none' || s<=1){ out.set(baseFreqs); return out; }
+  if(method==='pi'){ // Position Interpolation: scale every angle by 1/s
+    for(let i=0;i<half;i++) out[i]=baseFreqs[i]/s;
+    return out;
+  }
+  if(method==='ntk'){ // NTK-aware: increase base so high-freq barely change, low-freq stretch
+    const nb = base*Math.pow(s, dim/(dim-2));
+    return invFreqs(dim, nb);
+  }
+  if(method==='yarn'){ // NTK-by-parts with a ramp between low/high frequency bands
+    const aFac=opts.alpha??1, bFac=opts.beta??32;
+    // wavelength (in tokens) of dim i = 2*pi / freq
+    const low = dim/(2*Math.log(base)); // not used directly; use ramp on ratio r
+    for(let i=0;i<half;i++){
+      const wavelen = 2*Math.PI/baseFreqs[i];
+      // r = context_train / wavelength ; interpolate where wavelength ~ context
+      const ratio = (opts.ctxTrain||2048)/wavelen;
+      let ramp; // 0 => keep high freq (extrapolate), 1 => fully interpolate
+      if(ratio > bFac) ramp=0;        // wavelength much shorter than context -> keep
+      else if(ratio < aFac) ramp=1;   // wavelength longer than context -> interpolate
+      else ramp = (bFac-ratio)/(bFac-aFac);
+      const interp = baseFreqs[i]/s, extrap = baseFreqs[i];
+      out[i] = ramp*interp + (1-ramp)*extrap;
+    }
+    return out;
+  }
+  out.set(baseFreqs); return out;
+}
+// YaRN attention temperature (softmax scaling): logits *= 1/t
+function yarnTemp(s){ return s<=1?1:(0.1*Math.log(s)+1); }
+
+/* ---------- small canvas helpers ---------- */
+function dpiFit(cv, hCss){
+  const dpr=Math.min(2,window.devicePixelRatio||1);
+  const w=cv.clientWidth||cv.parentElement.clientWidth;
+  cv.width=Math.round(w*dpr); cv.height=Math.round(hCss*dpr);
+  cv.style.height=hCss+'px';
+  const ctx=cv.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0);
+  return {ctx,w,h:hCss};
+}
+const COL={teal:'#5eead4',pink:'#f472b6',amber:'#fbbf24',violet:'#a78bfa',blue:'#60a5fa',green:'#34d399',red:'#fb7185',grid:'#182238',ink:'#c9d3e8',mut:'#6b7690'};
+function axes(ctx,w,h,pad,opt){
+  opt=opt||{};
+  ctx.clearRect(0,0,w,h);
+  ctx.strokeStyle=COL.grid;ctx.lineWidth=1;ctx.fillStyle=COL.mut;ctx.font='11px '+ 'ui-monospace,monospace';
+  const gx=opt.gx||6, gy=opt.gy||4;
+  for(let i=0;i<=gx;i++){const x=pad.l+(w-pad.l-pad.r)*i/gx;ctx.beginPath();ctx.moveTo(x,pad.t);ctx.lineTo(x,h-pad.b);ctx.globalAlpha=.5;ctx.stroke();ctx.globalAlpha=1;}
+  for(let i=0;i<=gy;i++){const y=pad.t+(h-pad.t-pad.b)*i/gy;ctx.beginPath();ctx.moveTo(pad.l,y);ctx.lineTo(w-pad.r,y);ctx.globalAlpha=.5;ctx.stroke();ctx.globalAlpha=1;}
+}
+
+/* ============================================================
+   VIEW REGISTRY
+   ============================================================ */
+const VIEWS=[];
+function view(id,label,build){VIEWS.push({id,label,build});}
+
+/* ---------------- 0. OVERVIEW ---------------- */
+view('intro','Overview',(el)=>{
+  el.innerHTML=`
+  <div class="hero">
+    <div class="eyebrow">Rotary Position Embeddings · the 2026 long-context story</div>
+    <h1>Attention forgets <span class="g">where</span>. RoPE teaches it — until the context runs out.</h1>
+    <p class="lead">Self-attention is permutation-invariant: shuffle the tokens and the math is identical. <b>Rotary Position Embeddings</b> fix this by <i>rotating</i> each query and key by an angle proportional to its position — so a dot product silently encodes <i>relative</i> distance. It powers Llama, Mistral, Qwen, DeepSeek and nearly every open model. But rotate past the length a model was trained on and attention shatters. This lab shows exactly why — and how <b>Position Interpolation</b>, <b>NTK-aware scaling</b> and <b>YaRN</b> stretch a 2K model to 128K. Every curve here is computed from the real equations, live.</p>
+    <div class="pills">
+      <div class="pill"><b>0</b> external data · everything computed on the fly</div>
+      <div class="pill"><b>6</b> interactive modules</div>
+      <div class="pill"><b>real</b> rotations, dot products &amp; frequency remaps</div>
+    </div>
+    <div class="cta">
+      <button class="btn primary" data-go="rotation">Start with the rotation ▶</button>
+      <button class="btn" data-go="cliff">Jump to the extrapolation cliff</button>
+    </div>
+  </div>
+
+  <div class="grid cols-2" style="margin-top:8px">
+    <div class="card">
+      <h3><span class="dot" style="background:var(--teal)"></span> The one equation that runs everything</h3>
+      <table class="eq">
+        <tr><td>invΘ<sub>i</sub></td><td>= base<sup>−2i/d</sup>, &nbsp; i = 0 … d/2−1 &nbsp;— a spectrum of rotation speeds</td></tr>
+        <tr><td>rotate</td><td>pair (2i, 2i+1) of a vector at position <i>m</i> by angle <i>m·</i>Θ<sub>i</sub></td></tr>
+        <tr><td>q·k</td><td>= Σ<sub>i</sub> q<sub>i</sub><sup>T</sup> R(m−n) k<sub>i</sub> &nbsp;— depends only on relative distance <i>m−n</i></td></tr>
+      </table>
+      <div class="note">Because rotation matrices compose, R(m)<sup>T</sup>R(n)=R(n−m): absolute positions cancel and the attention logit becomes a pure function of the gap between two tokens. That is the whole trick.</div>
+    </div>
+    <div class="card">
+      <h3><span class="dot" style="background:var(--pink)"></span> Why this matters in July 2026</h3>
+      <p class="small" style="font-size:13.5px;color:#b7c2da">The frontier race is a memory race. Anthropic's Gated Linear Recurrences reported matching quality at 100k+ tokens with ~60% less memory; every lab is pushing context windows past a million. But most deployed transformers still use RoPE — and the cheapest way to a longer window isn't retraining, it's <b>remapping the rotations</b>. PI, NTK and YaRN are how a weekend fine-tune turns a 4K model into a 128K one. Understanding the frequency spectrum below is understanding the entire trade-off.</p>
+      <div class="chips">
+        <span class="chip" data-go="spectrum">Frequency spectrum →</span>
+        <span class="chip" data-go="extend">Extension lab →</span>
+        <span class="chip" data-go="compare">Side-by-side →</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid" style="grid-template-columns:repeat(3,1fr);margin-top:18px" id="tourCards"></div>
+  `;
+  el.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go));
+  const tour=[
+    ['rotation','Position = rotation','var(--teal)','Watch a query vector spin through position on every frequency band at once.'],
+    ['spectrum','The frequency comb','var(--violet)','base<sup>−2i/d</sup> — from wavelengths of a few tokens to hundreds of thousands.'],
+    ['decay','Relative &amp; the decay','var(--blue)','Real attention logits vs distance. RoPE, ALiBi and NoPE compared.'],
+    ['cliff','The extrapolation cliff','var(--red)','Push past the training length and high-frequency dims see unseen angles.'],
+    ['extend','PI · NTK · YaRN','var(--green)','Three remaps that stretch context — with their real trade-offs.'],
+    ['compare','Side-by-side','var(--amber)','Attention maps for every method at a length the model never saw.']
+  ];
+  const tc=el.querySelector('#tourCards');
+  tour.forEach(([id,t,c,d])=>{
+    const card=document.createElement('div');card.className='card';card.style.cursor='pointer';
+    card.innerHTML=`<h3><span class="dot" style="background:${c}"></span>${t}</h3><p class="small" style="font-size:13px">${d}</p>`;
+    card.onclick=()=>go(id);tc.appendChild(card);
+  });
+});
+</script>
+<script>
+/* ---------------- 1. THE ROTATION ---------------- */
+view('rotation','1 · Rotation',(el)=>{
+  el.innerHTML=`
+  <div class="eyebrow">Module 1</div>
+  <h2 class="h-sec">Position is rotation</h2>
+  <p class="intro">A query/key vector is split into 2-D pairs. Pair <span class="mono">i</span> is spun by angle <span class="mono">m·Θ<sub>i</sub></span> where <span class="mono">m</span> is the token's position. Low-index pairs spin fast (short wavelength, local detail); high-index pairs barely move (long wavelength, global position). Drag the position slider and watch the whole comb of dials turn at once.</p>
+  <div class="grid cols-2" style="margin-top:16px">
+    <div class="card">
+      <h3><span class="dot" style="background:var(--teal)"></span> The rotation dials — one per frequency band</h3>
+      <canvas id="rotCv" height="360"></canvas>
+      <div class="legend"><span><span class="dot" style="background:var(--teal)"></span>current angle m·Θ<sub>i</sub></span><span><span class="dot" style="background:var(--pink)"></span>tip trail (recent positions)</span><span><span class="dot" style="background:var(--mut)"></span>i = 0 (fast) → high i (slow)</span></div>
+    </div>
+    <div class="card">
+      <h3><span class="dot" style="background:var(--violet)"></span> Controls</h3>
+      <div class="ctrls">
+        <div class="ctrl"><div class="row"><label>Token position m</label><span class="val" id="rotMv"></span></div><input type="range" id="rotM" min="0" max="512" step="1" value="24"></div>
+        <div class="ctrl"><div class="row"><label>Head dimension d</label><span class="val" id="rotDv"></span></div><input type="range" id="rotD" min="8" max="64" step="8" value="32"></div>
+        <div class="ctrl"><div class="row"><label>Base θ (log₁₀)</label><span class="val" id="rotBv"></span></div><input type="range" id="rotB" min="3" max="7" step="0.1" value="4"></div>
+        <div class="ctrl"><div class="row"><label>Animate sweep</label><span class="val" id="rotAv">off</span></div><input type="range" id="rotA" min="0" max="1" step="1" value="0"></div>
+      </div>
+      <div class="note" id="rotNote"></div>
+      <table class="eq" style="margin-top:12px">
+        <tr><td>fastest Θ</td><td id="rotFast"></td></tr>
+        <tr><td>slowest Θ</td><td id="rotSlow"></td></tr>
+        <tr><td>slow wavelength</td><td id="rotWl"></td></tr>
+      </table>
+    </div>
+  </div>
+  <div class="note" style="margin-top:16px">Notice how the fast dials (top-left) have already wrapped around many times at m=24, while the slow dials on the bottom-right have barely nudged. A transformer reads position by reading <i>which combination</i> of dials point where — a rotary clock with d/2 hands running at exponentially spaced speeds.</div>`;
+
+  const cv=el.querySelector('#rotCv');
+  const S={m:24,d:32,base:1e4,anim:false,trail:[]};
+  const mEl=el.querySelector('#rotM'),dEl=el.querySelector('#rotD'),bEl=el.querySelector('#rotB'),aEl=el.querySelector('#rotA');
+  function readNote(){
+    const f=invFreqs(S.d,S.base);
+    el.querySelector('#rotFast').textContent=f[0].toExponential(3)+' rad/token';
+    el.querySelector('#rotSlow').textContent=f[f.length-1].toExponential(3)+' rad/token';
+    el.querySelector('#rotWl').textContent=(2*Math.PI/f[f.length-1]).toLocaleString(undefined,{maximumFractionDigits:0})+' tokens';
+    el.querySelector('#rotNote').innerHTML=`With d=${S.d} there are <b>${S.d/2}</b> frequency pairs. At m=${S.m} the fastest pair has swept <b>${(S.m*f[0]/(2*Math.PI)).toFixed(1)}</b> full turns; the slowest, <b>${(S.m*f[f.length-1]/(2*Math.PI)).toExponential(1)}</b>.`;
+  }
+  function draw(){
+    const {ctx,w,h}=dpiFit(cv,360);
+    ctx.clearRect(0,0,w,h);
+    const f=invFreqs(S.d,S.base), n=f.length;
+    const cols=Math.ceil(Math.sqrt(n*w/h)), rows=Math.ceil(n/cols);
+    const cw=w/cols, ch=h/rows, r=Math.min(cw,ch)*0.36;
+    for(let i=0;i<n;i++){
+      const cx=(i%cols)*cw+cw/2, cy=Math.floor(i/cols)*ch+ch/2;
+      ctx.beginPath();ctx.arc(cx,cy,r,0,2*Math.PI);ctx.strokeStyle=COL.grid;ctx.lineWidth=1;ctx.stroke();
+      // trail
+      const tcol=i/n; // 0 fast->1 slow
+      S.trail.forEach((tm,ti)=>{
+        const a=tm*f[i];const alpha=(ti+1)/S.trail.length*0.5;
+        ctx.globalAlpha=alpha;ctx.fillStyle=COL.pink;
+        ctx.beginPath();ctx.arc(cx+Math.cos(a)*r,cy-Math.sin(a)*r,1.6,0,2*Math.PI);ctx.fill();ctx.globalAlpha=1;
+      });
+      const ang=S.m*f[i];
+      const hue=`hsl(${170+tcol*90},70%,${62-tcol*8}%)`;
+      ctx.strokeStyle=hue;ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(cx,cy);ctx.lineTo(cx+Math.cos(ang)*r,cy-Math.sin(ang)*r);ctx.stroke();
+      ctx.fillStyle=hue;ctx.beginPath();ctx.arc(cx+Math.cos(ang)*r,cy-Math.sin(ang)*r,3,0,2*Math.PI);ctx.fill();
+      ctx.fillStyle=COL.mut;ctx.font='9px ui-monospace,monospace';ctx.textAlign='center';ctx.fillText('i'+i,cx,cy+r+11);
+    }
+  }
+  function update(){
+    S.m=+mEl.value;S.d=+dEl.value;S.base=Math.pow(10,+bEl.value);S.anim=+aEl.value===1;
+    el.querySelector('#rotMv').textContent=S.m;
+    el.querySelector('#rotDv').textContent=S.d;
+    el.querySelector('#rotBv').textContent=S.base.toExponential(1);
+    el.querySelector('#rotAv').textContent=S.anim?'on':'off';
+    S.trail.push(S.m);if(S.trail.length>18)S.trail.shift();
+    readNote();draw();
+  }
+  [mEl,dEl,bEl,aEl].forEach(x=>x.oninput=update);
+  let raf;
+  function loop(){if(S.anim){S.m=(S.m+1)%512;mEl.value=S.m;update();}raf=requestAnimationFrame(()=>setTimeout(loop,60));}
+  update();loop();
+  el._cleanup=()=>cancelAnimationFrame(raf);
+  window.addEventListener('resize',draw);
+});
+</script>
+<script>
+/* ---------------- 2. FREQUENCY SPECTRUM ---------------- */
+view('spectrum','2 · Spectrum',(el)=>{
+  el.innerHTML=`
+  <div class="eyebrow">Module 2</div>
+  <h2 class="h-sec">The frequency comb — <span class="mono">base<sup>−2i/d</sup></span></h2>
+  <p class="intro">Every design decision in long context lives in this one plot. The rotation speed of each dimension pair falls off geometrically, so <b>wavelengths</b> span from a couple of tokens (fast, local) to far beyond any context window (slow, effectively absolute position). Raising the <span class="mono">base</span> from 10⁴ to 10⁶ — as Llama-3 and friends do — pushes the slow tail out to hundreds of thousands of tokens, which is exactly what a long window needs.</p>
+  <div class="grid cols-2" style="margin-top:16px">
+    <div class="card">
+      <h3><span class="dot" style="background:var(--violet)"></span> Wavelength per dimension pair (log scale)</h3>
+      <canvas id="spCv" height="330"></canvas>
+      <div class="legend"><span><span class="dot" style="background:var(--teal)"></span>wavelength (tokens)</span><span><span class="dot" style="background:var(--amber)"></span>training context L</span><span><span class="dot" style="background:var(--red)"></span>dims with λ &gt; L (never complete a cycle)</span></div>
+    </div>
+    <div class="card">
+      <h3><span class="dot" style="background:var(--violet)"></span> Controls</h3>
+      <div class="ctrls">
+        <div class="ctrl"><div class="row"><label>Base θ</label><span class="val" id="spBv"></span></div><input type="range" id="spB" min="3" max="7" step="0.05" value="4"></div>
+        <div class="ctrl"><div class="row"><label>Head dimension d</label><span class="val" id="spDv"></span></div><input type="range" id="spD" min="16" max="128" step="8" value="128"></div>
+        <div class="ctrl"><div class="row"><label>Training context L</label><span class="val" id="spLv"></span></div><input type="range" id="spL" min="512" max="32768" step="512" value="4096"></div>
+      </div>
+      <div class="grid" style="grid-template-columns:1fr 1fr;margin-top:14px;gap:12px">
+        <div class="stat"><span class="k">shortest λ</span><span class="v" id="spShort" style="color:var(--teal)"></span></div>
+        <div class="stat"><span class="k">longest λ</span><span class="v" id="spLong" style="color:var(--violet)"></span></div>
+        <div class="stat"><span class="k">dims with λ&gt;L</span><span class="v" id="spOver" style="color:var(--red)"></span></div>
+        <div class="stat"><span class="k">local dims (λ&lt;L/8)</span><span class="v" id="spLoc" style="color:var(--green)"></span></div>
+      </div>
+      <div class="note" id="spNote"></div>
+    </div>
+  </div>
+  <div class="verdict good" id="spVerdict"></div>`;
+  const cv=el.querySelector('#spCv');
+  const bEl=el.querySelector('#spB'),dEl=el.querySelector('#spD'),lEl=el.querySelector('#spL');
+  function draw(){
+    const base=Math.pow(10,+bEl.value), d=+dEl.value, L=+lEl.value;
+    const f=invFreqs(d,base), n=f.length;
+    const wl=Array.from(f,x=>2*Math.PI/x);
+    const {ctx,w,h}=dpiFit(cv,330);
+    const pad={l:52,r:14,t:16,b:34};
+    axes(ctx,w,h,pad,{gx:8,gy:6});
+    const minL=Math.log10(Math.min(...wl,2)), maxL=Math.log10(Math.max(...wl,L*2));
+    const X=i=>pad.l+(w-pad.l-pad.r)*i/(n-1);
+    const Y=v=>{const lg=Math.log10(Math.max(v,1));return h-pad.b-(h-pad.t-pad.b)*(lg-minL)/(maxL-minL);};
+    // y labels
+    ctx.fillStyle=COL.mut;ctx.font='10px ui-monospace,monospace';ctx.textAlign='right';
+    for(let e=Math.ceil(minL);e<=Math.floor(maxL);e++){const y=Y(Math.pow(10,e));ctx.fillText('10^'+e,pad.l-6,y+3);ctx.strokeStyle=COL.grid;ctx.globalAlpha=.4;ctx.beginPath();ctx.moveTo(pad.l,y);ctx.lineTo(w-pad.r,y);ctx.stroke();ctx.globalAlpha=1;}
+    // L line
+    const yl=Y(L);ctx.strokeStyle=COL.amber;ctx.setLineDash([5,4]);ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(pad.l,yl);ctx.lineTo(w-pad.r,yl);ctx.stroke();ctx.setLineDash([]);
+    ctx.fillStyle=COL.amber;ctx.textAlign='left';ctx.fillText('L='+L,pad.l+4,yl-4);
+    // bars/points
+    let over=0,loc=0;
+    for(let i=0;i<n;i++){
+      const x=X(i),y=Y(wl[i]);
+      const above=wl[i]>L; if(above)over++; if(wl[i]<L/8)loc++;
+      ctx.strokeStyle=above?COL.red:COL.teal;ctx.globalAlpha=.35;ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(x,h-pad.b);ctx.lineTo(x,y);ctx.stroke();ctx.globalAlpha=1;
+      ctx.fillStyle=above?COL.red:COL.teal;ctx.beginPath();ctx.arc(x,y,2.4,0,2*Math.PI);ctx.fill();
+    }
+    ctx.fillStyle=COL.mut;ctx.textAlign='center';ctx.fillText('dimension pair index i  (fast → slow)',(pad.l+w-pad.r)/2,h-8);
+    el.querySelector('#spBv').textContent=base.toExponential(1);
+    el.querySelector('#spDv').textContent=d;
+    el.querySelector('#spLv').textContent=L.toLocaleString();
+    el.querySelector('#spShort').textContent=Math.min(...wl).toFixed(1);
+    el.querySelector('#spLong').textContent=Math.max(...wl).toExponential(1);
+    el.querySelector('#spOver').textContent=over+' / '+n;
+    el.querySelector('#spLoc').textContent=loc+' / '+n;
+    el.querySelector('#spNote').innerHTML=`<b>${over}</b> of ${n} pairs have a wavelength longer than the training context — these never complete a full rotation during training, so the model never learns to disambiguate their large-angle values. That is the seed of the extrapolation cliff.`;
+    const v=el.querySelector('#spVerdict');
+    if(over>n*0.35){v.className='verdict bad';v.innerHTML=`<b>Long-context ready?</b> No — a big fraction of dims never cycle within L. Raising the base pushes wavelengths out and shrinks this red set, which is why long-context models use base 10⁶–10⁷.`;}
+    else{v.className='verdict good';v.innerHTML=`<b>Healthy comb.</b> Most pairs complete at least one rotation within the training window, so the model has seen their full angular range. Slow tail dims still encode coarse absolute position.`;}
+  }
+  [bEl,dEl,lEl].forEach(x=>x.oninput=draw);
+  draw();window.addEventListener('resize',draw);
+});
+</script>
+<script>
+/* ---------------- 3. RELATIVE POSITION & DECAY ---------------- */
+view('decay','3 · Decay',(el)=>{
+  el.innerHTML=`
+  <div class="eyebrow">Module 3</div>
+  <h2 class="h-sec">Relative distance &amp; the long-term decay</h2>
+  <p class="intro">Here we compute <b>real</b> attention logits <span class="mono">q·k</span> for random query/key vectors as the gap <span class="mono">m−n</span> grows. RoPE produces a characteristic oscillating decay — nearby tokens interact strongly, far tokens wash out. Compare against <b>NoPE</b> (no position signal — flat, distance-blind) and <b>ALiBi</b> (a linear distance penalty added to logits). Re-roll the random vectors to confirm the decay envelope is a property of RoPE, not of any one sample.</p>
+  <div class="grid cols-2" style="margin-top:16px">
+    <div class="card">
+      <h3><span class="dot" style="background:var(--blue)"></span> Attention logit vs relative distance</h3>
+      <canvas id="dcCv" height="330"></canvas>
+      <div class="legend" id="dcLeg"></div>
+    </div>
+    <div class="card">
+      <h3><span class="dot" style="background:var(--blue)"></span> Controls</h3>
+      <div class="ctrls">
+        <div class="ctrl"><label>Method</label><div class="seg" id="dcSeg">
+          <button data-m="rope" class="on">RoPE</button>
+          <button data-m="nope">NoPE</button>
+          <button data-m="alibi">ALiBi</button>
+        </div></div>
+        <div class="ctrl"><div class="row"><label>Max distance</label><span class="val" id="dcNv"></span></div><input type="range" id="dcN" min="64" max="4096" step="64" value="1024"></div>
+        <div class="ctrl"><div class="row"><label>Head dimension d</label><span class="val" id="dcDv"></span></div><input type="range" id="dcD" min="16" max="128" step="16" value="64"></div>
+        <div class="ctrl"><div class="row"><label>Base θ</label><span class="val" id="dcBv"></span></div><input type="range" id="dcB" min="3" max="7" step="0.1" value="4"></div>
+        <div class="ctrl"><div class="row"><label>Averaged samples</label><span class="val" id="dcSv"></span></div><input type="range" id="dcS" min="1" max="200" step="1" value="60"></div>
+      </div>
+      <button class="btn" id="dcRoll" style="margin-top:14px;width:100%">↻ Re-roll random q, k</button>
+      <div class="note" id="dcNote"></div>
+    </div>
+  </div>`;
+  const cv=el.querySelector('#dcCv');
+  const S={methods:new Set(['rope']),N:1024,d:64,base:1e4,samp:60,seed:7};
+  const seg=el.querySelector('#dcSeg');
+  seg.querySelectorAll('button').forEach(b=>b.onclick=()=>{const m=b.dataset.m;if(S.methods.has(m)&&S.methods.size>1){S.methods.delete(m);b.classList.remove('on');}else{S.methods.add(m);b.classList.add('on');}draw();});
+  const nEl=el.querySelector('#dcN'),dEl=el.querySelector('#dcD'),bEl=el.querySelector('#dcB'),sEl=el.querySelector('#dcS');
+  el.querySelector('#dcRoll').onclick=()=>{S.seed=(S.seed*7+13)%99991;draw();};
+  function curve(method){
+    const N=S.N,d=S.d,f=invFreqs(d,S.base),step=Math.max(1,Math.floor(N/240));
+    const xs=[],ys=[];
+    const slope=1/Math.pow(2,3); // an ALiBi head slope
+    for(let g=0;g<=N;g+=step){
+      let acc=0;
+      for(let s=0;s<S.samp;s++){
+        const rng=mulberry32(S.seed*131+s*977+1);
+        const q=randVec(d,rng),k=randVec(d,rng);
+        if(method==='rope') acc+=ropeScore(q,k,g,0,f)/Math.sqrt(d);
+        else{let dot=0;for(let i=0;i<d;i++)dot+=q[i]*k[i];dot/=Math.sqrt(d);if(method==='alibi')dot-=slope*g;acc+=dot;}
+      }
+      xs.push(g);ys.push(acc/S.samp);
+    }
+    return {xs,ys};
+  }
+  const MC={rope:COL.teal,nope:COL.violet,alibi:COL.amber};
+  function draw(){
+    S.N=+nEl.value;S.d=+dEl.value;S.base=Math.pow(10,+bEl.value);S.samp=+sEl.value;
+    el.querySelector('#dcNv').textContent=S.N;el.querySelector('#dcDv').textContent=S.d;
+    el.querySelector('#dcBv').textContent=S.base.toExponential(1);el.querySelector('#dcSv').textContent=S.samp;
+    const curves=[...S.methods].map(m=>({m,...curve(m)}));
+    let lo=1e9,hi=-1e9;curves.forEach(c=>c.ys.forEach(y=>{lo=Math.min(lo,y);hi=Math.max(hi,y);}));
+    const pad=(hi-lo)*0.12||1;lo-=pad;hi+=pad;
+    const {ctx,w,h}=dpiFit(cv,330);const P={l:52,r:14,t:14,b:32};axes(ctx,w,h,P,{gx:8,gy:5});
+    const X=x=>P.l+(w-P.l-P.r)*x/S.N, Y=y=>h-P.b-(h-P.t-P.b)*(y-lo)/(hi-lo);
+    // zero line
+    if(lo<0&&hi>0){const y0=Y(0);ctx.strokeStyle=COL.mut;ctx.globalAlpha=.5;ctx.setLineDash([3,3]);ctx.beginPath();ctx.moveTo(P.l,y0);ctx.lineTo(w-P.r,y0);ctx.stroke();ctx.setLineDash([]);ctx.globalAlpha=1;}
+    ctx.fillStyle=COL.mut;ctx.font='10px ui-monospace,monospace';ctx.textAlign='right';
+    for(let i=0;i<=5;i++){const v=lo+(hi-lo)*i/5;const y=Y(v);ctx.fillText(v.toFixed(2),P.l-6,y+3);}
+    ctx.textAlign='center';ctx.fillText('relative distance  m − n',(P.l+w-P.r)/2,h-8);
+    curves.forEach(c=>{ctx.strokeStyle=MC[c.m];ctx.lineWidth=2;ctx.beginPath();c.xs.forEach((x,i)=>{const px=X(x),py=Y(c.ys[i]);i?ctx.lineTo(px,py):ctx.moveTo(px,py);});ctx.stroke();});
+    el.querySelector('#dcLeg').innerHTML=[...S.methods].map(m=>`<span><span class="dot" style="background:${MC[m]}"></span>${m.toUpperCase()}</span>`).join('');
+    const r=curves.find(c=>c.m==='rope');
+    if(r){const near=r.ys[1]||r.ys[0],far=r.ys[r.ys.length-1];
+      el.querySelector('#dcNote').innerHTML=`RoPE logit at distance 1 ≈ <b>${near.toFixed(3)}</b>, at distance ${S.N} ≈ <b>${far.toFixed(3)}</b>. The averaged curve reveals the decay envelope; a single sample is noisy oscillation. NoPE stays flat — attention literally cannot tell 2 tokens apart from 2000.`;}
+    else el.querySelector('#dcNote').innerHTML='Toggle RoPE back on to see the signature relative-distance decay.';
+  }
+  [nEl,dEl,bEl,sEl].forEach(x=>x.oninput=draw);
+  draw();window.addEventListener('resize',draw);
+});
+</script>
+<script>
+/* ---------------- 4. EXTRAPOLATION CLIFF ---------------- */
+view('cliff','4 · The Cliff',(el)=>{
+  el.innerHTML=`
+  <div class="eyebrow">Module 4 · the core failure</div>
+  <h2 class="h-sec">The extrapolation cliff</h2>
+  <p class="intro">Train at length <span class="mono">L</span>, then run the same RoPE at positions far beyond <span class="mono">L</span>. The fast dimensions have wrapped around thousands of times — fine, the model saw those angles. But the <b>slow</b> dimensions reach rotation angles they <i>never encountered in training</i>. Their contribution to the logit swings wildly, attention scores blow past their trained range, and the softmax collapses. We proxy this with a <b>stability score</b>: how far the far-context attention statistics drift from the in-distribution band the model was trained on. Watch it fall off a cliff right at <span class="mono">m = L</span>.</p>
+  <div class="grid cols-2b" style="margin-top:16px">
+    <div class="card">
+      <h3><span class="dot" style="background:var(--red)"></span> Controls</h3>
+      <div class="ctrls">
+        <div class="ctrl"><div class="row"><label>Training length L</label><span class="val" id="clLv"></span></div><input type="range" id="clL" min="256" max="8192" step="256" value="2048"></div>
+        <div class="ctrl"><div class="row"><label>Test length</label><span class="val" id="clTv"></span></div><input type="range" id="clT" min="2048" max="65536" step="1024" value="16384"></div>
+        <div class="ctrl"><div class="row"><label>Head dimension d</label><span class="val" id="clDv"></span></div><input type="range" id="clD" min="32" max="128" step="16" value="64"></div>
+        <div class="ctrl"><div class="row"><label>Base θ</label><span class="val" id="clBv"></span></div><input type="range" id="clB" min="3" max="7" step="0.1" value="4"></div>
+      </div>
+      <div class="grid" style="grid-template-columns:1fr 1fr;margin-top:14px;gap:12px">
+        <div class="stat"><span class="k">extension factor</span><span class="v" id="clFac" style="color:var(--amber)"></span></div>
+        <div class="stat"><span class="k">stability @ test end</span><span class="v" id="clStab" style="color:var(--red)"></span></div>
+      </div>
+      <div class="verdict bad" id="clVerdict"></div>
+    </div>
+    <div class="card">
+      <h3><span class="dot" style="background:var(--red)"></span> Attention stability vs position</h3>
+      <canvas id="clCv" height="300"></canvas>
+      <div class="legend"><span><span class="dot" style="background:var(--green)"></span>in training range (≤ L)</span><span><span class="dot" style="background:var(--red)"></span>extrapolated (&gt; L)</span><span><span class="dot" style="background:var(--amber)"></span>m = L boundary</span></div>
+      <div class="note">Try it: raise the base θ. Longer wavelengths buy finer long-range resolution, but <i>more</i> dimensions never complete a full rotation within L — so more of the spectrum drifts out of distribution when you extrapolate. Cranking the base alone is no free lunch; long-context recipes pair a high base with the interpolation of Module 5.</div>
+    </div>
+  </div>`;
+  const cv=el.querySelector('#clCv');
+  const lEl=el.querySelector('#clL'),tEl=el.querySelector('#clT'),dEl=el.querySelector('#clD'),bEl=el.querySelector('#clB');
+  // Trained-arc coverage: a dim is in-distribution at position m if it either
+  // completed a full rotation during training (periodic-safe) or its test-time
+  // angle m*Θ still lies inside the arc [0, L*Θ] the model actually saw.
+  function stability(m,L,d,base){
+    const f=invFreqs(d,base);let acc=0;
+    for(let i=0;i<f.length;i++){
+      const A=L*f[i], a=m*f[i];               // trained arc vs test angle
+      acc += (A>=2*Math.PI) ? 1 : Math.min(1, A/Math.max(a,1e-9));
+    }
+    return acc/f.length;
+  }
+  function draw(){
+    const L=+lEl.value,T=Math.max(+tEl.value,L+1024),d=+dEl.value,base=Math.pow(10,+bEl.value);
+    el.querySelector('#clLv').textContent=L.toLocaleString();el.querySelector('#clTv').textContent=T.toLocaleString();
+    el.querySelector('#clDv').textContent=d;el.querySelector('#clBv').textContent=base.toExponential(1);
+    el.querySelector('#clFac').textContent=(T/L).toFixed(1)+'×';
+    const {ctx,w,h}=dpiFit(cv,300);const P={l:46,r:14,t:14,b:32};axes(ctx,w,h,P,{gx:8,gy:5});
+    const X=m=>P.l+(w-P.l-P.r)*m/T, Y=v=>h-P.b-(h-P.t-P.b)*v;
+    // boundary
+    const xb=X(L);ctx.strokeStyle=COL.amber;ctx.setLineDash([5,4]);ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(xb,P.t);ctx.lineTo(xb,h-P.b);ctx.stroke();ctx.setLineDash([]);
+    ctx.fillStyle=COL.amber;ctx.font='10px ui-monospace,monospace';ctx.textAlign='left';ctx.fillText('L',xb+4,P.t+12);
+    // y labels
+    ctx.fillStyle=COL.mut;ctx.textAlign='right';for(let i=0;i<=5;i++){const v=i/5;ctx.fillText(v.toFixed(1),P.l-6,Y(v)+3);}
+    ctx.textAlign='center';ctx.fillText('token position m',(P.l+w-P.r)/2,h-8);
+    // curve
+    const step=Math.max(1,Math.floor(T/300));let endS=1;
+    ctx.lineWidth=2.4;ctx.beginPath();let started=false;
+    for(let m=0;m<=T;m+=step){const s=stability(m,L,d,base);endS=s;const px=X(m),py=Y(s);
+      ctx.strokeStyle=m<=L?COL.green:COL.red;
+      if(!started){ctx.moveTo(px,py);started=true;}else{ctx.lineTo(px,py);}
+    }
+    ctx.stroke();
+    // fill under extrapolated part red-ish
+    el.querySelector('#clStab').textContent=(endS*100).toFixed(0)+'%';
+    const v=el.querySelector('#clVerdict');
+    if(endS<0.75){v.className='verdict bad';v.innerHTML=`At ${(T/L).toFixed(1)}× the training length, only <b>${(endS*100).toFixed(0)}%</b> of the rotary spectrum sits in a range the model actually trained on. Expect gibberish, repetition, or a perplexity explosion. <b>You need context extension →</b>`;}
+    else{v.className='verdict warn';v.innerHTML=`Stability at the far end is <b>${(endS*100).toFixed(0)}%</b> — usable, largely thanks to a high base. Extension methods can still recover the rest cleanly.`;}
+  }
+  [lEl,tEl,dEl,bEl].forEach(x=>x.oninput=draw);
+  draw();window.addEventListener('resize',draw);
+});
+</script>
+<script>
+/* ---------------- 5. EXTENSION LAB ---------------- */
+view('extend','5 · PI · NTK · YaRN',(el)=>{
+  el.innerHTML=`
+  <div class="eyebrow">Module 5 · the fix</div>
+  <h2 class="h-sec">Stretching context: PI · NTK-aware · YaRN</h2>
+  <p class="intro">Three ways to remap the rotary frequencies so a model trained at <span class="mono">L</span> behaves sanely at <span class="mono">s·L</span> — without retraining from scratch. <b>Position Interpolation</b> squeezes every angle by <span class="mono">1/s</span> (safe, but crushes local resolution). <b>NTK-aware</b> raises the base so fast dims are untouched and only slow dims stretch. <b>YaRN</b> interpolates by parts — keep short-wavelength dims, interpolate long ones, ramp between — and adds an attention-temperature correction. The plot shows each method's effective wavelength comb and the resulting stability at the extended length.</p>
+  <div class="grid cols-2b" style="margin-top:16px">
+    <div class="card">
+      <h3><span class="dot" style="background:var(--green)"></span> Controls</h3>
+      <div class="ctrls">
+        <div class="ctrl"><label>Method</label><div class="seg" id="exSeg">
+          <button data-m="none">None</button>
+          <button data-m="pi">PI</button>
+          <button data-m="ntk" class="on">NTK</button>
+          <button data-m="yarn">YaRN</button>
+        </div></div>
+        <div class="ctrl"><div class="row"><label>Training length L</label><span class="val" id="exLv"></span></div><input type="range" id="exL" min="512" max="8192" step="512" value="2048"></div>
+        <div class="ctrl"><div class="row"><label>Extension factor s</label><span class="val" id="exSv"></span></div><input type="range" id="exS" min="1" max="32" step="1" value="8"></div>
+        <div class="ctrl"><div class="row"><label>Head dimension d</label><span class="val" id="exDv"></span></div><input type="range" id="exD" min="32" max="128" step="16" value="64"></div>
+        <div class="ctrl"><div class="row"><label>Base θ</label><span class="val" id="exBv"></span></div><input type="range" id="exB" min="3" max="7" step="0.1" value="4"></div>
+      </div>
+      <div class="grid" style="grid-template-columns:1fr 1fr;margin-top:14px;gap:12px">
+        <div class="stat"><span class="k">target length</span><span class="v" id="exTarget" style="color:var(--teal)"></span></div>
+        <div class="stat"><span class="k">stability @ target</span><span class="v" id="exStab" style="color:var(--green)"></span></div>
+        <div class="stat"><span class="k">local-detail cost</span><span class="v" id="exCost" style="color:var(--amber)"></span></div>
+        <div class="stat"><span class="k">softmax temp</span><span class="v" id="exTemp" style="color:var(--violet)"></span></div>
+      </div>
+      <div class="verdict" id="exVerdict"></div>
+    </div>
+    <div class="card">
+      <h3><span class="dot" style="background:var(--green)"></span> Effective wavelengths — original vs remapped</h3>
+      <canvas id="exCv" height="260"></canvas>
+      <div class="legend"><span><span class="dot" style="background:var(--mut)"></span>original</span><span><span class="dot" style="background:var(--green)"></span>after remap</span><span><span class="dot" style="background:var(--amber)"></span>L</span><span><span class="dot" style="background:var(--teal)"></span>target s·L</span></div>
+      <h3 style="margin-top:18px"><span class="dot" style="background:var(--red)"></span> Stability across the extended window</h3>
+      <canvas id="exCv2" height="200"></canvas>
+    </div>
+  </div>`;
+  const S={m:'ntk',L:2048,s:8,d:64,base:1e4};
+  const seg=el.querySelector('#exSeg');
+  seg.querySelectorAll('button').forEach(b=>b.onclick=()=>{seg.querySelectorAll('button').forEach(x=>x.classList.remove('on'));b.classList.add('on');S.m=b.dataset.m;draw();});
+  const lEl=el.querySelector('#exL'),sEl=el.querySelector('#exS'),dEl=el.querySelector('#exD'),bEl=el.querySelector('#exB');
+  // Same trained-arc coverage, but the test angle uses the REMAPPED frequencies
+  // while the trained arc is defined by the ORIGINAL frequencies (what training saw).
+  // PI collapses every test angle back onto the trained arc -> coverage 1.
+  function stabAt(m,freqs,L,base){
+    const orig=invFreqs(freqs.length*2,base);let acc=0;
+    for(let i=0;i<freqs.length;i++){
+      const A=L*orig[i], a=m*freqs[i];
+      acc += (A>=2*Math.PI) ? 1 : Math.min(1, A/Math.max(a,1e-9));
+    }
+    return acc/freqs.length;
+  }
+  function draw(){
+    S.L=+lEl.value;S.s=+sEl.value;S.d=+dEl.value;S.base=Math.pow(10,+bEl.value);
+    const target=S.L*S.s;
+    el.querySelector('#exLv').textContent=S.L.toLocaleString();
+    el.querySelector('#exSv').textContent=S.s+'×';
+    el.querySelector('#exDv').textContent=S.d;el.querySelector('#exBv').textContent=S.base.toExponential(1);
+    el.querySelector('#exTarget').textContent=target.toLocaleString();
+    const orig=invFreqs(S.d,S.base);
+    const rem=extendFreqs(S.m,orig,S.d,S.base,S.s,{ctxTrain:S.L,alpha:1,beta:32});
+    // wavelength plot
+    const wl0=Array.from(orig,x=>2*Math.PI/x), wl1=Array.from(rem,x=>2*Math.PI/x);
+    const cv=el.querySelector('#exCv');const {ctx,w,h}=dpiFit(cv,260);const P={l:50,r:12,t:12,b:28};axes(ctx,w,h,P,{gx:8,gy:5});
+    const all=[...wl0,...wl1,target,S.L,2];const minL=Math.log10(Math.min(...all)),maxL=Math.log10(Math.max(...all));
+    const n=orig.length;const X=i=>P.l+(w-P.l-P.r)*i/(n-1);const Y=v=>h-P.b-(h-P.t-P.b)*(Math.log10(Math.max(v,1))-minL)/(maxL-minL);
+    ctx.fillStyle=COL.mut;ctx.font='10px ui-monospace,monospace';ctx.textAlign='right';
+    for(let e=Math.ceil(minL);e<=Math.floor(maxL);e++){const y=Y(Math.pow(10,e));ctx.fillText('10^'+e,P.l-5,y+3);ctx.strokeStyle=COL.grid;ctx.globalAlpha=.4;ctx.beginPath();ctx.moveTo(P.l,y);ctx.lineTo(w-P.r,y);ctx.stroke();ctx.globalAlpha=1;}
+    // L & target lines
+    [[S.L,COL.amber,'L'],[target,COL.teal,'s·L']].forEach(([v,c,lab])=>{const y=Y(v);ctx.strokeStyle=c;ctx.setLineDash([4,3]);ctx.beginPath();ctx.moveTo(P.l,y);ctx.lineTo(w-P.r,y);ctx.stroke();ctx.setLineDash([]);ctx.fillStyle=c;ctx.textAlign='left';ctx.fillText(lab,P.l+3,y-3);});
+    function plot(wl,col,wd){ctx.strokeStyle=col;ctx.lineWidth=wd;ctx.beginPath();wl.forEach((v,i)=>{const x=X(i),y=Y(v);i?ctx.lineTo(x,y):ctx.moveTo(x,y);});ctx.stroke();}
+    plot(wl0,COL.mut,1.5);plot(wl1,COL.green,2.4);
+    // stability curve
+    const cv2=el.querySelector('#exCv2');const r2=dpiFit(cv2,200);const c2=r2.ctx,w2=r2.w,h2=r2.h;const P2={l:46,r:12,t:10,b:26};axes(c2,w2,h2,P2,{gx:8,gy:4});
+    const X2=m=>P2.l+(w2-P2.l-P2.r)*m/target,Y2=v=>h2-P2.b-(h2-P2.t-P2.b)*v;
+    c2.fillStyle=COL.mut;c2.font='10px ui-monospace,monospace';c2.textAlign='right';for(let i=0;i<=4;i++){c2.fillText((i/4).toFixed(1),P2.l-5,Y2(i/4)+3);}
+    const xb=X2(S.L);c2.strokeStyle=COL.amber;c2.setLineDash([4,3]);c2.beginPath();c2.moveTo(xb,P2.t);c2.lineTo(xb,h2-P2.b);c2.stroke();c2.setLineDash([]);
+    const step=Math.max(1,Math.floor(target/280));let endS=1;
+    c2.strokeStyle=COL.red;c2.lineWidth=2.2;c2.beginPath();let st=false;
+    for(let m=0;m<=target;m+=step){const s=stabAt(m,rem,S.L,S.base);endS=s;const px=X2(m),py=Y2(s);st?c2.lineTo(px,py):(c2.moveTo(px,py),st=true);}
+    c2.stroke();c2.fillStyle=COL.mut;c2.textAlign='center';c2.fillText('position across extended window',(P2.l+w2-P2.r)/2,h2-6);
+    // stats
+    const temp=S.m==='yarn'?yarnTemp(S.s):1;
+    // local-detail cost: how much the shortest wavelength grew (PI stretches it by s)
+    const cost=wl1[0]/wl0[0];
+    el.querySelector('#exStab').textContent=(endS*100).toFixed(0)+'%';
+    el.querySelector('#exCost').textContent=cost.toFixed(2)+'×';
+    el.querySelector('#exTemp').textContent=temp.toFixed(3);
+    const v=el.querySelector('#exVerdict');
+    const desc={
+      none:'No remap — pure extrapolation. The slow dims run straight off the trained range; this is the cliff you saw in Module 4.',
+      pi:'Position Interpolation divides every angle by s. Rock-solid stability, but the fastest wavelength is stretched by s× too — fine positional detail is compressed, hurting tasks that need exact local ordering.',
+      ntk:'NTK-aware raises the base by s^(d/(d−2)). Fast dims stay almost identical (local detail preserved) while slow dims stretch to cover the new length — usually the best zero-shot extension.',
+      yarn:'YaRN interpolates by parts: short-wavelength dims are kept, long-wavelength dims fully interpolated, with a ramp between — plus a 1/√ softmax temperature. State-of-the-art for large s with a short fine-tune.'
+    };
+    let cls = endS>0.85?'good':endS>0.6?'warn':'bad';
+    v.className='verdict '+cls;
+    v.innerHTML=`<b>${({none:'None',pi:'Position Interpolation',ntk:'NTK-aware',yarn:'YaRN'})[S.m]}:</b> ${desc[S.m]} <br><span class="small">Stability at ${target.toLocaleString()} tokens ≈ ${(endS*100).toFixed(0)}%; local-detail stretch ${cost.toFixed(2)}×${temp!==1?'; softmax temperature '+temp.toFixed(3):''}.</span>`;
+  }
+  [lEl,sEl,dEl,bEl].forEach(x=>x.oninput=draw);
+  draw();window.addEventListener('resize',draw);
+});
+</script>
+<script>
+/* ---------------- 6. SIDE-BY-SIDE COMPARE ---------------- */
+view('compare','6 · Side-by-side',(el)=>{
+  el.innerHTML=`
+  <div class="eyebrow">Module 6</div>
+  <h2 class="h-sec">Attention maps at a length the model never saw</h2>
+  <p class="intro">The payoff, in two dimensions. For a causal attention map at an <b>extended</b> length, we color each query→key cell by how much of the rotary spectrum stays <b>in-distribution</b> for that pair's relative gap — the same honest metric from Modules 4–5, now spread over the whole map. <b>None</b> goes dark far from the diagonal: large gaps use rotation angles training never saw, so attention there is unreliable. <b>PI/NTK/YaRN</b> remap the frequencies so the entire triangle stays bright — usable attention at every distance. Same geometry, only the remap differs. <span class="small">(Exact RoPE dot-products are translation-invariant, so raw logits can't show absolute-position breakage — this coverage view is the faithful thing to visualize.)</span></p>
+  <div class="card" style="margin-top:16px">
+    <div class="ctrls" style="grid-template-columns:repeat(3,1fr);display:grid">
+      <div class="ctrl"><div class="row"><label>Training length L</label><span class="val" id="cmLv"></span></div><input type="range" id="cmL" min="256" max="4096" step="256" value="1024"></div>
+      <div class="ctrl"><div class="row"><label>Extension factor s</label><span class="val" id="cmSv"></span></div><input type="range" id="cmS" min="1" max="16" step="1" value="8"></div>
+      <div class="ctrl"><div class="row"><label>Base θ</label><span class="val" id="cmBv"></span></div><input type="range" id="cmB" min="3" max="7" step="0.1" value="4"></div>
+    </div>
+  </div>
+  <div class="grid" style="grid-template-columns:repeat(2,1fr);margin-top:16px" id="cmGrid"></div>
+  <div class="note" style="margin-top:16px">Row = query position, column = key position; only the causal (lower) triangle attends. Bright = the relative gap uses angles the model trained on; dark = out-of-distribution. <b>None</b> keeps a bright wedge only near the diagonal (small gaps) and goes dark toward the bottom-left corner — the longest-range attention is exactly where a naively-extrapolated model breaks. The extension methods fill the whole triangle back in.</div>`;
+  const methods=[['none','None',COL.red],['pi','PI',COL.blue],['ntk','NTK',COL.green],['yarn','YaRN',COL.violet]];
+  const grid=el.querySelector('#cmGrid');
+  methods.forEach(([m,lab,c])=>{
+    const card=document.createElement('div');card.className='card';
+    card.innerHTML=`<h3><span class="dot" style="background:${c}"></span>${lab}</h3><canvas id="cm_${m}" height="230"></canvas>`;
+    grid.appendChild(card);
+  });
+  const lEl=el.querySelector('#cmL'),sEl=el.querySelector('#cmS'),bEl=el.querySelector('#cmB');
+  const d=64, Ncells=52;
+  // in-distribution coverage for a single relative gap g under a frequency remap
+  function gapCoverage(g,rem,orig,L){
+    let acc=0;for(let i=0;i<rem.length;i++){const A=L*orig[i], a=g*rem[i];acc+=(A>=2*Math.PI)?1:Math.min(1,A/Math.max(a,1e-9));}
+    return acc/rem.length;
+  }
+  // magma-ish ramp: dark violet (low) -> orange -> pale yellow (high)
+  function magma(t){t=Math.max(0,Math.min(1,t));
+    const r=Math.round(255*Math.min(1,0.05+1.25*t));
+    const g=Math.round(255*Math.max(0,Math.pow(t,1.6)*0.95));
+    const b=Math.round(255*(0.18*(1-t)+0.28*Math.pow(t,3)));
+    return `rgb(${r},${g},${b})`;
+  }
+  function drawMap(m,L,s,base){
+    const cv=el.querySelector('#cm_'+m);const {ctx,w,h}=dpiFit(cv,230);
+    ctx.fillStyle='#05070d';ctx.fillRect(0,0,w,h);
+    const target=L*s;
+    const orig=invFreqs(d,base);
+    const rem=extendFreqs(m,orig,d,base,s,{ctxTrain:L,alpha:1,beta:32});
+    const spacing=target/(Ncells-1);
+    const cw=w/Ncells, ch=h/Ncells;
+    let sum=0,cnt=0;
+    for(let i=0;i<Ncells;i++)for(let j=0;j<=i;j++){
+      const g=(i-j)*spacing;
+      const cov=gapCoverage(g,rem,orig,L);sum+=cov;cnt++;
+      ctx.fillStyle=magma(cov);
+      ctx.fillRect(j*cw,i*ch,Math.ceil(cw)+0.5,Math.ceil(ch)+0.5);
+    }
+    ctx.strokeStyle='rgba(255,255,255,.07)';ctx.strokeRect(0,0,w,h);
+    return sum/cnt;
+  }
+  function draw(){
+    const L=+lEl.value,s=+sEl.value,base=Math.pow(10,+bEl.value);
+    el.querySelector('#cmLv').textContent=L.toLocaleString();
+    el.querySelector('#cmSv').textContent=s+'× ('+(L*s).toLocaleString()+' tok)';
+    el.querySelector('#cmBv').textContent=base.toExponential(1);
+    methods.forEach(([m,lab,c])=>{
+      const avg=drawMap(m,L,s,base);
+      const card=el.querySelector('#cm_'+m).parentElement;
+      let badge=card.querySelector('.mapavg');
+      if(!badge){badge=document.createElement('div');badge.className='mapavg small';badge.style.marginTop='8px';card.appendChild(badge);}
+      badge.innerHTML=`mean coverage across the triangle: <b style="color:${avg>0.85?'var(--green)':avg>0.65?'var(--amber)':'var(--red)'}">${(avg*100).toFixed(0)}%</b>`;
+    });
+  }
+  [lEl,sEl,bEl].forEach(x=>x.oninput=draw);
+  draw();window.addEventListener('resize',draw);
+});
+</script>
+<script>
+/* ============================================================
+   ROUTER
+   ============================================================ */
+const main=document.getElementById('main');
+const tabs=document.getElementById('tabs');
+const mnav=document.getElementById('mnav');
+let current=null, cleanup=null;
+VIEWS.forEach(v=>{
+  const b=document.createElement('button');b.textContent=v.label;b.onclick=()=>go(v.id);b.dataset.id=v.id;tabs.appendChild(b);
+  const b2=document.createElement('button');b2.textContent=v.label;b2.onclick=()=>{go(v.id);mnav.classList.remove('open');};b2.dataset.id=v.id;mnav.appendChild(b2);
+});
+function go(id){
+  const v=VIEWS.find(x=>x.id===id)||VIEWS[0];
+  if(cleanup){try{cleanup();}catch(e){}cleanup=null;}
+  const sec=document.createElement('section');sec.className='view active';
+  main.innerHTML='';main.appendChild(sec);
+  v.build(sec);
+  if(sec._cleanup)cleanup=sec._cleanup;
+  current=id;
+  [...tabs.children,...mnav.children].forEach(b=>b.classList.toggle('active',b.dataset.id===id));
+  if(history.replaceState)history.replaceState(null,'','#'+id);
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+document.getElementById('menuBtn').onclick=()=>mnav.classList.toggle('open');
+const start=(location.hash||'').replace('#','');
+go(VIEWS.find(v=>v.id===start)?start:'intro');
+window.addEventListener('keydown',e=>{
+  if(e.target.tagName==='INPUT'||e.target.tagName==='SELECT')return;
+  const idx=VIEWS.findIndex(v=>v.id===current);
+  if(e.key==='ArrowRight'&&idx<VIEWS.length-1)go(VIEWS[idx+1].id);
+  if(e.key==='ArrowLeft'&&idx>0)go(VIEWS[idx-1].id);
+});
+</script>
+</body>
+</html>
