@@ -1,0 +1,12 @@
+node_modules/
+package.json
+package-lock.json
+*.png
+part_*.html
+test_browser.mjs
+test_full.mjs
+shot.mjs
+tune.js
+tune2.js
+seedcheck.js
+.vercel
