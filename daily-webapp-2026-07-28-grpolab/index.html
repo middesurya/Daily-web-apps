@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GRPOLab — Watch R1-Zero Reasoning Emerge from Pure RL, In Your Browser</title>
+<meta name="description" content="Train a real GRU policy with Group Relative Policy Optimization (GRPO) — the algorithm behind DeepSeek-R1 — on a verifiable-reward task. Watch accuracy climb from reinforcement learning alone. 100% in-browser, dependency-free.">
+<meta property="og:title" content="GRPOLab — R1-Zero reasoning emerging from RL, in your browser">
+<meta property="og:description" content="A real GRU policy, real GRPO, real verifiable rewards. Six interactive modules on the algorithm behind DeepSeek-R1.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧠</text></svg>">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div class="wrap hd">
+    <div class="logo"><span class="mark">🧠</span>GRPO<b>Lab</b></div>
+    <span class="tagline">reinforcement learning for reasoning · in-browser</span>
+    <a class="gh" href="https://github.com/middesurya" target="_blank" rel="noopener">GitHub ↗</a>
+  </div>
+</header>
+
+<div class="wrap">
+  <section class="hero">
+    <h1>Watch <span class="em">R1-Zero reasoning</span> emerge from pure reinforcement learning.</h1>
+    <p>This is a <b>real</b> reinforcement-learning trainer — no backend, no libraries, no pre-baked results.
+    A tiny GRU <b>policy</b> is optimized with <b>GRPO</b> (Group Relative Policy Optimization), the algorithm
+    behind DeepSeekMath and DeepSeek-R1, on a <b>verifiable-reward</b> arithmetic task. Give it only a reward
+    signal — "is the answer correct?" — and watch accuracy climb from chance, with <b>zero labeled reasoning
+    traces</b>. Everything below runs live in your tab.</p>
+    <div class="badges">
+      <span class="badge"><b>real</b> autodiff + GRU written from scratch</span>
+      <span class="badge"><b>GRPO</b> · group-relative advantage · KL anchor</span>
+      <span class="badge">arXiv <b>2402.03300</b> (GRPO)</span>
+      <span class="badge">arXiv <b>2501.12948</b> (DeepSeek-R1)</span>
+      <span class="badge">arXiv <b>2503.20783</b> (R1-Zero critique)</span>
+      <span class="badge">0 dependencies</span>
+    </div>
+  </section>
+
+  <nav class="tabs" id="tabs">
+    <div class="tab active" data-m="train"><span class="n">01</span>RL Trainer</div>
+    <div class="tab" data-m="adv"><span class="n">02</span>Group Advantage</div>
+    <div class="tab" data-m="base"><span class="n">03</span>Why R1-Zero Needs a Base</div>
+    <div class="tab" data-m="hack"><span class="n">04</span>Reward Hacking</div>
+    <div class="tab" data-m="kl"><span class="n">05</span>KL &amp; the Reference</div>
+    <div class="tab" data-m="ppo"><span class="n">06</span>PPO vs GRPO</div>
+  </nav>
+
+  <!-- ===================== MODULE 1: TRAINER ===================== -->
+  <section class="module active" id="m-train">
+    <h2>The RL Trainer</h2>
+    <p class="sub">A GRU policy first gets a short <b>supervised pretraining</b> that teaches only <i>format</i>
+      (emit a digit, then stop) — a format-fluent but arithmetic-<b>naive</b> "base model", exactly the starting
+      point R1-Zero builds on. Then <b>GRPO</b> takes over with nothing but a correctness reward. Press Train and
+      watch it learn arithmetic from reinforcement alone.</p>
+    <div class="grid cols3">
+      <div class="card" style="align-self:start">
+        <h3><span class="dot"></span>Configuration</h3>
+        <div class="ctrl">
+          <label>Task difficulty</label>
+          <div class="seg" id="t-preset">
+            <button data-p="easy" class="on">Easy</button>
+            <button data-p="medium">Medium</button>
+            <button data-p="hard">Hard</button>
+          </div>
+          <div class="hint" id="t-presethint">a + b, single-digit answer. Converges fast.</div>
+        </div>
+        <div class="ctrl">
+          <label>Group size <span class="val" id="t-groupv">12</span></label>
+          <input type="range" id="t-group" min="4" max="20" step="2" value="12">
+          <div class="hint">completions sampled per prompt (GRPO's "group")</div>
+        </div>
+        <div class="ctrl">
+          <label>Learning rate <span class="val" id="t-lrv">0.030</span></label>
+          <input type="range" id="t-lr" min="5" max="60" step="1" value="30">
+        </div>
+        <div class="ctrl">
+          <label>KL penalty β <span class="val" id="t-betav">0.050</span></label>
+          <input type="range" id="t-beta" min="0" max="30" step="1" value="5">
+          <div class="hint">anchors the policy to the base model</div>
+        </div>
+        <div class="ctrl">
+          <label>Entropy bonus <span class="val" id="t-entv">0.005</span></label>
+          <input type="range" id="t-ent" min="0" max="30" step="1" value="5">
+          <div class="hint">keeps exploration alive</div>
+        </div>
+        <div class="ctrl">
+          <label class="toggle"><input type="checkbox" id="t-pre" checked><span class="sw"></span>
+            Pretrain a base model first</label>
+          <div class="hint">turn off to watch RL-from-scratch struggle</div>
+        </div>
+        <div class="btnrow" style="margin-top:6px">
+          <button class="btn" id="t-run">▶ Train</button>
+          <button class="btn ghost" id="t-reset">Reset</button>
+        </div>
+        <div class="status" style="margin-top:12px"><span class="led" id="t-led"></span><span id="t-statusmsg">idle</span></div>
+      </div>
+
+      <div style="display:flex;flex-direction:column;gap:16px">
+        <div class="stats">
+          <div class="stat"><div class="k">Eval accuracy</div><div class="v acc" id="t-acc">—</div></div>
+          <div class="stat"><div class="k">Mean reward</div><div class="v good" id="t-reward">—</div></div>
+          <div class="stat"><div class="k">RL step</div><div class="v" id="t-step">0</div></div>
+          <div class="stat"><div class="k">Mean length</div><div class="v warn" id="t-len">—</div></div>
+        </div>
+        <div class="card">
+          <h3><span class="dot"></span>Training curves <span class="pill" style="margin-left:auto" id="t-phase">base</span></h3>
+          <div class="plotwrap"><canvas id="t-chart" height="240"></canvas></div>
+          <div class="legend">
+            <span><i style="background:#38e0c8"></i>eval accuracy</span>
+            <span><i style="background:#3ddc84"></i>mean reward</span>
+            <span><i style="background:#b57bff"></i>policy entropy</span>
+            <span><i style="background:#ffb454;height:0;border-top:2px dashed #ffb454"></i>chance</span>
+          </div>
+        </div>
+        <div class="card">
+          <h3><span class="dot"></span>Live rollouts <span class="hint" style="margin-left:auto">the policy's own samples, this step</span></h3>
+          <div class="samples" id="t-samples"><div class="row" style="color:var(--dim)">Press Train to begin sampling…</div></div>
+        </div>
+      </div>
+    </div>
+    <div class="explain" id="t-explain" style="margin-top:16px">
+      <b>What am I watching?</b> Each RL step, the policy samples a <i>group</i> of completions for every prompt,
+      scores each with the verifiable reward, and shifts probability toward the above-average completions in each
+      group — no value network, no human labels. The base model starts at <b>chance</b>; GRPO lifts it. This is
+      the core mechanism of DeepSeek-R1-Zero, reproduced at toy scale so it fits in a browser tab.
+    </div>
+  </section>
+
+  <!-- ===================== MODULE 2: GROUP ADVANTAGE ===================== -->
+  <section class="module" id="m-adv">
+    <h2>Group-Relative Advantage</h2>
+    <p class="sub">GRPO's central trick: throw away the critic. Instead of learning a value network to estimate
+      "how good is this state?", it samples a <b>group</b> of completions for the <i>same</i> prompt and judges
+      each one <b>relative to its peers</b>. Below is that computation, live and editable.</p>
+    <div class="grid cols">
+      <div class="card">
+        <h3><span class="dot"></span>A group of completions</h3>
+        <div class="hint" style="margin-bottom:10px">Prompt: <span class="pill" id="a-prompt">3 + 4 =</span>
+          <button class="btn ghost" id="a-resample" style="padding:4px 10px;font-size:12px;margin-left:8px">Resample</button></div>
+        <div class="samples" id="a-list" style="max-height:280px"></div>
+        <div class="hint" style="margin-top:8px">Drag a reward to see advantages recompute →</div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:16px">
+        <div class="card">
+          <h3><span class="dot"></span>Reward → Advantage</h3>
+          <div class="plotwrap"><canvas id="a-chart" height="220"></canvas></div>
+          <div class="formula" style="margin-bottom:0">
+            A<sub>i</sub> = (r<sub>i</sub> − mean) / (std + ε)
+            <span class="c" id="a-stats"></span>
+          </div>
+        </div>
+        <div class="card">
+          <label class="toggle" style="margin-bottom:8px"><input type="checkbox" id="a-std" checked><span class="sw"></span>
+            Divide by std (standard GRPO)</label>
+          <div class="explain" id="a-explain" style="margin-top:0">
+            Standardizing by the group's std makes the update <b>scale-invariant</b> — it doesn't matter if rewards
+            are in [0,1] or [0,100]. But dividing by a per-group std also introduces a subtle <b>difficulty bias</b>
+            (easy prompts with low variance get amplified gradients). Untick to see the "Dr. GRPO" variant
+            (<a href="https://arxiv.org/abs/2503.20783" target="_blank" rel="noopener">arXiv 2503.20783</a>) that drops it.
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== MODULE 3: BASE MODEL ===================== -->
+  <section class="module" id="m-base">
+    <h2>Why R1-Zero Needs a Base Model</h2>
+    <p class="sub">DeepSeek-R1-<b>Zero</b> famously skips supervised fine-tuning — but it still starts from a
+      <b>pretrained base</b> (DeepSeek-V3). Why does that matter? Run both side by side. The base model, having
+      already learned <i>format</i>, hands RL a stable platform and pulls decisively ahead; the from-scratch
+      policy must discover structure <i>and</i> answers at once from a sparse reward, and stalls far below —
+      sometimes drifting in length as the sequence-level reward tugs on its "stop" token.</p>
+    <div class="grid cols">
+      <div class="card">
+        <h3><span class="dot" style="background:var(--good)"></span>With base model (pretrained)</h3>
+        <div class="stats" style="grid-template-columns:1fr 1fr">
+          <div class="stat"><div class="k">Accuracy</div><div class="v acc" id="b-acc1">—</div></div>
+          <div class="stat"><div class="k">Mean length</div><div class="v" id="b-len1">—</div></div>
+        </div>
+        <div class="plotwrap" style="margin-top:12px"><canvas id="b-chart1" height="170"></canvas></div>
+      </div>
+      <div class="card">
+        <h3><span class="dot" style="background:var(--bad)"></span>From scratch (no base)</h3>
+        <div class="stats" style="grid-template-columns:1fr 1fr">
+          <div class="stat"><div class="k">Accuracy</div><div class="v" id="b-acc2">—</div></div>
+          <div class="stat"><div class="k">Mean length</div><div class="v warn" id="b-len2">—</div></div>
+        </div>
+        <div class="plotwrap" style="margin-top:12px"><canvas id="b-chart2" height="170"></canvas></div>
+      </div>
+    </div>
+    <div class="btnrow" style="margin-top:16px"><button class="btn" id="b-run">▶ Race them</button>
+      <button class="btn ghost" id="b-reset">Reset</button>
+      <div class="status" style="margin-left:6px"><span class="led" id="b-led"></span><span id="b-msg">idle</span></div></div>
+    <div class="explain goodbox" style="margin-top:16px">
+      <b>The insight I hit while building this:</b> GRPO broadcasts one sequence-level advantage onto <i>every</i>
+      token, so it down-weights the many wrong rollouts wholesale — structural tokens like "stop" included. A
+      from-scratch policy, with no format to fall back on, routinely stalls at low accuracy and can let its
+      <b>mean length</b> drift as termination erodes. The pretrained base already <i>knows how to stop</i>, so RL
+      only has to move <i>which answer</i> it commits to. That's the quiet reason "Zero" still needs a base — and
+      why a <b>KL anchor</b> to that base (Module 05) keeps the inherited structure intact.
+    </div>
+  </section>
+
+  <!-- ===================== MODULE 4: REWARD HACKING ===================== -->
+  <section class="module" id="m-hack">
+    <h2>Reward Hacking &amp; the "Length" Illusion</h2>
+    <p class="sub">R1-Zero's response length grows during training — often read as "the model learning to think
+      longer." But part of it is an <b>optimization artifact</b>. Give the reward a small per-token bonus and the
+      policy will happily inflate its output to farm it, learning nothing. This is why <b>verifiable</b>,
+      un-gameable rewards matter.</p>
+    <div class="grid cols3">
+      <div class="card" style="align-self:start">
+        <h3><span class="dot"></span>Design a reward</h3>
+        <div class="formula">reward =
+          <span id="h-formula">1·correct</span></div>
+        <div class="ctrl">
+          <label>Correctness weight <span class="val" id="h-corrv">1.0</span></label>
+          <input type="range" id="h-corr" min="0" max="20" step="1" value="10">
+        </div>
+        <div class="ctrl">
+          <label>Per-token length bonus <span class="val" id="h-lenv">0.00</span></label>
+          <input type="range" id="h-len" min="0" max="30" step="1" value="0">
+          <div class="hint">the "hackable" term</div>
+        </div>
+        <div class="btnrow" style="margin-top:6px">
+          <button class="btn" id="h-run">▶ Train with this reward</button>
+          <button class="btn ghost" id="h-reset">Reset</button>
+        </div>
+        <div class="status" style="margin-top:12px"><span class="led" id="h-led"></span><span id="h-msg">idle</span></div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:16px">
+        <div class="stats" style="grid-template-columns:repeat(3,1fr)">
+          <div class="stat"><div class="k">True accuracy</div><div class="v acc" id="h-acc">—</div></div>
+          <div class="stat"><div class="k">Mean length</div><div class="v warn" id="h-len2">—</div></div>
+          <div class="stat"><div class="k">Reward gamed?</div><div class="v" id="h-gamed">—</div></div>
+        </div>
+        <div class="card">
+          <h3><span class="dot"></span>Accuracy vs. length</h3>
+          <div class="plotwrap"><canvas id="h-chart" height="210"></canvas></div>
+          <div class="legend"><span><i style="background:#38e0c8"></i>true accuracy</span>
+            <span><i style="background:#ffb454"></i>mean length</span></div>
+        </div>
+        <div class="card"><h3><span class="dot"></span>Live rollouts</h3>
+          <div class="samples" id="h-samples" style="max-height:150px"></div></div>
+      </div>
+    </div>
+    <div class="explain warnbox" style="margin-top:16px">
+      With a length bonus &gt; 0, watch <b>mean length balloon while true accuracy stays flat or drops</b>: the
+      policy discovers it can rack up reward by padding, not by reasoning. Set the bonus back to 0 and only the
+      <b>verifiable</b> correctness signal remains — the only kind that can't be gamed. This is the practical case
+      for rule-based, checkable rewards in reasoning RL.
+    </div>
+  </section>
+
+  <!-- ===================== MODULE 5: KL ===================== -->
+  <section class="module" id="m-kl">
+    <h2>The KL Anchor &amp; the Reference Policy</h2>
+    <p class="sub">GRPO adds a penalty that pulls the policy back toward a frozen <b>reference</b> (the base model).
+      The strength β is a dial between two failure modes. Sweep it and watch what breaks.</p>
+    <div class="grid cols3">
+      <div class="card" style="align-self:start">
+        <h3><span class="dot"></span>Anchor strength</h3>
+        <div class="ctrl">
+          <label>KL penalty β <span class="val" id="k-betav">0.05</span></label>
+          <input type="range" id="k-beta" min="0" max="40" step="1" value="5">
+        </div>
+        <div class="btnrow"><button class="btn" id="k-run">▶ Train at this β</button>
+          <button class="btn ghost" id="k-reset">Reset</button></div>
+        <div class="status" style="margin-top:12px"><span class="led" id="k-led"></span><span id="k-msg">idle</span></div>
+        <div class="explain" id="k-verdict" style="margin-top:14px">Pick a β and train to see the regime.</div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:16px">
+        <div class="stats" style="grid-template-columns:repeat(3,1fr)">
+          <div class="stat"><div class="k">Accuracy</div><div class="v acc" id="k-acc">—</div></div>
+          <div class="stat"><div class="k">KL to ref</div><div class="v" id="k-kl">—</div></div>
+          <div class="stat"><div class="k">Mean length</div><div class="v warn" id="k-len">—</div></div>
+        </div>
+        <div class="card"><h3><span class="dot"></span>Accuracy &amp; drift from reference</h3>
+          <div class="plotwrap"><canvas id="k-chart" height="220"></canvas></div>
+          <div class="legend"><span><i style="background:#38e0c8"></i>accuracy</span>
+            <span><i style="background:#ff79c6"></i>KL(policy‖ref)</span></div>
+        </div>
+      </div>
+    </div>
+    <div class="explain" style="margin-top:16px">
+      <b>β too low</b> → the policy drifts freely, can erode the format it inherited, and is more prone to
+      reward-hacking. <b>β too high</b> → the policy is glued to the base and can't improve. The DeepSeekMath
+      objective's KL uses an <b>unbiased "k3" estimator</b>,
+      <span class="mono" style="color:var(--acc2)">KL ≈ r − log r − 1</span> with
+      <span class="mono" style="color:var(--acc2)">r = π<sub>ref</sub>/π</span>, which is always ≥ 0 and lower-variance
+      than the naive log-ratio. That's exactly what this trainer uses under the hood.
+    </div>
+  </section>
+
+  <!-- ===================== MODULE 6: PPO vs GRPO ===================== -->
+  <section class="module" id="m-ppo">
+    <h2>PPO vs GRPO</h2>
+    <p class="sub">GRPO is a deliberate simplification of PPO for the reasoning-RL setting. The single idea:
+      replace the learned value network with a <b>group baseline</b>. Everything downstream — half the memory,
+      no value-loss to tune — follows from that.</p>
+    <div class="grid cols">
+      <div class="card">
+        <h3><span class="dot"></span>Side by side</h3>
+        <table class="cmp">
+          <tr><th>Aspect</th><th>PPO</th><th>GRPO</th></tr>
+          <tr><td><b>Baseline</b></td><td>learned value net V(s)</td><td>group mean reward</td></tr>
+          <tr><td><b>Extra model</b></td><td class="no">critic (~policy size)</td><td class="yes">none</td></tr>
+          <tr><td><b>Advantage</b></td><td>GAE(λ) over tokens</td><td>(r−mean)/std, broadcast</td></tr>
+          <tr><td><b>Memory</b></td><td class="no">~2× params</td><td class="yes">~1× params</td></tr>
+          <tr><td><b>Extra losses</b></td><td class="no">value loss</td><td class="yes">none</td></tr>
+          <tr><td><b>Best when</b></td><td>dense/shaped rewards</td><td>sparse, verifiable, grouped</td></tr>
+        </table>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:16px">
+        <div class="card">
+          <h3><span class="dot"></span>The baseline, visually</h3>
+          <div class="plotwrap"><canvas id="p-chart" height="200"></canvas></div>
+          <div class="hint" style="margin-top:8px">Same group of rewards. PPO would ask a network to predict the
+            dashed baseline; GRPO just uses the group mean (solid). When rewards are grouped by prompt, the mean
+            <i>is</i> a near-optimal, zero-cost baseline.</div>
+        </div>
+        <div class="card">
+          <h3><span class="dot"></span>The objective GRPOLab optimizes</h3>
+          <div class="formula" style="line-height:1.9">
+            <span class="c">// per token t of completion o<sub>i</sub></span><br>
+            J = 𝔼[ A<sub>i</sub> · log π(o<sub>i,t</sub>) − β · KL(π‖π<sub>ref</sub>) ] + λ<sub>H</sub>·H(π)<br>
+            <span class="c">A<sub>i</sub> = (r<sub>i</sub> − mean<sub>group</sub>) / std<sub>group</sub></span>
+          </div>
+          <div class="hint">This is exactly what the autodiff engine differentiates — open
+            <span class="kbd">engine.js</span> and read <span class="mono">grpoStep()</span>.</div>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<footer>
+  <div class="wrap">
+    <div style="display:flex;flex-wrap:wrap;gap:16px;align-items:center">
+      <div><b style="color:var(--ink)">GRPOLab</b> · built autonomously with Claude Code as a daily webapp.</div>
+      <div style="margin-left:auto">
+        <a href="https://github.com/middesurya" target="_blank" rel="noopener">github.com/middesurya</a> · MIT
+      </div>
+    </div>
+    <div style="margin-top:10px;max-width:820px">Everything here — a reverse-mode autodiff engine, a GRU language
+      model, autoregressive sampling, and the full GRPO objective with a k3 KL estimator — is written from scratch
+      in <span class="kbd">engine.js</span> (~450 lines, no dependencies). Educational toy scale; not affiliated
+      with DeepSeek. Papers:
+      <a href="https://arxiv.org/abs/2402.03300" target="_blank" rel="noopener">DeepSeekMath/GRPO</a>,
+      <a href="https://arxiv.org/abs/2501.12948" target="_blank" rel="noopener">DeepSeek-R1</a>,
+      <a href="https://arxiv.org/abs/2503.20783" target="_blank" rel="noopener">Understanding R1-Zero-Like Training</a>.
+    </div>
+  </div>
+</footer>
+
+<script src="engine.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
