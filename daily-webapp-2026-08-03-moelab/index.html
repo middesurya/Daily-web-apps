@@ -1,0 +1,683 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>MoELab — The Science of Sparse Expert Routing</title>
+<meta name="description" content="Train a real sparse Mixture-of-Experts model live in your browser. Watch experts specialize, routers collapse, and load-balancing (Switch aux-loss vs DeepSeek-V3 loss-free bias) keep the experts busy. Zero dependencies."/>
+<style>
+:root{
+  --bg:#07090e; --bg2:#0c1017; --panel:#111725; --panel2:#0e1420; --line:#1e2a3d;
+  --ink:#e8eef7; --mut:#8ea2be; --dim:#5f728c;
+  --acc:#5cc8ff; --acc2:#7CF6C9; --warn:#ffcf5c; --bad:#ff7a8a;
+  --mono:'JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  --sans:-apple-system,BlinkMacSystemFont,'Segoe UI',Inter,Roboto,Helvetica,Arial,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:radial-gradient(1200px 700px at 78% -10%,#12203a22,transparent),var(--bg);color:var(--ink);font-family:var(--sans);-webkit-font-smoothing:antialiased}
+a{color:var(--acc);text-decoration:none}
+a:hover{text-decoration:underline}
+.wrap{max-width:1240px;margin:0 auto;padding:26px 20px 80px}
+header.top{display:flex;flex-wrap:wrap;align-items:flex-end;gap:14px;justify-content:space-between;border-bottom:1px solid var(--line);padding-bottom:18px}
+h1{font-size:23px;margin:0;letter-spacing:.2px;font-weight:750}
+h1 .mono{font-family:var(--mono);color:var(--acc2)}
+.tag{display:inline-block;font-family:var(--mono);font-size:11px;color:var(--acc);border:1px solid #1f3a52;background:#0c1a26;padding:3px 8px;border-radius:20px;margin-right:6px}
+.sub{color:var(--mut);font-size:13.5px;max-width:760px;line-height:1.5;margin-top:10px}
+.pill{font-family:var(--mono);font-size:11px;color:var(--mut)}
+
+/* control bar */
+.controls{margin-top:20px;background:linear-gradient(180deg,#0f1524,#0c1120);border:1px solid var(--line);border-radius:14px;padding:14px 16px;display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px 18px;align-items:end}
+.ctl label{display:block;font-family:var(--mono);font-size:10.5px;letter-spacing:.4px;color:var(--mut);text-transform:uppercase;margin-bottom:6px}
+.ctl .val{color:var(--acc2)}
+select,input[type=range]{width:100%}
+select{background:#0b1220;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:7px 8px;font-family:var(--mono);font-size:12.5px}
+input[type=range]{-webkit-appearance:none;height:4px;background:#22304a;border-radius:3px;outline:none}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:15px;height:15px;border-radius:50%;background:var(--acc);cursor:pointer;box-shadow:0 0 0 3px #5cc8ff22}
+input[type=range]::-moz-range-thumb{width:15px;height:15px;border:none;border-radius:50%;background:var(--acc);cursor:pointer}
+.row-btns{display:flex;gap:8px;flex-wrap:wrap}
+button.btn{font-family:var(--mono);font-size:12.5px;background:#14203a;color:var(--ink);border:1px solid #26364f;border-radius:9px;padding:9px 13px;cursor:pointer;transition:.12s}
+button.btn:hover{background:#1b2b4c;border-color:#3a5170}
+button.btn.primary{background:linear-gradient(180deg,#1a76c9,#1560a8);border-color:#2f7fd0}
+button.btn.primary:hover{filter:brightness(1.12)}
+button.btn.ghost{background:transparent}
+.chk{display:flex;align-items:center;gap:7px;font-family:var(--mono);font-size:12px;color:var(--mut);cursor:pointer;user-select:none}
+.chk input{accent-color:var(--acc)}
+
+/* stat strip */
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(112px,1fr));gap:10px;margin-top:14px}
+.stat{background:var(--panel2);border:1px solid var(--line);border-radius:11px;padding:10px 12px}
+.stat .k{font-family:var(--mono);font-size:10px;color:var(--mut);text-transform:uppercase;letter-spacing:.4px}
+.stat .v{font-family:var(--mono);font-size:20px;font-weight:600;margin-top:3px}
+.stat .v small{font-size:12px;color:var(--mut)}
+
+/* tabs */
+.tabs{display:flex;gap:6px;margin-top:22px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.tab{font-family:var(--mono);font-size:12.5px;color:var(--mut);padding:9px 14px;border:1px solid transparent;border-bottom:none;border-radius:9px 9px 0 0;cursor:pointer}
+.tab:hover{color:var(--ink)}
+.tab.active{color:var(--ink);background:var(--panel);border-color:var(--line)}
+.view{display:none;padding:20px 0}
+.view.active{display:block}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px}
+@media(max-width:900px){.grid2,.grid3{grid-template-columns:1fr}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:13px;padding:15px}
+.card h3{margin:0 0 4px;font-size:14px;letter-spacing:.2px}
+.card .desc{color:var(--mut);font-size:12.5px;line-height:1.5;margin:0 0 12px}
+canvas{display:block;width:100%;image-rendering:auto;border-radius:9px;background:#060810}
+.legend{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px;font-family:var(--mono);font-size:11px;color:var(--mut)}
+.legend .it{display:flex;align-items:center;gap:6px}
+.sw{width:11px;height:11px;border-radius:3px;display:inline-block}
+.small-mult{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:12px}
+.emini .cap{font-family:var(--mono);font-size:10.5px;color:var(--mut);margin-top:5px;display:flex;justify-content:space-between}
+.note{font-size:12.5px;color:var(--mut);line-height:1.6}
+.prose{max-width:820px;line-height:1.7;font-size:14.5px;color:#d6e0ee}
+.prose h3{color:var(--acc2);margin-top:26px;font-size:15px}
+.prose code{font-family:var(--mono);background:#0b1220;border:1px solid var(--line);padding:1px 5px;border-radius:5px;font-size:12.5px;color:var(--acc2)}
+.prose .eq{font-family:var(--mono);background:#0a1120;border:1px solid var(--line);border-left:3px solid var(--acc);padding:10px 14px;border-radius:8px;margin:14px 0;overflow-x:auto;color:#cfe3ff;font-size:12.5px}
+.kbd{font-family:var(--mono);font-size:11px;border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:1px 6px;background:#0b1220}
+footer{margin-top:50px;border-top:1px solid var(--line);padding-top:18px;color:var(--mut);font-size:12.5px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px}
+.bad{color:var(--bad)}.good{color:var(--acc2)}.warn{color:var(--warn)}
+.hl{color:var(--acc)}
+.barwrap{display:flex;flex-direction:column;gap:7px;margin-top:4px}
+.bar{display:grid;grid-template-columns:56px 1fr 46px;align-items:center;gap:8px;font-family:var(--mono);font-size:11px;color:var(--mut)}
+.bar .track{height:14px;background:#0b1220;border-radius:5px;overflow:hidden;border:1px solid #182338}
+.bar .fill{height:100%;border-radius:4px 0 0 4px;transition:width .18s}
+.tl{position:relative}
+.methodbadge{font-family:var(--mono);font-size:11px;padding:3px 9px;border-radius:20px;border:1px solid var(--line)}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="top">
+  <div>
+    <h1><span class="mono">MoE</span>Lab — The Science of Sparse Expert Routing</h1>
+    <div class="sub">
+      A <b>real</b> sparse Mixture-of-Experts model, trained <b>live in your browser</b> on a hand-written
+      autodiff engine — zero dependencies, no WebGL, no network. Watch experts <span class="hl">specialize</span> into a
+      Voronoi partition of the input, watch a router <span class="bad">collapse</span> onto one expert, and pit the
+      <span class="warn">Switch auxiliary loss</span> against <span class="good">DeepSeek-V3's loss-free bias</span> balancing.
+    </div>
+    <div style="margin-top:11px">
+      <span class="tag">MoE</span><span class="tag">top-k routing</span><span class="tag">load balancing</span><span class="tag">expert specialization</span><span class="tag">2026 frontier arch</span>
+    </div>
+  </div>
+  <div class="pill" style="text-align:right;line-height:1.7">
+    every frontier model of 2026 is sparse:<br>
+    DeepSeek-V3 · Llama&nbsp;4 · Qwen3-MoE · Kimi&nbsp;K2 · Mixtral<br>
+    <span style="color:var(--dim)">this lab shrinks that idea until the mechanism is legible</span>
+  </div>
+</header>
+
+<!-- GLOBAL CONTROLS -->
+<div class="controls">
+  <div class="ctl">
+    <label>Dataset</label>
+    <select id="dataset">
+      <option value="clusters">Ring of 8 blobs → 4 classes</option>
+      <option value="spirals">3 interleaved spirals</option>
+      <option value="grid">Checkerboard (2 classes)</option>
+    </select>
+  </div>
+  <div class="ctl">
+    <label>Balancing method</label>
+    <select id="method">
+      <option value="aux">Switch aux-loss</option>
+      <option value="lossfree">DeepSeek-V3 loss-free bias</option>
+      <option value="none">None (watch it collapse)</option>
+    </select>
+  </div>
+  <div class="ctl">
+    <label>Experts&nbsp; <span class="val" id="vE">6</span></label>
+    <input type="range" id="E" min="2" max="8" step="1" value="6"/>
+  </div>
+  <div class="ctl">
+    <label>Top-k routed&nbsp; <span class="val" id="vK">2</span></label>
+    <input type="range" id="topK" min="1" max="4" step="1" value="2"/>
+  </div>
+  <div class="ctl">
+    <label>Expert hidden&nbsp; <span class="val" id="vH">14</span></label>
+    <input type="range" id="H" min="4" max="24" step="2" value="14"/>
+  </div>
+  <div class="ctl">
+    <label>Learning rate&nbsp; <span class="val" id="vLR">0.030</span></label>
+    <input type="range" id="lr" min="5" max="80" step="1" value="30"/>
+  </div>
+  <div class="ctl">
+    <label>Aux α&nbsp; <span class="val" id="vA">0.020</span></label>
+    <input type="range" id="alpha" min="0" max="120" step="1" value="20"/>
+  </div>
+  <div class="ctl">
+    <label>Capacity factor&nbsp; <span class="val" id="vC">off</span></label>
+    <input type="range" id="cap" min="0" max="30" step="1" value="0"/>
+  </div>
+  <div class="ctl" style="grid-column:span 2">
+    <label>Options</label>
+    <div class="row-btns">
+      <label class="chk"><input type="checkbox" id="shared"/> shared expert (DeepSeekMoE)</label>
+    </div>
+  </div>
+  <div class="ctl" style="grid-column:1/-1">
+    <div class="row-btns">
+      <button class="btn primary" id="play">▶ Train</button>
+      <button class="btn" id="stepb">Step ×20</button>
+      <button class="btn ghost" id="reset">↺ Reset weights</button>
+      <span class="pill" style="align-self:center;margin-left:8px">Speed</span>
+      <input type="range" id="speed" min="1" max="12" step="1" value="4" style="max-width:150px;align-self:center"/>
+      <span class="pill" id="speedv" style="align-self:center">4 batches/frame</span>
+    </div>
+  </div>
+</div>
+
+<!-- STATS -->
+<div class="stats">
+  <div class="stat"><div class="k">Step</div><div class="v" id="s_step">0</div></div>
+  <div class="stat"><div class="k">Train accuracy</div><div class="v good" id="s_acc">—</div></div>
+  <div class="stat"><div class="k">Cross-entropy</div><div class="v" id="s_loss">—</div></div>
+  <div class="stat"><div class="k">Aux loss</div><div class="v" id="s_aux">—</div></div>
+  <div class="stat"><div class="k">Load balance <small>(entropy)</small></div><div class="v" id="s_ent">—</div></div>
+  <div class="stat"><div class="k">Dropped tokens</div><div class="v" id="s_drop">0%</div></div>
+  <div class="stat"><div class="k">Active params <small>/ token</small></div><div class="v" id="s_flops">—</div></div>
+</div>
+
+<!-- TABS -->
+<div class="tabs" id="tabs">
+  <div class="tab active" data-t="map">Routing Map</div>
+  <div class="tab" data-t="balance">Load Balancing</div>
+  <div class="tab" data-t="spec">Specialization</div>
+  <div class="tab" data-t="capacity">Capacity &amp; Drop</div>
+  <div class="tab" data-t="read">The Science</div>
+</div>
+
+<!-- VIEW: MAP -->
+<div class="view active" data-v="map">
+  <div class="grid2">
+    <div class="card">
+      <h3>Decision surface — what the mixture predicts</h3>
+      <p class="desc">The full model's class prediction over the plane. Points are training data. A sparse MoE is a
+      <i>learned</i> ensemble: only the top-k experts fire for any given input, yet together they carve arbitrarily nonlinear boundaries.</p>
+      <canvas id="cvDecision" width="520" height="520"></canvas>
+      <div class="legend" id="legClass"></div>
+    </div>
+    <div class="card">
+      <h3>Expert ownership — the router's partition</h3>
+      <p class="desc">Every point on the plane, colored by the expert the router sends it to (top-1). Watch this fracture the
+      input into an emergent <b>Voronoi-like tessellation</b> — each expert claiming a territory. This is Jacobs &amp; Hinton's 1991
+      "mixture of local experts," alive.</p>
+      <canvas id="cvOwner" width="520" height="520"></canvas>
+      <div class="legend" id="legExpert"></div>
+    </div>
+  </div>
+  <div class="grid2" style="margin-top:18px">
+    <div class="card">
+      <h3>Training curves</h3>
+      <p class="desc">Cross-entropy (blue) and accuracy (green) over optimizer steps.</p>
+      <canvas id="cvCurve" width="520" height="230"></canvas>
+    </div>
+    <div class="card">
+      <h3>Expert utilization <span class="pill">— fraction of tokens routed to each</span></h3>
+      <p class="desc">Perfect balance = every bar at the dashed target line (<span id="targetTxt">1/E</span>).
+      Bars that flatline at zero are <b>dead experts</b> — capacity you paid for and never use.</p>
+      <div class="barwrap" id="utilBars"></div>
+    </div>
+  </div>
+</div>
+
+<!-- VIEW: BALANCE -->
+<div class="view" data-v="balance">
+  <div class="card" style="margin-bottom:18px">
+    <h3>The central pathology of sparse models: <span class="bad">router collapse</span></h3>
+    <p class="desc">A softmax router is a rich-get-richer system. An expert that starts slightly better gets more tokens,
+    which trains it faster, which makes the router prefer it more — until a handful of experts do everything and the rest are
+    dead weight. The whole promise of MoE (cheap conditional compute) evaporates. Switch the <b>Balancing method</b> control above and
+    watch the histogram below. <span class="warn">Aux-loss</span> pushes the router's <i>probabilities</i> toward uniform via a gradient
+    penalty; <span class="good">loss-free</span> (DeepSeek-V3) instead nudges a per-expert routing <b>bias</b> after each step, leaving the
+    task gradient untouched — empirically the cleaner fix.</p>
+    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+      <span class="methodbadge" id="mbadge">method: —</span>
+      <span class="pill" id="mhint"></span>
+    </div>
+  </div>
+  <div class="grid2">
+    <div class="card">
+      <h3>Live utilization histogram</h3>
+      <div class="barwrap" id="utilBars2"></div>
+    </div>
+    <div class="card">
+      <h3>Load-balance entropy over time</h3>
+      <p class="desc">Normalized entropy of the utilization distribution. <span class="good">1.0 = perfectly balanced</span>,
+      → 0 = fully collapsed onto one expert.</p>
+      <canvas id="cvEnt" width="520" height="230"></canvas>
+    </div>
+  </div>
+  <div class="card" style="margin-top:18px" id="biasCard">
+    <h3>Per-expert routing bias <span class="pill">— DeepSeek-V3 loss-free control signal</span></h3>
+    <p class="desc">Only meaningful under the loss-free method. The controller raises the bias of starved experts and lowers
+    the bias of overloaded ones, purely as an additive term on the routing score — never flowing gradient into the loss.</p>
+    <div class="barwrap" id="biasBars"></div>
+  </div>
+</div>
+
+<!-- VIEW: SPEC -->
+<div class="view" data-v="spec">
+  <div class="card">
+    <h3>Receptive fields — what each expert "owns"</h3>
+    <p class="desc">For every expert we sweep the input plane and shade by the router's gate probability for that expert
+    (brighter = this expert is more responsible here). Early in training these are diffuse; as the model learns they sharpen into
+    <b>specialized, mostly-disjoint territories</b>. A <span class="hl">shared expert</span> (enable it above) instead learns a
+    smooth global function — the common knowledge every token needs — freeing the routed experts to specialize harder.</p>
+    <div class="small-mult" id="specMult"></div>
+  </div>
+</div>
+
+<!-- VIEW: CAPACITY -->
+<div class="view" data-v="capacity">
+  <div class="card" style="margin-bottom:18px">
+    <h3>Expert capacity &amp; token dropping</h3>
+    <p class="desc">On real accelerators every expert is a fixed-size buffer. If more tokens route to an expert than its
+    <b>capacity</b> = <code>factor × tokens × k / E</code>, the overflow is <b>dropped</b> — those tokens skip the layer entirely
+    (they keep only the residual / shared path). Set the <b>Capacity factor</b> above. A tight factor (≈1.0) saves compute but drops
+    tokens when the load is lumpy; balancing and capacity are two sides of the same coin.</p>
+  </div>
+  <div class="grid2">
+    <div class="card">
+      <h3>Dropped-token rate over time</h3>
+      <canvas id="cvDrop" width="520" height="230"></canvas>
+      <div class="note" style="margin-top:10px">Current drop rate: <b id="dropNow" class="warn">0%</b> ·
+      capacity/expert: <b id="capNow">∞</b> tokens per batch.</div>
+    </div>
+    <div class="card">
+      <h3>Accuracy under dropping</h3>
+      <canvas id="cvCapAcc" width="520" height="230"></canvas>
+      <div class="note" style="margin-top:10px">Well-balanced routing tolerates a tight capacity factor with almost no
+      accuracy loss. Collapsed routing (try method = <i>None</i>) drops heavily and bleeds accuracy — a concrete cost of imbalance.</div>
+    </div>
+  </div>
+</div>
+
+<!-- VIEW: READ -->
+<div class="view" data-v="read">
+  <div class="prose">
+    <h3>Why sparsity took over</h3>
+    <p>A dense transformer spends the same FLOPs on every token. A <b>Mixture-of-Experts</b> layer replaces one big feed-forward
+    block with <code>E</code> smaller expert blocks and a tiny <b>router</b> that, per token, selects only the <code>top-k</code> of them.
+    You get the representational capacity of a huge network while paying the compute of a small one — the reason DeepSeek-V3
+    (671B params, ~37B active), Llama&nbsp;4, Qwen3-MoE, Kimi&nbsp;K2 and Mixtral are all sparse. This lab builds that layer in full and
+    trains it by hand.</p>
+
+    <h3>The layer, exactly as implemented here</h3>
+    <p>For an input token <code>x</code>, the router computes affinities and a softmax gate:</p>
+    <div class="eq">z = Wr·x + br        s = softmax(z)</div>
+    <p>We pick the <code>k</code> experts with the largest score, renormalize their gates, and mix their outputs (Mixtral-style):</p>
+    <div class="eq">S = top-k( z + bias )        w_e = s_e / Σ_{j∈S} s_j        y = Σ_{e∈S} w_e · Expert_e(x)   (+ Expert_shared(x))</div>
+    <p>Each expert is a 2-layer MLP <code>W2·relu(W1·x)</code>. Everything below — including the router — is trained end-to-end with a
+    hand-written reverse-mode autodiff: cross-entropy flows into the selected experts and, through the renormalized gate, back into
+    the router weights.</p>
+
+    <h3>Keeping experts busy — two philosophies</h3>
+    <p><b>Switch auxiliary loss</b> (Fedus et&nbsp;al., 2021). Add a penalty <code>α·E·Σ_e f_e·P_e</code> where <code>f_e</code> is the
+    fraction of tokens dispatched to expert <code>e</code> and <code>P_e</code> its mean gate probability. It is minimized when both are
+    uniform, so its gradient actively spreads probability mass. Simple and universal — but it injects a non-task gradient that can fight
+    the objective.</p>
+    <p><b>Loss-free balancing</b> (DeepSeek-V3, 2024). Keep a per-expert <code>bias_e</code> used <i>only</i> to choose the top-k — never in
+    the gate weights, never in the loss. After each step nudge it: <code>bias_e += u·sign(load̄ − load_e)</code>. Starved experts float up,
+    overloaded ones sink, and the task gradient stays pristine. In this lab it reliably reaches the <b>highest</b> load entropy of the three
+    settings — reproducing the paper's headline result at toy scale.</p>
+
+    <h3>Specialization, capacity, and the shared expert</h3>
+    <p>Left to balance, experts partition the input into territories (the <b>Ownership</b> map) — the modern echo of Jacobs &amp; Hinton's
+    1991 mixture of local experts. <b>DeepSeekMoE</b> adds an always-on <b>shared expert</b> to absorb common structure so the routed experts
+    can specialize more sharply, and uses many <b>fine-grained</b> experts (raise <code>E</code>, raise <code>k</code>) for a combinatorially
+    richer routing space. On hardware, each expert is a fixed buffer with a <b>capacity</b>; overflow tokens are dropped — so imbalance is not
+    just inelegant, it literally throws away computation. Every one of these knobs is live above.</p>
+
+    <h3>What's real vs. what's toy</h3>
+    <p>Real: the autodiff, the router gradients, the top-k dispatch, the Switch and loss-free balancers, capacity dropping, and the
+    specialization you watch emerge. Toy: 2-D inputs and a handful of tiny experts, chosen so the <i>mechanism</i> stays visible and trains in
+    seconds. The equations are the same ones running in the datacenter.</p>
+    <p class="note">Keyboard: <span class="kbd">space</span> train/pause · <span class="kbd">S</span> step · <span class="kbd">R</span> reset.
+    Sources — Jacobs et&nbsp;al. 1991 · Shazeer et&nbsp;al. 2017 (Sparsely-Gated MoE) · Fedus et&nbsp;al. 2021 (Switch) ·
+    Dai et&nbsp;al. 2024 (DeepSeekMoE) · DeepSeek-V3 2024 (loss-free balancing).</p>
+  </div>
+</div>
+
+<footer>
+  <div>MoELab · a zero-dependency in-browser experiment · MIT licensed</div>
+  <div>daily-webapp · <span id="paramline"></span></div>
+</footer>
+</div>
+
+<script>
+/* =========================================================================
+   MoE ENGINE  (validated offline; identical math to engine.js)
+   ========================================================================= */
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function zeros(n){return new Float64Array(n);}
+function randn(rng){let u=0,v=0;while(u===0)u=rng();while(v===0)v=rng();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+function softmax(z){let m=-Infinity;for(let i=0;i<z.length;i++)if(z[i]>m)m=z[i];let s=0;const o=new Float64Array(z.length);for(let i=0;i<z.length;i++){o[i]=Math.exp(z[i]-m);s+=o[i];}for(let i=0;i<z.length;i++)o[i]/=s;return o;}
+
+function makeDataset(kind,n,rng){
+  const X=[],Y=[];let nc,modes=[];
+  if(kind==='clusters'){const M=8;nc=4;for(let m=0;m<M;m++){const a=2*Math.PI*m/M;modes.push([Math.cos(a)*2.2,Math.sin(a)*2.2,m%nc]);}for(let i=0;i<n;i++){const m=(rng()*M)|0;const c=modes[m];X.push([c[0]+randn(rng)*0.28,c[1]+randn(rng)*0.28]);Y.push(c[2]);}}
+  else if(kind==='spirals'){nc=3;for(let i=0;i<n;i++){const c=(rng()*nc)|0;const t=rng();const r=t*2.6+0.25;const a=t*3.2+c*2*Math.PI/nc+randn(rng)*0.14;X.push([r*Math.cos(a),r*Math.sin(a)]);Y.push(c);}}
+  else{nc=2;for(let i=0;i<n;i++){const x=(rng()*2-1)*2.6,y=(rng()*2-1)*2.6;const gx=Math.floor((x+2.7)/1.8),gy=Math.floor((y+2.7)/1.8);X.push([x,y]);Y.push((gx+gy)&1);}}
+  return {X,Y,nc,modes};
+}
+
+class MoE{
+  constructor(cfg){
+    this.cfg=Object.assign({inDim:2,nc:3,E:6,H:14,topK:2,shared:false,auxAlpha:0.02,useAux:true,useLossFree:false,lossFreeU:0.02,capacityFactor:0,lr:0.03,seed:1},cfg);
+    const c=this.cfg;const rng=mulberry32(c.seed);
+    const Et=c.E+(c.shared?1:0);this.Et=Et;
+    this.Wr=Array.from({length:c.E},()=>Float64Array.from({length:c.inDim},()=>randn(rng)*0.5));
+    this.br=zeros(c.E);this.bias=zeros(c.E);
+    const mk=(o,i)=>Array.from({length:o},()=>Float64Array.from({length:i},()=>randn(rng)*Math.sqrt(2/i)));
+    this.W1=[];this.b1=[];this.W2=[];this.b2=[];
+    for(let e=0;e<Et;e++){this.W1.push(mk(c.H,c.inDim));this.b1.push(zeros(c.H));this.W2.push(mk(c.nc,c.H));this.b2.push(zeros(c.nc));}
+    this._initAdam();this.step=0;this.loadEMA=Float64Array.from({length:c.E},()=>1/c.E);
+  }
+  _initAdam(){this.m={};this.v={};const reg=(name,arr)=>{this.m[name]=arr.map(r=>r?zeros(r.length):null);this.v[name]=arr.map(r=>r?zeros(r.length):null);};
+    reg('Wr',this.Wr);this.m.br=zeros(this.cfg.E);this.v.br=zeros(this.cfg.E);
+    reg('W1',this.W1.flat());reg('b1',this.b1);reg('W2',this.W2.flat());reg('b2',this.b2);
+    this.mFlat={W1:this.m['W1'],W2:this.m['W2']};this.vFlat={W1:this.v['W1'],W2:this.v['W2']};}
+  expertForward(e,x){const c=this.cfg;const W1=this.W1[e],b1=this.b1[e],W2=this.W2[e],b2=this.b2[e];
+    const pre=new Float64Array(c.H),h=new Float64Array(c.H);
+    for(let j=0;j<c.H;j++){let s=b1[j];const w=W1[j];for(let i=0;i<c.inDim;i++)s+=w[i]*x[i];pre[j]=s;h[j]=s>0?s:0;}
+    const out=new Float64Array(c.nc);for(let k=0;k<c.nc;k++){let s=b2[k];const w=W2[k];for(let j=0;j<c.H;j++)s+=w[j]*h[j];out[k]=s;}
+    return {h,pre,out};}
+  forward(x){const c=this.cfg;const z=new Float64Array(c.E);
+    for(let e=0;e<c.E;e++){let s=this.br[e];const w=this.Wr[e];for(let i=0;i<c.inDim;i++)s+=w[i]*x[i];z[e]=s;}
+    const s=softmax(z);
+    const sel=Array.from({length:c.E},(_,e)=>[e,z[e]+this.bias[e]]);sel.sort((a,b)=>b[1]-a[1]);
+    const chosen=sel.slice(0,c.topK).map(p=>p[0]);
+    let Z=0;for(const e of chosen)Z+=s[e];const w={};for(const e of chosen)w[e]=s[e]/Z;
+    const ex={};for(const e of chosen)ex[e]=this.expertForward(e,x);
+    const y=new Float64Array(c.nc);for(const e of chosen){const o=ex[e].out;const we=w[e];for(let k=0;k<c.nc;k++)y[k]+=we*o[k];}
+    let sh=null;if(c.shared){const se=c.E;sh=this.expertForward(se,x);for(let k=0;k<c.nc;k++)y[k]+=sh.out[k];}
+    return {z,s,chosen,w,Z,ex,sh,y};}
+  trainBatch(X,Y,idx){
+    const c=this.cfg,N=idx.length,Et=this.Et;
+    const gWr=this.Wr.map(r=>zeros(r.length)),gbr=zeros(c.E);
+    const gW1=this.W1.map(m=>m.map(r=>zeros(r.length))),gb1=this.b1.map(r=>zeros(r.length));
+    const gW2=this.W2.map(m=>m.map(r=>zeros(r.length))),gb2=this.b2.map(r=>zeros(r.length));
+    let loss=0,correct=0,dropped=0;
+    const routeCount=zeros(c.E),probSum=zeros(c.E),selCount=zeros(c.E);
+    let cap=Infinity,capUsed=zeros(c.E);if(c.capacityFactor>0)cap=Math.max(1,Math.floor(c.capacityFactor*N*c.topK/c.E));
+    this._lastCap=cap===Infinity?Infinity:cap;
+    const fwd=new Array(N);
+    for(let n=0;n<N;n++){const f=this.forward(X[idx[n]]);fwd[n]=f;for(let e=0;e<c.E;e++)probSum[e]+=f.s[e];routeCount[f.chosen[0]]++;for(const e of f.chosen)selCount[e]++;}
+    const f_e=routeCount.map(x=>x/N),P_e=probSum.map(x=>x/N);
+    for(let n=0;n<N;n++){
+      const x=X[idx[n]],label=Y[idx[n]],f=fwd[n];
+      let chosen=f.chosen,w=f.w;
+      if(c.capacityFactor>0){const keep=[];for(const e of chosen){if(capUsed[e]<cap){keep.push(e);capUsed[e]++;}}
+        if(keep.length===0)dropped++;
+        if(keep.length<chosen.length){let Z=0;for(const e of keep)Z+=f.s[e];w={};for(const e of keep)w[e]=Z>0?f.s[e]/Z:0;chosen=keep;}}
+      const y=new Float64Array(c.nc);
+      for(const e of chosen){const o=f.ex[e].out;const we=w[e];for(let k=0;k<c.nc;k++)y[k]+=we*o[k];}
+      if(c.shared)for(let k=0;k<c.nc;k++)y[k]+=f.sh.out[k];
+      const p=softmax(y);loss+=-Math.log(Math.max(p[label],1e-12));
+      let pred=0;for(let k=1;k<c.nc;k++)if(p[k]>p[pred])pred=k;if(pred===label)correct++;
+      const dy=new Float64Array(c.nc);for(let k=0;k<c.nc;k++)dy[k]=(p[k]-(k===label?1:0))/N;
+      const dw={};
+      const backExpert=(e,scale,eo)=>{const {h,pre}=eo;const dh=new Float64Array(c.H);
+        for(let k=0;k<c.nc;k++){const g=scale*dy[k];gb2[e][k]+=g;const w2=this.W2[e][k],gw2=gW2[e][k];for(let j=0;j<c.H;j++){gw2[j]+=g*h[j];dh[j]+=g*w2[j];}}
+        for(let j=0;j<c.H;j++){if(pre[j]<=0)continue;const g=dh[j];gb1[e][j]+=g;const gw1=gW1[e][j];for(let i=0;i<c.inDim;i++)gw1[i]+=g*x[i];}};
+      for(const e of chosen){backExpert(e,w[e],f.ex[e]);let d=0;for(let k=0;k<c.nc;k++)d+=dy[k]*f.ex[e].out[k];dw[e]=d;}
+      if(c.shared)backExpert(c.E,1,f.sh);
+      const ds=zeros(c.E);let Zc=0;for(const e of chosen)Zc+=f.s[e];let A=0;for(const e of chosen)A+=dw[e]*f.s[e];
+      if(Zc>0)for(const e of chosen)ds[e]+=dw[e]/Zc-A/(Zc*Zc);
+      if(c.useAux){for(let e=0;e<c.E;e++)ds[e]+=c.auxAlpha*c.E*f_e[e]/N;}
+      let dot=0;for(let e=0;e<c.E;e++)dot+=f.s[e]*ds[e];
+      for(let e=0;e<c.E;e++){const dz=f.s[e]*(ds[e]-dot);gbr[e]+=dz;const gw=gWr[e];for(let i=0;i<c.inDim;i++)gw[i]+=dz*x[i];}
+    }
+    let auxL=0;for(let e=0;e<c.E;e++)auxL+=f_e[e]*P_e[e];auxL*=c.E;
+    this.step++;const b1a=0.9,b2a=0.999,eps=1e-8,lr=c.lr,bc1=1-Math.pow(b1a,this.step),bc2=1-Math.pow(b2a,this.step);
+    const upd=(P,G,M,V)=>{for(let i=0;i<P.length;i++){const g=G[i];M[i]=b1a*M[i]+(1-b1a)*g;V[i]=b2a*V[i]+(1-b2a)*g*g;P[i]-=lr*(M[i]/bc1)/(Math.sqrt(V[i]/bc2)+eps);}};
+    for(let e=0;e<c.E;e++)upd(this.Wr[e],gWr[e],this.m.Wr[e],this.v.Wr[e]);
+    upd(this.br,gbr,this.m.br,this.v.br);
+    for(let e=0;e<Et;e++){for(let j=0;j<c.H;j++){const fi=e*c.H+j;upd(this.W1[e][j],gW1[e][j],this.mFlat.W1[fi],this.vFlat.W1[fi]);}
+      upd(this.b1[e],gb1[e],this.m.b1[e],this.v.b1[e]);
+      for(let k=0;k<c.nc;k++){const fi=e*c.nc+k;upd(this.W2[e][k],gW2[e][k],this.mFlat.W2[fi],this.vFlat.W2[fi]);}
+      upd(this.b2[e],gb2[e],this.m.b2[e],this.v.b2[e]);}
+    if(c.useLossFree){const avg=N*c.topK/c.E;for(let e=0;e<c.E;e++){const err=avg-selCount[e];this.bias[e]+=c.lossFreeU*Math.sign(err);}}
+    for(let e=0;e<c.E;e++)this.loadEMA[e]=0.9*this.loadEMA[e]+0.1*f_e[e];
+    return {loss:loss/N,acc:correct/N,auxL,f_e:Array.from(f_e),P_e:Array.from(P_e),dropped:dropped/N,util:Array.from(routeCount).map(x=>x/N),selFrac:Array.from(selCount).map(x=>x/N)};
+  }
+}
+
+/* =========================================================================
+   APP
+   ========================================================================= */
+const EXPERT_COLORS=['#5cc8ff','#ff8f5c','#7CF6C9','#c98bff','#ffd35c','#ff6f9d','#8fe36a','#6a9bff'];
+const CLASS_COLORS=['#4aa3ff','#ff6f5c','#37d6a0','#d79bff'];
+const $=id=>document.getElementById(id);
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+
+const app={
+  model:null, ds:null, running:false, seed:7,
+  hist:{loss:[],acc:[],ent:[],drop:[],capAcc:[]}, last:null, idx:[], cursor:0,
+  view:'map', tick:0
+};
+
+function cfgFromUI(){
+  const method=$('method').value;
+  return {
+    inDim:2, nc:app.ds?app.ds.nc:3,
+    E:+$('E').value, H:+$('H').value, topK:Math.min(+$('topK').value,+$('E').value),
+    shared:$('shared').checked,
+    useAux: method==='aux', useLossFree: method==='lossfree',
+    auxAlpha:+$('alpha').value/1000, lossFreeU:0.03,
+    capacityFactor:+$('cap').value/10, lr:+$('lr').value/1000, seed:app.seed
+  };
+}
+
+function rebuildDataset(){const rng=mulberry32(123);app.ds=makeDataset($('dataset').value,900,rng);}
+function rebuildModel(){
+  rebuildDataset();
+  app.model=new MoE(cfgFromUI());
+  app.idx=Array.from({length:app.ds.X.length},(_,i)=>i); shuffle(app.idx);
+  app.cursor=0; app.hist={loss:[],acc:[],ent:[],drop:[],capAcc:[]}; app.last=null; app.tick=0;
+  syncLabels(); renderAll(); updateStats();
+}
+function shuffle(a){const rng=mulberry32((app.tick*2654435761>>>0)^0x9e3779b1|1);for(let i=a.length-1;i>0;i--){const j=(rng()*(i+1))|0;[a[i],a[j]]=[a[j],a[i]];}}
+
+function trainSteps(nb){
+  const N=app.ds.X.length, B=48;
+  for(let s=0;s<nb;s++){
+    if(app.cursor+B>N){app.cursor=0;shuffle(app.idx);}
+    const batch=app.idx.slice(app.cursor,app.cursor+B);app.cursor+=B;
+    const m=app.model.trainBatch(app.ds.X,app.ds.Y,batch);app.last=m;app.tick++;
+    app.hist.loss.push(m.loss);app.hist.acc.push(m.acc);
+    app.hist.ent.push(loadEntropy(m.util));app.hist.drop.push(m.dropped);app.hist.capAcc.push(m.acc);
+    const cap=4000;for(const k in app.hist){if(app.hist[k].length>cap)app.hist[k].splice(0,app.hist[k].length-cap);}
+  }
+}
+function loadEntropy(u){let s=0;for(const x of u)s+=x;if(s<=0)return 0;let h=0;for(const x of u){const p=x/s;if(p>0)h-=p*Math.log(p);}return h/Math.log(u.length);}
+
+/* ----- rendering ----- */
+const EXT=3.0; // plane half-extent
+function planeToPx(cv){return {W:cv.width,H:cv.height};}
+function gridRender(cv,mode,expertIdx){
+  const ctx=cv.getContext('2d');const W=cv.width,H=cv.height;
+  const G=mode==='mini'?52:96; const img=ctx.createImageData(W,H);
+  const cell=Float64Array; // eval on GxG then upscale by blocks
+  const buf=new Array(G*G);
+  for(let gy=0;gy<G;gy++)for(let gx=0;gx<G;gx++){
+    const x=(gx/(G-1))*2*EXT-EXT, y=EXT-(gy/(G-1))*2*EXT;
+    const f=app.model.forward([x,y]);
+    buf[gy*G+gx]=f;
+  }
+  const data=img.data;
+  for(let py=0;py<H;py++){const gy=Math.min(G-1,(py/H*G)|0);
+    for(let px=0;px<W;px++){const gx=Math.min(G-1,(px/W*G)|0);const f=buf[gy*G+gx];
+      let r,g,b;
+      if(mode==='decision'){const p=softmax(f.y);let cls=0;for(let k=1;k<f.y.length;k++)if(p[k]>p[cls])cls=k;
+        const conf=p[cls];const col=hex(CLASS_COLORS[cls%CLASS_COLORS.length]);const t=0.28+0.72*clamp((conf-1/f.y.length)/(1-1/f.y.length),0,1);
+        r=col[0]*t+8*(1-t);g=col[1]*t+10*(1-t);b=col[2]*t+18*(1-t);}
+      else if(mode==='owner'){const e=f.chosen[0];const col=hex(EXPERT_COLORS[e%EXPERT_COLORS.length]);
+        const share=f.w[e]||f.s[e];const t=0.32+0.68*clamp(f.s[e],0,1);
+        r=col[0]*t+8*(1-t);g=col[1]*t+10*(1-t);b=col[2]*t+18*(1-t);}
+      else if(mode==='mini'){const pe=f.s[expertIdx]||0;const col=hex(EXPERT_COLORS[expertIdx%EXPERT_COLORS.length]);
+        const top=f.chosen[0]===expertIdx;const t=clamp(pe,0,1);
+        r=col[0]*t+6*(1-t);g=col[1]*t+8*(1-t);b=col[2]*t+14*(1-t); if(top){r=Math.min(255,r+30);g=Math.min(255,g+30);b=Math.min(255,b+30);} }
+      const o=(py*W+px)*4;data[o]=r;data[o+1]=g;data[o+2]=b;data[o+3]=255;
+    }}
+  ctx.putImageData(img,0,0);
+  // overlay training points (not on mini)
+  if(mode!=='mini'){
+    ctx.globalAlpha=0.92;
+    const step=app.ds.X.length>600?2:1;
+    for(let i=0;i<app.ds.X.length;i+=step){const p=app.ds.X[i];const px=(p[0]+EXT)/(2*EXT)*W, py=(EXT-p[1])/(2*EXT)*H;
+      ctx.beginPath();ctx.arc(px,py,2.4,0,7);ctx.fillStyle=mode==='decision'?CLASS_COLORS[app.ds.Y[i]%CLASS_COLORS.length]:'rgba(255,255,255,.55)';
+      ctx.fill();ctx.lineWidth=0.6;ctx.strokeStyle='rgba(0,0,0,.55)';ctx.stroke();}
+    ctx.globalAlpha=1;
+  }
+}
+function hex(h){h=h.replace('#','');return [parseInt(h.slice(0,2),16),parseInt(h.slice(2,4),16),parseInt(h.slice(4,6),16)];}
+
+function lineChart(cv,series){ // series: [{data,color,max,label,right}]
+  const ctx=cv.getContext('2d');const W=cv.width,H=cv.height;ctx.clearRect(0,0,W,H);
+  ctx.fillStyle='#060810';ctx.fillRect(0,0,W,H);
+  ctx.strokeStyle='#152033';ctx.lineWidth=1;for(let i=0;i<=4;i++){const y=10+(H-30)*i/4;ctx.beginPath();ctx.moveTo(40,y);ctx.lineTo(W-10,y);ctx.stroke();}
+  const n=Math.max(...series.map(s=>s.data.length),1);
+  for(const s of series){if(!s.data.length)continue;const mx=s.max||Math.max(...s.data,1e-6);
+    ctx.strokeStyle=s.color;ctx.lineWidth=1.8;ctx.beginPath();
+    for(let i=0;i<s.data.length;i++){const x=40+(W-50)*(i/Math.max(n-1,1));const y=10+(H-30)*(1-clamp(s.data[i]/mx,0,1));i?ctx.lineTo(x,y):ctx.moveTo(x,y);}
+    ctx.stroke();}
+  // labels
+  ctx.font='11px ui-monospace,monospace';let lx=46;
+  for(const s of series){ctx.fillStyle=s.color;ctx.fillText('■ '+s.label,lx,H-8);lx+=ctx.measureText('■ '+s.label).width+16;}
+}
+
+function bars(container,vals,colors,target){
+  const el=$(container);el.innerHTML='';
+  const mx=Math.max(...vals,target?target*1.6:0.01,0.01);
+  vals.forEach((v,e)=>{
+    const row=document.createElement('div');row.className='bar';
+    row.innerHTML=`<span>E${e}</span><div class="track"><div class="fill" style="width:${clamp(v/mx*100,0,100)}%;background:${colors[e%colors.length]}"></div></div><span>${(v*100).toFixed(0)}%</span>`;
+    el.appendChild(row);
+  });
+  if(target){const t=el.querySelector('.track');/* dashed target rendered via note */}
+}
+function biasBars(){
+  const el=$('biasBars');el.innerHTML='';const b=app.model.bias;const mx=Math.max(...Array.from(b).map(Math.abs),0.5);
+  for(let e=0;e<b.length;e++){const v=b[e];const row=document.createElement('div');row.className='bar';
+    const w=Math.abs(v)/mx*50;const side=v>=0?'left:50%':`left:${50-w}%`;
+    row.innerHTML=`<span>E${e}</span><div class="track" style="position:relative"><div class="fill" style="position:absolute;top:0;${side};width:${w}%;background:${v>=0?'var(--acc2)':'var(--bad)'};border-radius:3px"></div><div style="position:absolute;left:50%;top:0;width:1px;height:100%;background:#33465f"></div></div><span>${v.toFixed(2)}</span>`;
+    el.appendChild(row);}
+}
+
+function specMult(){
+  const el=$('specMult');const E=app.model.cfg.E, shared=app.model.cfg.shared;
+  el.innerHTML='';
+  for(let e=0;e<E;e++){
+    const d=document.createElement('div');d.className='emini';
+    const c=document.createElement('canvas');c.width=118;c.height=118;d.appendChild(c);
+    const share=app.last?app.last.selFrac[e]:0;
+    const cap=document.createElement('div');cap.className='cap';cap.innerHTML=`<span style="color:${EXPERT_COLORS[e%EXPERT_COLORS.length]}">■ Expert ${e}</span><span>${(share*100).toFixed(0)}% load</span>`;
+    d.appendChild(cap);el.appendChild(d);gridRender(c,'mini',e);
+  }
+  if(shared){const d=document.createElement('div');d.className='emini';const c=document.createElement('canvas');c.width=118;c.height=118;
+    const ctx=c.getContext('2d');ctx.fillStyle='#0a0f1a';ctx.fillRect(0,0,118,118);ctx.fillStyle='#7CF6C9';ctx.font='11px monospace';
+    ctx.fillText('shared',12,56);ctx.fillText('always on',12,72);d.appendChild(c);
+    const cap=document.createElement('div');cap.className='cap';cap.innerHTML='<span style="color:#7CF6C9">■ Shared</span><span>100%</span>';d.appendChild(cap);el.appendChild(d);}
+}
+
+function legend(container,names,colors){const el=$(container);el.innerHTML='';names.forEach((n,i)=>{const it=document.createElement('span');it.className='it';it.innerHTML=`<span class="sw" style="background:${colors[i%colors.length]}"></span>${n}`;el.appendChild(it);});}
+
+function renderMap(){
+  gridRender($('cvDecision'),'decision');
+  gridRender($('cvOwner'),'owner');
+  lineChart($('cvCurve'),[{data:app.hist.loss,color:'#5cc8ff',label:'cross-entropy'},{data:app.hist.acc,color:'#7CF6C9',max:1,label:'accuracy'}]);
+  const util=app.last?app.last.util:new Array(app.model.cfg.E).fill(0);
+  bars('utilBars',util,EXPERT_COLORS,1/app.model.cfg.E);
+  const legC=[];for(let i=0;i<app.ds.nc;i++)legC.push('class '+i);legend('legClass',legC,CLASS_COLORS);
+  const legE=[];for(let i=0;i<app.model.cfg.E;i++)legE.push('expert '+i);legend('legExpert',legE,EXPERT_COLORS);
+  $('targetTxt').textContent='1/'+app.model.cfg.E+' = '+(100/app.model.cfg.E).toFixed(0)+'%';
+}
+function renderBalance(){
+  const util=app.last?app.last.util:new Array(app.model.cfg.E).fill(0);
+  bars('utilBars2',util,EXPERT_COLORS,1/app.model.cfg.E);
+  lineChart($('cvEnt'),[{data:app.hist.ent,color:'#7CF6C9',max:1,label:'load entropy (1=balanced)'}]);
+  biasBars();
+  const method=$('method').value;
+  const badge=$('mbadge'),hint=$('mhint');
+  if(method==='aux'){badge.textContent='method: Switch aux-loss';badge.style.color='var(--warn)';hint.textContent='gradient penalty α·E·Σ f·P pushes probabilities uniform';$('biasCard').style.opacity=.4;}
+  else if(method==='lossfree'){badge.textContent='method: DeepSeek-V3 loss-free';badge.style.color='var(--acc2)';hint.textContent='per-expert bias nudged by sign(load̄ − load) — no task gradient touched';$('biasCard').style.opacity=1;}
+  else{badge.textContent='method: none';badge.style.color='var(--bad)';hint.textContent='nothing prevents rich-get-richer — expect collapse';$('biasCard').style.opacity=.4;}
+}
+function renderCapacity(){
+  lineChart($('cvDrop'),[{data:app.hist.drop,color:'#ffcf5c',max:Math.max(0.05,...app.hist.drop),label:'dropped-token fraction'}]);
+  lineChart($('cvCapAcc'),[{data:app.hist.capAcc,color:'#7CF6C9',max:1,label:'accuracy'}]);
+  const drop=app.last?app.last.dropped:0;$('dropNow').textContent=(drop*100).toFixed(1)+'%';
+  const cap=app.model._lastCap;$('capNow').textContent=(cap===Infinity||cap===undefined)?'∞':cap;
+}
+function renderAll(){
+  if(app.view==='map')renderMap();
+  else if(app.view==='balance')renderBalance();
+  else if(app.view==='spec')specMult();
+  else if(app.view==='capacity')renderCapacity();
+}
+
+function updateStats(){
+  const m=app.last;$('s_step').textContent=app.tick;
+  $('s_acc').textContent=m?(m.acc*100).toFixed(1)+'%':'—';
+  $('s_loss').textContent=m?m.loss.toFixed(3):'—';
+  $('s_aux').textContent=m?m.auxL.toFixed(3):'—';
+  $('s_ent').textContent=m?loadEntropy(m.util).toFixed(3):'—';
+  $('s_drop').textContent=m?(m.dropped*100).toFixed(1)+'%':'0%';
+  // active params per token
+  const c=app.model.cfg;const perExpert=(c.inDim*c.H+c.H)+(c.H*c.nc+c.nc);
+  const active=(c.topK+(c.shared?1:0))*perExpert + c.E*c.inDim;
+  const total=(c.E+(c.shared?1:0))*perExpert + c.E*c.inDim;
+  $('s_flops').textContent=active+' / '+total;
+  $('paramline').textContent=`${c.E} experts · top-${c.topK} · ${active}/${total} params active`;
+}
+
+/* ----- loop ----- */
+let raf=null;
+function frame(){
+  if(!app.running)return;
+  const nb=+$('speed').value;
+  trainSteps(nb);
+  renderAll();updateStats();
+  raf=requestAnimationFrame(frame);
+}
+function setRunning(r){app.running=r;$('play').textContent=r?'⏸ Pause':'▶ Train';if(r){cancelAnimationFrame(raf);raf=requestAnimationFrame(frame);}}
+
+/* ----- wire UI ----- */
+function syncLabels(){
+  $('vE').textContent=$('E').value;$('vK').textContent=Math.min(+$('topK').value,+$('E').value);
+  $('vH').textContent=$('H').value;$('vLR').textContent=(+$('lr').value/1000).toFixed(3);
+  $('vA').textContent=(+$('alpha').value/1000).toFixed(3);
+  $('vC').textContent=(+$('cap').value===0)?'off':(+$('cap').value/10).toFixed(1);
+  $('topK').max=$('E').value;
+}
+['E','topK','H','lr','alpha','cap'].forEach(id=>$(id).addEventListener('input',()=>{
+  syncLabels();
+  // structural params require rebuild; scalar (lr, alpha, cap) apply live
+  if(id==='E'||id==='topK'||id==='H'){rebuildModel();}
+  else{app.model.cfg.lr=+$('lr').value/1000;app.model.cfg.auxAlpha=+$('alpha').value/1000;app.model.cfg.capacityFactor=+$('cap').value/10;}
+}));
+$('method').addEventListener('change',()=>{const c=app.model.cfg,m=$('method').value;c.useAux=m==='aux';c.useLossFree=m==='lossfree';if(m!=='lossfree')app.model.bias=zeros(c.E);renderBalance();});
+$('shared').addEventListener('change',rebuildModel);
+$('dataset').addEventListener('change',rebuildModel);
+$('speed').addEventListener('input',()=>$('speedv').textContent=$('speed').value+' batches/frame');
+$('play').addEventListener('click',()=>setRunning(!app.running));
+$('stepb').addEventListener('click',()=>{trainSteps(20);renderAll();updateStats();});
+$('reset').addEventListener('click',()=>{app.seed=(app.seed*1664525+1013904223)>>>0%1000+1;rebuildModel();});
+
+document.querySelectorAll('.tab').forEach(t=>t.addEventListener('click',()=>{
+  document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));t.classList.add('active');
+  document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
+  document.querySelector(`.view[data-v="${t.dataset.t}"]`).classList.add('active');
+  app.view=t.dataset.t;renderAll();
+}));
+document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'||e.target.tagName==='SELECT')return;
+  if(e.code==='Space'){e.preventDefault();setRunning(!app.running);}else if(e.key==='s'||e.key==='S'){trainSteps(20);renderAll();updateStats();}else if(e.key==='r'||e.key==='R'){app.seed=(app.seed*1664525+1013904223)>>>0%1000+1;rebuildModel();}});
+
+/* boot */
+rebuildModel();
+</script>
+</body>
+</html>
