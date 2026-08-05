@@ -1,0 +1,1396 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DiffuLangLab — Masked Diffusion Language Model Laboratory</title>
+<meta name="description" content="Train a real masked diffusion language model in your browser. Watch text generate in parallel, any-order — the 2026 dLLM breakthrough (LLaDA, Mercury, Gemini Diffusion) made tangible. Dependency-free, from-scratch autograd.">
+<style>
+  :root{
+    --bg:#070912; --bg2:#0d1120; --panel:#111629; --panel2:#182036; --line:#26304c;
+    --ink:#e9eefb; --mut:#8b97b6; --dim:#57627f;
+    --cy:#4de3ff; --mg:#ff5ec4; --vi:#9b8cff; --good:#46e6a0; --warn:#ffcc5c; --bad:#ff6b6b;
+    --mono:'SF Mono',ui-monospace,'JetBrains Mono',Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);
+    font-family:'Inter',system-ui,-apple-system,Segoe UI,Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+  a{color:var(--cy);text-decoration:none}
+  a:hover{text-decoration:underline}
+  .wrap{max-width:1200px;margin:0 auto;padding:0 20px}
+  header.top{border-bottom:1px solid var(--line);
+    background:linear-gradient(180deg,#0b0f1d,#070912);position:sticky;top:0;z-index:50;backdrop-filter:blur(8px)}
+  .brand{display:flex;align-items:center;gap:14px;padding:16px 0}
+  .logo{width:44px;height:44px;border-radius:12px;flex:0 0 auto;position:relative;overflow:hidden;
+    background:radial-gradient(circle at 30% 25%,#4de3ff,#9b8cff 55%,#ff5ec4 105%);box-shadow:0 0 30px rgba(120,150,255,.4)}
+  .logo::after{content:"";position:absolute;inset:0;
+    background:repeating-linear-gradient(90deg,transparent,transparent 5px,rgba(7,9,18,.62) 5px,rgba(7,9,18,.62) 8px)}
+  .logo::before{content:"";position:absolute;left:8px;bottom:8px;width:9px;height:9px;border-radius:2px;
+    background:#070912;box-shadow:14px 0 0 rgba(7,9,18,.55),0 -14px 0 #070912;z-index:2}
+  .brand h1{font-size:21px;margin:0;letter-spacing:.2px}
+  .brand .sub{color:var(--mut);font-size:12.5px;margin-top:3px}
+  .brand .badge{margin-left:auto;font-family:var(--mono);font-size:11px;color:var(--vi);
+    border:1px solid var(--line);padding:5px 11px;border-radius:20px;background:var(--panel);white-space:nowrap}
+  nav.tabs{display:flex;gap:2px;overflow-x:auto;padding:4px 0 0;border-top:1px solid var(--line)}
+  nav.tabs button{flex:0 0 auto;background:none;border:none;color:var(--mut);font-family:var(--mono);
+    font-size:12.5px;padding:11px 13px;cursor:pointer;border-bottom:2px solid transparent;white-space:nowrap;transition:.15s}
+  nav.tabs button:hover{color:var(--ink)}
+  nav.tabs button.active{color:var(--ink);border-bottom-color:var(--cy)}
+  nav.tabs button .n{color:var(--dim);margin-right:7px}
+  main{padding:26px 0 90px}
+  .panel{display:none;animation:fade .35s ease}
+  .panel.active{display:block}
+  @keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+  .hd{margin-bottom:18px}
+  .hd h2{font-size:24px;margin:0 0 7px}
+  .hd p{color:var(--mut);margin:0;font-size:14px;line-height:1.65;max-width:820px}
+  .grid{display:grid;gap:16px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:17px}
+  .card h3{margin:0 0 5px;font-size:14px;letter-spacing:.3px}
+  .card h3 .t{color:var(--dim);font-family:var(--mono);font-weight:400;font-size:11px;margin-left:8px}
+  .card .desc{color:var(--mut);font-size:12.5px;line-height:1.6;margin:0 0 13px}
+  .ctrls{display:flex;flex-wrap:wrap;gap:15px;align-items:flex-end}
+  .ctrl{display:flex;flex-direction:column;gap:6px;min-width:128px}
+  .ctrl label{font-size:11px;color:var(--mut);font-family:var(--mono);display:flex;justify-content:space-between;gap:10px}
+  .ctrl label b{color:var(--cy);font-weight:600}
+  input[type=range]{-webkit-appearance:none;height:4px;border-radius:3px;background:var(--line);outline:none}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:15px;height:15px;border-radius:50%;
+    background:var(--cy);cursor:pointer;box-shadow:0 0 8px rgba(77,227,255,.55)}
+  input[type=range]::-moz-range-thumb{width:15px;height:15px;border:none;border-radius:50%;background:var(--cy);cursor:pointer}
+  select,input[type=text]{background:var(--bg2);border:1px solid var(--line);color:var(--ink);
+    border-radius:8px;padding:8px 10px;font-family:var(--mono);font-size:12px}
+  button.btn{background:var(--panel2);border:1px solid var(--line);color:var(--ink);border-radius:9px;
+    padding:9px 15px;font-family:var(--mono);font-size:12px;cursor:pointer;transition:.15s}
+  button.btn:hover{border-color:var(--cy);color:#fff}
+  button.btn.primary{background:linear-gradient(180deg,#1d84c0,#155f8e);border-color:#2f9ad0}
+  button.btn.primary:hover{background:linear-gradient(180deg,#25a0e0,#1a7099)}
+  button.btn.mag{background:linear-gradient(180deg,#b93a86,#8a2a63);border-color:#d24f9a}
+  button.btn:disabled{opacity:.4;cursor:not-allowed}
+  canvas{display:block;max-width:100%;border-radius:8px;background:var(--bg2)}
+  .stats{display:flex;flex-wrap:wrap;gap:10px;margin-top:13px}
+  .stat{background:var(--bg2);border:1px solid var(--line);border-radius:9px;padding:9px 13px;min-width:98px}
+  .stat .k{font-size:10.5px;color:var(--dim);font-family:var(--mono);text-transform:uppercase;letter-spacing:.5px}
+  .stat .v{font-size:19px;font-family:var(--mono);margin-top:3px}
+  .v.good{color:var(--good)} .v.warn{color:var(--warn)} .v.bad{color:var(--bad)} .v.cy{color:var(--cy)} .v.mg{color:var(--mg)} .v.vi{color:var(--vi)}
+  .two{grid-template-columns:1fr 1fr}
+  .side{grid-template-columns:330px 1fr}
+  @media(max-width:860px){.two,.side{grid-template-columns:1fr}}
+  .note{font-size:12.5px;color:var(--mut);line-height:1.65;background:var(--bg2);border-left:3px solid var(--vi);
+    border-radius:0 8px 8px 0;padding:12px 15px;margin-top:13px}
+  .note b{color:var(--ink)}
+  .seqrow{display:flex;flex-wrap:wrap;gap:6px;font-family:var(--mono);font-size:13px;margin-top:10px}
+  .tok{padding:8px 10px;border-radius:8px;background:var(--panel2);border:1px solid var(--line);min-width:34px;
+    text-align:center;position:relative;transition:.25s;cursor:default}
+  .tok.mask{color:var(--dim);border-style:dashed;background:transparent}
+  .tok .pi{position:absolute;top:-8px;left:-4px;font-size:9px;color:var(--dim)}
+  .tok .st{position:absolute;bottom:-8px;right:-3px;font-size:9px;color:var(--warn)}
+  .tok.just{box-shadow:0 0 0 2px var(--cy);}
+  .legend{display:flex;gap:15px;flex-wrap:wrap;font-family:var(--mono);font-size:11px;color:var(--mut);margin-top:10px}
+  .legend i{width:11px;height:11px;border-radius:3px;display:inline-block;margin-right:5px;vertical-align:-1px}
+  .barrow{display:flex;align-items:center;gap:8px;margin:4px 0;font-family:var(--mono);font-size:11px}
+  .barrow .lab{width:64px;color:var(--mut);text-align:right}
+  .barrow .track{flex:1;height:15px;background:var(--bg2);border-radius:4px;overflow:hidden}
+  .barrow .fill{height:100%;background:linear-gradient(90deg,#4de3ff,#9b8cff)}
+  .barrow .val{width:54px;text-align:right;color:var(--ink)}
+  footer{border-top:1px solid var(--line);color:var(--dim);font-size:12px;padding:28px 0;text-align:center;font-family:var(--mono)}
+  footer a{color:var(--mut)}
+  .pill{display:inline-block;font-family:var(--mono);font-size:10.5px;padding:3px 9px;border-radius:20px;
+    border:1px solid var(--line);color:var(--mut);margin:0 5px 5px 0}
+  .pill.on{color:var(--cy);border-color:var(--cy)}
+  .kbd{font-family:var(--mono);background:var(--bg2);border:1px solid var(--line);border-radius:5px;padding:1px 6px;font-size:11px}
+  .banner{font-family:var(--mono);font-size:12px;margin-top:10px;padding:9px 13px;border-radius:8px;
+    background:rgba(255,204,92,.09);border:1px solid rgba(255,204,92,.3);color:var(--warn);display:none}
+  .banner.show{display:block}
+  .samplebox{font-family:var(--mono);font-size:12.5px;line-height:1.9;color:var(--ink);margin-top:6px}
+  .samplebox .s{display:block;padding:2px 0;border-bottom:1px dashed var(--line)}
+  h4.mini{font-size:12px;font-family:var(--mono);color:var(--mut);margin:16px 0 8px;letter-spacing:.4px;text-transform:uppercase}
+  .flow{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-family:var(--mono);font-size:12px;color:var(--mut);margin:8px 0}
+  .flow .box{background:var(--bg2);border:1px solid var(--line);border-radius:8px;padding:8px 12px;color:var(--ink)}
+  .flow .arr{color:var(--cy)}
+  table.cmp{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:8px}
+  table.cmp th,table.cmp td{border:1px solid var(--line);padding:8px 11px;text-align:left}
+  table.cmp th{background:var(--bg2);color:var(--mut);font-family:var(--mono);font-weight:500;font-size:11px}
+  table.cmp td b{color:var(--cy)}
+  .tag{font-family:var(--mono);font-size:10px;color:var(--bg);background:var(--cy);border-radius:4px;padding:2px 6px;font-weight:700}
+  .tag.mg{background:var(--mg)} .tag.vi{background:var(--vi)}
+  ul.clean{margin:8px 0;padding-left:18px;color:var(--mut);font-size:13px;line-height:1.7}
+  ul.clean li{margin:4px 0}
+  ul.clean b{color:var(--ink)}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <div class="brand">
+      <div class="logo"></div>
+      <div>
+        <h1>DiffuLangLab</h1>
+        <div class="sub">Masked Diffusion Language Models — train a real dLLM in your browser &amp; watch text emerge in parallel</div>
+      </div>
+      <div class="badge">from-scratch autograd · 0 deps</div>
+    </div>
+    <nav class="tabs" id="tabs">
+      <button data-tab="intro" class="active"><span class="n">00</span>Overview</button>
+      <button data-tab="forward"><span class="n">01</span>Forward Corruption</button>
+      <button data-tab="train"><span class="n">02</span>Train the Predictor</button>
+      <button data-tab="denoise"><span class="n">03</span>Parallel Denoising</button>
+      <button data-tab="vsar"><span class="n">04</span>Diffusion vs Sequential</button>
+      <button data-tab="infill"><span class="n">05</span>Any-Order Infilling</button>
+      <button data-tab="decoding"><span class="n">06</span>Decoding Lab</button>
+    </nav>
+  </div>
+</header>
+<main><div class="wrap">
+
+<!-- 00 INTRO -->
+<section class="panel active" id="p-intro">
+  <div class="hd">
+    <h2>Language generation without left-to-right</h2>
+    <p>Autoregressive LLMs write one token at a time, always forward. <b>Diffusion language models (dLLMs)</b> start from a fully-masked sentence and <b>reveal all positions in parallel</b>, refining over a handful of denoising steps. In 2026 this went from research curiosity to production — LLaDA&nbsp;2, Inception's Mercury&nbsp;2, Google's Gemini Diffusion and NVIDIA's diffusion Nemotron push <b>1,000+ tokens/sec</b> by decoding many tokens at once. This lab builds one from scratch — real autograd, real training, no libraries — so you can watch the mechanism work.</p>
+  </div>
+  <div class="grid two">
+    <div class="card">
+      <h3>The absorbing-state (masked) diffusion recipe</h3>
+      <div class="flow">
+        <span class="box">x₀ &nbsp;<i style="color:var(--mut)">clean text</i></span>
+        <span class="arr">— forward: mask w.p. t →</span>
+        <span class="box">x<sub>t</sub></span>
+        <span class="arr">— reverse: predict &amp; unmask →</span>
+        <span class="box">x₀</span>
+      </div>
+      <ul class="clean">
+        <li><b>Forward process</b> corrupts by replacing each token with <span class="kbd">[MASK]</span> independently with probability <span class="kbd">t∈[0,1]</span> — an absorbing Markov chain (once masked, stays masked).</li>
+        <li><b>The model</b> is a <b>bidirectional</b> Transformer mask-predictor: given a partly-masked sentence it predicts the original token at every masked slot, using context from <i>both sides</i>.</li>
+        <li><b>Training</b> minimises masked cross-entropy across random noise levels t — a weighted ELBO on the data likelihood (LLaDA, Nie et al. 2025).</li>
+        <li><b>Sampling</b> starts all-<span class="kbd">[MASK]</span> and iteratively commits the most-confident tokens, re-predicting the rest — <b>any order, in parallel</b>.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>Why it matters <span class="t">the 2026 case</span></h3>
+      <canvas id="cv-schedule" width="560" height="180"></canvas>
+      <div class="legend"><span><i style="background:var(--cy)"></i>linear schedule</span><span><i style="background:var(--mg)"></i>cosine schedule</span></div>
+      <div class="note"><b>Parallelism = speed.</b> An AR model needs N sequential forward passes for N tokens. A dLLM needs only K≪N steps, each unmasking many tokens — 2–10× lower latency at batch size 1. The catch, which you'll measure in the <b>Decoding Lab</b>: fewer steps means tokens are chosen more independently, so quality drops. The frontier between them is where all the 2026 research lives.</div>
+    </div>
+  </div>
+  <div class="card" style="margin-top:16px">
+    <h3>What you can do here</h3>
+    <div class="grid two" style="margin-top:6px">
+      <ul class="clean">
+        <li><span class="tag">01</span> Corrupt a sentence and watch the forward masking process at any noise level.</li>
+        <li><span class="tag">02</span> <b>Actually train</b> a 40k-parameter bidirectional Transformer — live loss, accuracy, and sample quality.</li>
+        <li><span class="tag mg">03</span> Generate text by parallel denoising; see the confidence-ordered reveal, not left-to-right.</li>
+      </ul>
+      <ul class="clean">
+        <li><span class="tag mg">04</span> Race parallel diffusion against sequential decoding of the <i>same</i> model.</li>
+        <li><span class="tag vi">05</span> Infill blanks anywhere in a sentence — bidirectional context AR can't use.</li>
+        <li><span class="tag vi">06</span> Sweep steps / temperature / strategy and chart the speed–quality frontier.</li>
+      </ul>
+    </div>
+    <div class="note">The model learns a small procedurally-generated grammar (articles · adjectives · nouns · verbs · adverbs) so training converges in seconds and generated sentences are legible &amp; checkable. The <i>machinery</i> — masked-diffusion objective, bidirectional attention, confidence-based parallel sampling — is exactly what LLaDA and Mercury use at billions of parameters.</div>
+  </div>
+</section>
+
+<!-- 01 FORWARD -->
+<section class="panel" id="p-forward">
+  <div class="hd">
+    <h2>Forward corruption — the masking process</h2>
+    <p>The forward diffusion takes a clean sentence x₀ and, at noise level t, replaces each token with <span class="kbd">[MASK]</span> independently with probability t. At t=0 nothing is masked; at t=1 everything is. This is what the model learns to <i>reverse</i>.</p>
+  </div>
+  <div class="grid side">
+    <div class="card">
+      <h3>Controls</h3>
+      <div class="ctrl" style="min-width:0">
+        <label>Sentence</label>
+        <select id="f-sent"></select>
+      </div>
+      <div class="ctrl" style="min-width:0;margin-top:12px">
+        <label>Noise level <b><span id="f-tv">0.40</span></b></label>
+        <input type="range" id="f-t" min="0" max="1" step="0.01" value="0.4">
+      </div>
+      <div class="ctrl" style="min-width:0;margin-top:12px">
+        <label>Schedule (t as function of step)</label>
+        <select id="f-sched"><option value="linear">linear</option><option value="cosine">cosine</option></select>
+      </div>
+      <div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn" id="f-resample">↻ Resample noise</button>
+        <button class="btn" id="f-new">New sentence</button>
+      </div>
+      <div class="stats">
+        <div class="stat"><div class="k">masked</div><div class="v cy" id="f-mc">0 / 8</div></div>
+        <div class="stat"><div class="k">expected</div><div class="v" id="f-exp">40%</div></div>
+      </div>
+    </div>
+    <div class="card">
+      <h3>x<sub>t</sub> at the current noise level</h3>
+      <div class="seqrow" id="f-seq"></div>
+      <div class="legend"><span><i style="background:var(--panel2)"></i>observed token</span><span><i style="background:transparent;border:1px dashed var(--line)"></i>[MASK] (absorbed)</span></div>
+      <h4 class="mini">Full corruption trajectory  (t = 0 → 1)</h4>
+      <div id="f-traj"></div>
+      <div class="note"><b>Absorbing state.</b> Masking is a one-way street: a masked token never becomes observed again during the forward pass. So x<sub>t</sub> is fully described by <i>which</i> positions are masked. The reverse model's whole job is to fill them back in.</div>
+    </div>
+  </div>
+</section>
+
+<!-- 02 TRAIN -->
+<section class="panel" id="p-train">
+  <div class="hd">
+    <h2>Train the mask-predictor</h2>
+    <p>This trains a real bidirectional Transformer with reverse-mode autograd and Adam, entirely in your browser. Each step samples fresh sentences, corrupts them at a random noise level, and minimises cross-entropy on the masked positions. Watch the loss fall and generated samples become grammatical.</p>
+  </div>
+  <div class="grid side">
+    <div class="card">
+      <h3>Configuration</h3>
+      <div class="ctrls" style="gap:12px">
+        <div class="ctrl" style="min-width:0"><label>layers L <b id="t-lv">2</b></label><input type="range" id="t-l" min="1" max="3" step="1" value="2"></div>
+        <div class="ctrl" style="min-width:0"><label>d_model <b id="t-dv">48</b></label><input type="range" id="t-d" min="24" max="72" step="12" value="48"></div>
+        <div class="ctrl" style="min-width:0"><label>heads <b id="t-hv">3</b></label><input type="range" id="t-h" min="1" max="4" step="1" value="3"></div>
+        <div class="ctrl" style="min-width:0"><label>batch <b id="t-bv">16</b></label><input type="range" id="t-b" min="8" max="32" step="4" value="16"></div>
+        <div class="ctrl" style="min-width:0"><label>learning rate <b id="t-lrv">3.0e-3</b></label><input type="range" id="t-lr" min="1" max="8" step="0.5" value="3"></div>
+      </div>
+      <div style="margin-top:8px"><label style="font-size:11px;color:var(--mut);font-family:var(--mono)"><input type="checkbox" id="t-wt"> weight loss by 1/t  (ELBO weighting)</label></div>
+      <div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn primary" id="t-run">▶ Train</button>
+        <button class="btn" id="t-step">Step ×20</button>
+        <button class="btn" id="t-reset">Reset</button>
+      </div>
+      <div class="banner" id="t-banner"></div>
+      <div class="stats">
+        <div class="stat"><div class="k">step</div><div class="v" id="t-step-v">0</div></div>
+        <div class="stat"><div class="k">loss</div><div class="v cy" id="t-loss-v">—</div></div>
+        <div class="stat"><div class="k">masked acc</div><div class="v" id="t-acc-v">—</div></div>
+        <div class="stat"><div class="k">grammatical</div><div class="v good" id="t-gram-v">—</div></div>
+        <div class="stat"><div class="k">params</div><div class="v vi" id="t-par-v">—</div></div>
+        <div class="stat"><div class="k">steps/s</div><div class="v" id="t-sps-v">—</div></div>
+      </div>
+    </div>
+    <div class="card">
+      <h3>Training loss <span class="t">masked cross-entropy</span></h3>
+      <canvas id="cv-loss" width="720" height="220"></canvas>
+      <div class="legend"><span><i style="background:var(--cy)"></i>loss</span><span><i style="background:var(--good)"></i>sample grammaticality %</span></div>
+      <h4 class="mini">Samples generated during training  (4 diffusion steps)</h4>
+      <div class="samplebox" id="t-samples"><span class="s" style="color:var(--dim)">— train to generate —</span></div>
+    </div>
+  </div>
+  <div class="note" style="max-width:900px"><b>Why "masked accuracy" stays modest.</b> Many words fit each slot (which of eight adjectives was masked?), so exact-token accuracy has a low ceiling by design — the model learns the <i>distribution</i>, not a memorised token. The honest signal that it's working is <b>falling loss</b> and <b>rising grammaticality</b> of generated samples.</div>
+</section>
+
+<!-- 03 DENOISE -->
+<section class="panel" id="p-denoise">
+  <div class="hd">
+    <h2>Parallel denoising — generation</h2>
+    <p>Generation starts from an all-<span class="kbd">[MASK]</span> sequence. Each step the model predicts every masked position; we <b>commit the most confident ones</b> and re-predict the rest. Tokens appear in confidence order — not left to right. Press play and watch a sentence assemble itself.</p>
+  </div>
+  <div class="grid side">
+    <div class="card">
+      <h3>Sampler</h3>
+      <div class="ctrl" style="min-width:0"><label>denoising steps K <b id="d-kv">4</b></label><input type="range" id="d-k" min="1" max="8" step="1" value="4"></div>
+      <div class="ctrl" style="min-width:0;margin-top:12px"><label>temperature <b id="d-tv">0.9</b></label><input type="range" id="d-t" min="0.2" max="1.6" step="0.05" value="0.9"></div>
+      <div class="ctrl" style="min-width:0;margin-top:12px"><label>remasking strategy</label>
+        <select id="d-strat"><option value="confidence">confidence (commit surest)</option><option value="random">random positions</option><option value="left2right">left → right</option></select></div>
+      <div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn primary" id="d-play">▶ Play</button>
+        <button class="btn" id="d-gen">⚡ Instant</button>
+        <button class="btn" id="d-new">New seed</button>
+      </div>
+      <div class="banner" id="d-banner"></div>
+      <div class="stats">
+        <div class="stat"><div class="k">step</div><div class="v cy" id="d-step">0 / 0</div></div>
+        <div class="stat"><div class="k">forward passes</div><div class="v" id="d-fp">0</div></div>
+        <div class="stat"><div class="k">grammatical</div><div class="v good" id="d-gram">—</div></div>
+      </div>
+    </div>
+    <div class="card">
+      <h3>Denoising trajectory</h3>
+      <div class="seqrow" id="d-seq"></div>
+      <div class="legend"><span><i style="background:transparent;border:1px dashed var(--line)"></i>masked</span><span><i style="background:linear-gradient(90deg,#4de3ff,#9b8cff)"></i>committed (hue = step)</span><span>▔ small number = commit step</span></div>
+      <h4 class="mini">Per-position confidence at commit</h4>
+      <canvas id="cv-conf" width="720" height="120"></canvas>
+      <h4 class="mini">Reveal order</h4>
+      <div class="note" id="d-order" style="border-left-color:var(--cy)">—</div>
+    </div>
+  </div>
+</section>
+
+<!-- 04 VS AR -->
+<section class="panel" id="p-vsar">
+  <div class="hd">
+    <h2>Diffusion vs sequential decoding</h2>
+    <p>Same trained model, two decoding schedules. <b>Left:</b> sequential — one token per step, left to right (what an autoregressive model must do), 8 forward passes. <b>Right:</b> parallel diffusion — commit many tokens per step, K passes. Both produce a valid sentence; the diffusion path just gets there in fewer passes.</p>
+  </div>
+  <div class="card">
+    <div class="ctrls">
+      <div class="ctrl" style="min-width:0"><label>diffusion steps K <b id="v-kv">3</b></label><input type="range" id="v-k" min="1" max="8" step="1" value="3"></div>
+      <div class="ctrl" style="min-width:0"><label>temperature <b id="v-tv">0.9</b></label><input type="range" id="v-t" min="0.2" max="1.6" step="0.05" value="0.9"></div>
+      <button class="btn primary" id="v-race">▶ Race</button>
+      <button class="btn" id="v-new">New seed</button>
+    </div>
+    <div class="banner" id="v-banner"></div>
+    <div class="grid two" style="margin-top:16px">
+      <div>
+        <h4 class="mini">Sequential (autoregressive-style) · <span style="color:var(--mg)">8 passes</span></h4>
+        <div class="seqrow" id="v-seq-ar"></div>
+        <div id="v-bars-ar" style="margin-top:12px"></div>
+      </div>
+      <div>
+        <h4 class="mini">Parallel diffusion · <span style="color:var(--cy)"><span id="v-kpass">3</span> passes</span></h4>
+        <div class="seqrow" id="v-seq-df"></div>
+        <div id="v-bars-df" style="margin-top:12px"></div>
+      </div>
+    </div>
+    <div class="stats">
+      <div class="stat"><div class="k">sequential passes</div><div class="v mg" id="v-fp-ar">8</div></div>
+      <div class="stat"><div class="k">diffusion passes</div><div class="v cy" id="v-fp-df">3</div></div>
+      <div class="stat"><div class="k">speedup</div><div class="v good" id="v-speed">2.7×</div></div>
+    </div>
+    <div class="note"><b>Honest framing.</b> We drive one bidirectional model two ways, so the comparison isolates <i>schedule</i>, not model quality. A true AR model uses a causal mask and can't revise; a true dLLM is trained for parallel commit. The takeaway is identical to the real systems: <b>parallelism trades sequential passes for a small, controllable quality cost</b> — quantified next door in the Decoding Lab.</div>
+  </div>
+</section>
+
+<!-- 05 INFILL -->
+<section class="panel" id="p-infill">
+  <div class="hd">
+    <h2>Any-order infilling</h2>
+    <p>Because the predictor is <b>bidirectional</b>, it can fill a blank anywhere using context on <i>both</i> sides — something a left-to-right model fundamentally cannot do in one pass. Click a slot to cycle its word or set it back to <span class="kbd">[MASK]</span>, then infill the masked slots.</p>
+  </div>
+  <div class="grid side">
+    <div class="card">
+      <h3>Template</h3>
+      <div class="ctrl" style="min-width:0"><label>presets</label>
+        <select id="i-preset">
+          <option value="edges">fix both ends, blank the middle</option>
+          <option value="middle">fix the middle, blank the ends</option>
+          <option value="alt">fix alternating slots</option>
+          <option value="one">a single blank</option>
+          <option value="empty">all blank</option>
+        </select></div>
+      <div class="ctrl" style="min-width:0;margin-top:12px"><label>temperature <b id="i-tv">0.9</b></label><input type="range" id="i-t" min="0.2" max="1.6" step="0.05" value="0.9"></div>
+      <div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn primary" id="i-fill">✦ Infill blanks</button>
+        <button class="btn" id="i-again">Again</button>
+      </div>
+      <div class="note" style="margin-top:14px">Click any slot below to cycle: a valid word for that position → next word → … → <span class="kbd">[MASK]</span>. Fixed slots are held constant; masked slots are filled by the model.</div>
+    </div>
+    <div class="card">
+      <h3>Sentence</h3>
+      <div class="seqrow" id="i-seq" style="font-size:14px"></div>
+      <div class="legend"><span><i style="background:var(--panel2)"></i>fixed (clamped)</span><span><i style="background:linear-gradient(90deg,#4de3ff,#9b8cff)"></i>model-filled</span><span><i style="background:transparent;border:1px dashed var(--line)"></i>[MASK]</span></div>
+      <h4 class="mini">Several infillings of the same template</h4>
+      <div class="samplebox" id="i-samples"></div>
+      <div class="note"><b>Why AR can't.</b> An autoregressive model factorises left→right, so to fill a middle blank it would have to have already generated the tokens to its right. Diffusion conditions on all observed positions at once — infilling, editing, and constrained generation come for free.</div>
+    </div>
+  </div>
+</section>
+
+<!-- 06 DECODING -->
+<section class="panel" id="p-decoding">
+  <div class="hd">
+    <h2>Decoding lab — the speed / quality frontier</h2>
+    <p>Fewer denoising steps means each token is chosen with less information about its neighbours, so <b>joint coherence</b> drops even when each token is locally plausible. Sweep the knobs and chart the frontier — the exact trade every 2026 dLLM paper (CLAD, DAPD, remasking schedulers) is trying to bend.</p>
+  </div>
+  <div class="card">
+    <div class="ctrls">
+      <div class="ctrl" style="min-width:0"><label>samples / point <b id="c-nv">80</b></label><input type="range" id="c-n" min="20" max="160" step="20" value="80"></div>
+      <div class="ctrl" style="min-width:0"><label>temperature <b id="c-tv">0.9</b></label><input type="range" id="c-t" min="0.2" max="1.6" step="0.05" value="0.9"></div>
+      <div class="ctrl" style="min-width:0"><label>strategy</label><select id="c-strat"><option value="confidence">confidence</option><option value="random">random</option></select></div>
+      <button class="btn primary" id="c-run">▶ Run sweep</button>
+    </div>
+    <div class="banner" id="c-banner"></div>
+    <div class="grid two" style="margin-top:16px">
+      <div class="card" style="background:var(--bg2)">
+        <h3>Quality vs denoising steps</h3>
+        <canvas id="cv-steps" width="560" height="240"></canvas>
+        <div class="legend"><span><i style="background:var(--mg)"></i>joint coherence (exact template %)</span><span><i style="background:var(--good)"></i>per-token validity %</span></div>
+      </div>
+      <div class="card" style="background:var(--bg2)">
+        <h3>Temperature sweep <span class="t">at K=4</span></h3>
+        <canvas id="cv-temp" width="560" height="240"></canvas>
+        <div class="legend"><span><i style="background:var(--vi)"></i>joint coherence (exact template %)</span></div>
+      </div>
+    </div>
+    <div class="note" id="c-take" style="max-width:940px"><b>Run the sweep</b> to populate the charts. Expect the coherence curve to climb steeply from K=1 (near-independent, one-shot parallel) and saturate by K≈4–6, while per-token validity is already high at K=1 — the gap between the two curves <i>is</i> the parallel-decoding problem.</div>
+  </div>
+</section>
+
+</div></main>
+<footer>
+  <div class="wrap">
+    DiffuLangLab · a from-scratch masked diffusion language model · built autonomously with Claude Code ·
+    <a href="https://github.com/middesurya">github.com/middesurya</a><br>
+    Concepts after LLaDA (Nie et&nbsp;al. 2025), MDLM, Mercury &amp; Gemini Diffusion · MIT License · #daily-webapp
+  </div>
+</footer>
+<script>/* ============================================================================
+   DiffuLangLab — pure-JS ML engine (no dependencies)
+   Reverse-mode autograd over 2D tensors + a bidirectional Transformer
+   mask-predictor trained with the masked-diffusion (absorbing-state) objective.
+   Shared by the browser app; also runnable under Node for self-tests.
+   ========================================================================== */
+(function (root) {
+  'use strict';
+
+  /* ---------- seeded RNG (mulberry32) + gaussian ---------- */
+  function RNG(seed) {
+    let s = seed >>> 0;
+    const r = () => {
+      s |= 0; s = (s + 0x6D2B79F5) | 0;
+      let t = Math.imul(s ^ (s >>> 15), 1 | s);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+    r.normal = () => {
+      let u = 0, v = 0;
+      while (u === 0) u = r();
+      while (v === 0) v = r();
+      return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+    };
+    return r;
+  }
+
+  /* ---------- tensor node ---------- */
+  function node(r, c, d) {
+    return { r, c, d: d || new Float64Array(r * c), g: new Float64Array(r * c), bk: null, pr: null };
+  }
+
+  /* ---------- ops (each returns a node with a backward closure) ---------- */
+  function matmul(a, b) {
+    // a:[r,k] b:[k,c] -> [r,c]
+    const r = a.r, k = a.c, c = b.c;
+    const o = node(r, c);
+    const ad = a.d, bd = b.d, od = o.d;
+    for (let i = 0; i < r; i++) {
+      for (let j = 0; j < c; j++) {
+        let s = 0;
+        for (let p = 0; p < k; p++) s += ad[i * k + p] * bd[p * c + j];
+        od[i * c + j] = s;
+      }
+    }
+    o.pr = [a, b];
+    o.bk = () => {
+      const og = o.g, ag = a.g, bg = b.g;
+      for (let i = 0; i < r; i++) {
+        for (let p = 0; p < k; p++) {
+          let s = 0;
+          for (let j = 0; j < c; j++) s += og[i * c + j] * bd[p * c + j];
+          ag[i * k + p] += s;
+        }
+      }
+      for (let p = 0; p < k; p++) {
+        for (let j = 0; j < c; j++) {
+          let s = 0;
+          for (let i = 0; i < r; i++) s += ad[i * k + p] * og[i * c + j];
+          bg[p * c + j] += s;
+        }
+      }
+    };
+    return o;
+  }
+
+  function addRow(x, b) {
+    // x:[r,c] + b:[1,c]
+    const r = x.r, c = x.c, o = node(r, c);
+    for (let i = 0; i < r; i++) for (let j = 0; j < c; j++) o.d[i * c + j] = x.d[i * c + j] + b.d[j];
+    o.pr = [x, b];
+    o.bk = () => {
+      for (let i = 0; i < r; i++) for (let j = 0; j < c; j++) {
+        x.g[i * c + j] += o.g[i * c + j];
+        b.g[j] += o.g[i * c + j];
+      }
+    };
+    return o;
+  }
+
+  function add(a, b) { // same shape residual
+    const r = a.r, c = a.c, o = node(r, c);
+    for (let i = 0; i < r * c; i++) o.d[i] = a.d[i] + b.d[i];
+    o.pr = [a, b];
+    o.bk = () => { for (let i = 0; i < r * c; i++) { a.g[i] += o.g[i]; b.g[i] += o.g[i]; } };
+    return o;
+  }
+
+  function scale(a, s) {
+    const o = node(a.r, a.c);
+    for (let i = 0; i < a.d.length; i++) o.d[i] = a.d[i] * s;
+    o.pr = [a];
+    o.bk = () => { for (let i = 0; i < a.d.length; i++) a.g[i] += o.g[i] * s; };
+    return o;
+  }
+
+  function gelu(a) {
+    const o = node(a.r, a.c), k = Math.sqrt(2 / Math.PI);
+    const cache = new Float64Array(a.d.length);
+    for (let i = 0; i < a.d.length; i++) {
+      const x = a.d[i], x3 = x * x * x;
+      const t = Math.tanh(k * (x + 0.044715 * x3));
+      o.d[i] = 0.5 * x * (1 + t);
+      cache[i] = t;
+    }
+    o.pr = [a];
+    o.bk = () => {
+      for (let i = 0; i < a.d.length; i++) {
+        const x = a.d[i], t = cache[i];
+        const sech2 = 1 - t * t;
+        const dt = k * (1 + 3 * 0.044715 * x * x);
+        const dgelu = 0.5 * (1 + t) + 0.5 * x * sech2 * dt;
+        a.g[i] += o.g[i] * dgelu;
+      }
+    };
+    return o;
+  }
+
+  function layernorm(x, g, b) {
+    const r = x.r, c = x.c, o = node(r, c), eps = 1e-5;
+    const xhat = new Float64Array(r * c), inv = new Float64Array(r);
+    for (let i = 0; i < r; i++) {
+      let m = 0; for (let j = 0; j < c; j++) m += x.d[i * c + j]; m /= c;
+      let v = 0; for (let j = 0; j < c; j++) { const d = x.d[i * c + j] - m; v += d * d; } v /= c;
+      const is = 1 / Math.sqrt(v + eps); inv[i] = is;
+      for (let j = 0; j < c; j++) {
+        const h = (x.d[i * c + j] - m) * is; xhat[i * c + j] = h;
+        o.d[i * c + j] = h * g.d[j] + b.d[j];
+      }
+    }
+    o.pr = [x, g, b];
+    o.bk = () => {
+      for (let i = 0; i < r; i++) {
+        const is = inv[i];
+        let dh_sum = 0, dh_xhat = 0;
+        const dh = new Float64Array(c);
+        for (let j = 0; j < c; j++) {
+          const gg = o.g[i * c + j];
+          g.g[j] += gg * xhat[i * c + j];
+          b.g[j] += gg;
+          dh[j] = gg * g.d[j];
+          dh_sum += dh[j];
+          dh_xhat += dh[j] * xhat[i * c + j];
+        }
+        for (let j = 0; j < c; j++) {
+          x.g[i * c + j] += is / c * (c * dh[j] - dh_sum - xhat[i * c + j] * dh_xhat);
+        }
+      }
+    };
+    return o;
+  }
+
+  function softmaxRows(a) {
+    const r = a.r, c = a.c, o = node(r, c);
+    for (let i = 0; i < r; i++) {
+      let mx = -Infinity;
+      for (let j = 0; j < c; j++) mx = Math.max(mx, a.d[i * c + j]);
+      let s = 0;
+      for (let j = 0; j < c; j++) { const e = Math.exp(a.d[i * c + j] - mx); o.d[i * c + j] = e; s += e; }
+      for (let j = 0; j < c; j++) o.d[i * c + j] /= s;
+    }
+    o.pr = [a];
+    o.bk = () => {
+      for (let i = 0; i < r; i++) {
+        let dot = 0;
+        for (let j = 0; j < c; j++) dot += o.g[i * c + j] * o.d[i * c + j];
+        for (let j = 0; j < c; j++) a.g[i * c + j] += o.d[i * c + j] * (o.g[i * c + j] - dot);
+      }
+    };
+    return o;
+  }
+
+  function transpose(a) {
+    const r = a.r, c = a.c, o = node(c, r);
+    for (let i = 0; i < r; i++) for (let j = 0; j < c; j++) o.d[j * r + i] = a.d[i * c + j];
+    o.pr = [a];
+    o.bk = () => { for (let i = 0; i < r; i++) for (let j = 0; j < c; j++) a.g[i * c + j] += o.g[j * r + i]; };
+    return o;
+  }
+
+  function concatCols(list) {
+    const r = list[0].r; let tc = 0; for (const t of list) tc += t.c;
+    const o = node(r, tc);
+    let off = 0;
+    for (const t of list) {
+      for (let i = 0; i < r; i++) for (let j = 0; j < t.c; j++) o.d[i * tc + off + j] = t.d[i * t.c + j];
+      off += t.c;
+    }
+    o.pr = list.slice();
+    o.bk = () => {
+      let of2 = 0;
+      for (const t of list) {
+        for (let i = 0; i < r; i++) for (let j = 0; j < t.c; j++) t.g[i * t.c + j] += o.g[i * tc + of2 + j];
+        of2 += t.c;
+      }
+    };
+    return o;
+  }
+
+  function embedRows(table, idx) {
+    // table:[V,d], idx: int[T] -> [T,d]
+    const T = idx.length, d = table.c, o = node(T, d);
+    for (let t = 0; t < T; t++) for (let j = 0; j < d; j++) o.d[t * d + j] = table.d[idx[t] * d + j];
+    o.pr = [table];
+    o.bk = () => { for (let t = 0; t < T; t++) for (let j = 0; j < d; j++) table.g[idx[t] * d + j] += o.g[t * d + j]; };
+    return o;
+  }
+
+  function ceMasked(logits, tgt, w) {
+    // logits:[T,V], tgt:int[T], w:float[T] -> scalar loss node [1,1]
+    const T = logits.r, V = logits.c, o = node(1, 1);
+    const probs = new Float64Array(T * V);
+    let loss = 0, W = 0;
+    for (let t = 0; t < T; t++) {
+      let mx = -Infinity;
+      for (let j = 0; j < V; j++) mx = Math.max(mx, logits.d[t * V + j]);
+      let s = 0;
+      for (let j = 0; j < V; j++) { const e = Math.exp(logits.d[t * V + j] - mx); probs[t * V + j] = e; s += e; }
+      for (let j = 0; j < V; j++) probs[t * V + j] /= s;
+      if (w[t] > 0) { loss += w[t] * -Math.log(Math.max(probs[t * V + tgt[t]], 1e-12)); W += w[t]; }
+    }
+    W = W || 1;
+    o.d[0] = loss / W;
+    o.pr = [logits];
+    o.bk = () => {
+      const seed = o.g[0] / W;
+      for (let t = 0; t < T; t++) {
+        if (w[t] <= 0) continue;
+        for (let j = 0; j < V; j++) {
+          logits.g[t * V + j] += seed * w[t] * (probs[t * V + j] - (j === tgt[t] ? 1 : 0));
+        }
+      }
+    };
+    return o;
+  }
+
+  function backward(loss) {
+    const topo = [], seen = new Set();
+    (function build(n) {
+      if (!n || seen.has(n)) return;
+      seen.add(n);
+      if (n.pr) for (const p of n.pr) build(p);
+      topo.push(n);
+    })(loss);
+    loss.g[0] = 1;
+    for (let i = topo.length - 1; i >= 0; i--) if (topo[i].bk) topo[i].bk();
+  }
+
+  /* ---------- toy grammar (the training distribution) ---------- */
+  const GRAMMAR = {
+    ART: ['the', 'a'],
+    ADJ: ['small', 'ancient', 'silver', 'curious', 'distant', 'golden', 'restless', 'hidden'],
+    NOUN: ['cat', 'robot', 'river', 'comet', 'garden', 'engine', 'sailor', 'signal', 'planet', 'forest'],
+    VERB: ['watches', 'follows', 'builds', 'crosses', 'ignites', 'guards', 'echoes', 'remembers'],
+    ADV: ['quietly', 'slowly', 'brightly', 'softly'],
+    END: ['.']
+  };
+  const TEMPLATES = [
+    ['ART', 'ADJ', 'NOUN', 'VERB', 'ART', 'ADJ', 'NOUN', 'END'],
+    ['ART', 'NOUN', 'VERB', 'ADV', 'ART', 'ADJ', 'NOUN', 'END'],
+    ['ART', 'ADJ', 'NOUN', 'ADV', 'VERB', 'ART', 'NOUN', 'END']
+  ];
+  const SEQLEN = 8;
+
+  function buildVocab() {
+    const words = [];
+    const seen = new Set();
+    for (const pos of Object.keys(GRAMMAR)) for (const w of GRAMMAR[pos]) if (!seen.has(w)) { seen.add(w); words.push(w); }
+    const MASK = words.length;
+    const vocab = words.length + 1;
+    const w2i = {}; words.forEach((w, i) => w2i[w] = i);
+    // allowed POS per position, and allowed word-id sets
+    const posAllowed = [];
+    for (let p = 0; p < SEQLEN; p++) {
+      const set = new Set();
+      for (const tpl of TEMPLATES) set.add(tpl[p]);
+      posAllowed.push(set);
+    }
+    const wordAllowed = posAllowed.map(set => {
+      const ids = new Set();
+      for (const pos of set) for (const w of GRAMMAR[pos]) ids.add(w2i[w]);
+      return ids;
+    });
+    return { words, w2i, MASK, vocab, posAllowed, wordAllowed };
+  }
+
+  function sampleSentence(rng, vb) {
+    const tpl = TEMPLATES[(rng() * TEMPLATES.length) | 0];
+    const ids = new Int32Array(SEQLEN);
+    for (let p = 0; p < SEQLEN; p++) {
+      const opts = GRAMMAR[tpl[p]];
+      ids[p] = vb.w2i[opts[(rng() * opts.length) | 0]];
+    }
+    return ids;
+  }
+
+  // grammaticality score in [0,1]: per-position word-in-allowed-set + exact-template bonus handled by caller
+  function grammaticality(ids, vb) {
+    let ok = 0;
+    for (let p = 0; p < SEQLEN; p++) if (vb.wordAllowed[p].has(ids[p])) ok++;
+    return ok / SEQLEN;
+  }
+  function matchesTemplate(ids, vb) {
+    // returns true if the POS pattern equals some template
+    const posOf = {};
+    for (const pos of Object.keys(GRAMMAR)) for (const w of GRAMMAR[pos]) posOf[vb.w2i[w]] = pos;
+    for (const tpl of TEMPLATES) {
+      let all = true;
+      for (let p = 0; p < SEQLEN; p++) if (posOf[ids[p]] !== tpl[p]) { all = false; break; }
+      if (all) return true;
+    }
+    return false;
+  }
+
+  /* ---------- the model ---------- */
+  function Model(cfg) {
+    cfg = cfg || {};
+    const d = cfg.d || 48, H = cfg.H || 3, L = cfg.L || 2, dff = cfg.dff || (d * 2);
+    const dh = Math.floor(d / H);
+    const vb = buildVocab();
+    const V = vb.vocab, T = SEQLEN;
+    const rng = RNG(cfg.seed || 1234);
+    const params = [];
+    function P(r, c, sc) {
+      const n = node(r, c);
+      for (let i = 0; i < r * c; i++) n.d[i] = rng.normal() * sc;
+      n.m = new Float64Array(r * c); n.v = new Float64Array(r * c);
+      params.push(n); return n;
+    }
+    function Pconst(r, c, val) {
+      const n = node(r, c); n.d.fill(val);
+      n.m = new Float64Array(r * c); n.v = new Float64Array(r * c);
+      params.push(n); return n;
+    }
+    const tok = P(V, d, 0.06);
+    const pos = P(T, d, 0.02);
+    const blocks = [];
+    for (let l = 0; l < L; l++) {
+      const blk = {
+        ln1g: Pconst(1, d, 1), ln1b: Pconst(1, d, 0),
+        Wq: [], Wk: [], Wv: [],
+        Wo: P(d, d, 0.06 / Math.sqrt(L)),
+        ln2g: Pconst(1, d, 1), ln2b: Pconst(1, d, 0),
+        W1: P(d, dff, 0.06), b1: Pconst(1, dff, 0),
+        W2: P(dff, d, 0.06 / Math.sqrt(L)), b2: Pconst(1, d, 0)
+      };
+      for (let h = 0; h < H; h++) { blk.Wq.push(P(d, dh, 0.08)); blk.Wk.push(P(d, dh, 0.08)); blk.Wv.push(P(d, dh, 0.08)); }
+      blocks.push(blk);
+    }
+    const lnfg = Pconst(1, d, 1), lnfb = Pconst(1, d, 0);
+    const unemb = P(d, V, 0.06), unembB = Pconst(1, V, 0);
+
+    function forward(idx) {
+      let x = add(embedRows(tok, idx), sliceRows(pos, idx.length));
+      for (const blk of blocks) {
+        const a = layernorm(x, blk.ln1g, blk.ln1b);
+        const heads = [];
+        for (let h = 0; h < H; h++) {
+          const q = matmul(a, blk.Wq[h]), k = matmul(a, blk.Wk[h]), v = matmul(a, blk.Wv[h]);
+          const sc = scale(matmul(q, transpose(k)), 1 / Math.sqrt(dh)); // [T,T] bidirectional (no mask)
+          const att = softmaxRows(sc);
+          heads.push(matmul(att, v));
+        }
+        const attnOut = matmul(concatCols(heads), blk.Wo);
+        x = add(x, attnOut);
+        const f = layernorm(x, blk.ln2g, blk.ln2b);
+        const ff = matmul(gelu(addRow(matmul(f, blk.W1), blk.b1)), blk.W2);
+        x = add(x, addRow(ff, blk.b2));
+      }
+      x = layernorm(x, lnfg, lnfb);
+      const logits = addRow(matmul(x, unemb), unembB);
+      return logits;
+    }
+
+    function sliceRows(mat, n) { // first n rows of pos [T,d] -> [n,d] (n<=T)
+      const o = node(n, mat.c);
+      for (let i = 0; i < n; i++) for (let j = 0; j < mat.c; j++) o.d[i * mat.c + j] = mat.d[i * mat.c + j];
+      o.pr = [mat];
+      o.bk = () => { for (let i = 0; i < n; i++) for (let j = 0; j < mat.c; j++) mat.g[i * mat.c + j] += o.g[i * mat.c + j]; };
+      return o;
+    }
+
+    // corrupt a clean sequence by masking each position w.p. t
+    function corrupt(idx, t, rng2) {
+      const inp = idx.slice(), masked = new Uint8Array(idx.length);
+      for (let i = 0; i < idx.length; i++) if (rng2() < t) { inp[i] = vb.MASK; masked[i] = 1; }
+      return { inp, masked };
+    }
+
+    let adamT = 0;
+    function zeroGrad() { for (const p of params) p.g.fill(0); }
+    function adamStep(lr) {
+      adamT++;
+      const b1 = 0.9, b2 = 0.999, eps = 1e-8;
+      const c1 = 1 - Math.pow(b1, adamT), c2 = 1 - Math.pow(b2, adamT);
+      for (const p of params) {
+        for (let i = 0; i < p.d.length; i++) {
+          const g = p.g[i];
+          p.m[i] = b1 * p.m[i] + (1 - b1) * g;
+          p.v[i] = b2 * p.v[i] + (1 - b2) * g * g;
+          p.d[i] -= lr * (p.m[i] / c1) / (Math.sqrt(p.v[i] / c2) + eps);
+        }
+      }
+    }
+
+    // one training step over `batch` fresh samples; returns {loss, acc}
+    function trainStep(batch, lr, trng, weightByT) {
+      zeroGrad();
+      let lossSum = 0, correct = 0, tot = 0;
+      for (let b = 0; b < batch; b++) {
+        const clean = sampleSentence(trng, vb);
+        const t = 0.05 + trng() * 0.9;
+        const { inp, masked } = corrupt(clean, t, trng);
+        // ensure at least one masked position
+        let any = false; for (let i = 0; i < masked.length; i++) if (masked[i]) any = true;
+        if (!any) { const p = (trng() * SEQLEN) | 0; inp[p] = vb.MASK; masked[p] = 1; }
+        const w = new Float64Array(SEQLEN);
+        const wt = weightByT ? (1 / t) : 1;
+        for (let i = 0; i < SEQLEN; i++) w[i] = masked[i] ? wt : 0;
+        const logits = forward(inp);
+        const loss = ceMasked(logits, clean, w);
+        backward(loss);
+        lossSum += loss.d[0];
+        // accuracy on masked positions (argmax)
+        for (let i = 0; i < SEQLEN; i++) {
+          if (!masked[i]) continue;
+          let best = 0, bv = -Infinity;
+          for (let j = 0; j < V; j++) { if (j === vb.MASK) continue; const val = logits.d[i * V + j]; if (val > bv) { bv = val; best = j; } }
+          if (best === clean[i]) correct++;
+          tot++;
+        }
+      }
+      // gradient clipping (global norm)
+      let gn = 0; for (const p of params) for (let i = 0; i < p.g.length; i++) gn += p.g[i] * p.g[i];
+      gn = Math.sqrt(gn); const clip = 5;
+      if (gn > clip) { const s = clip / gn; for (const p of params) for (let i = 0; i < p.g.length; i++) p.g[i] *= s; }
+      adamStep(lr);
+      return { loss: lossSum / batch, acc: tot ? correct / tot : 0 };
+    }
+
+    // plain inference forward (no grad needed) -> Float64Array logits [T,V]
+    function logitsOf(idx) {
+      const lg = forward(idx);
+      return lg.d;
+    }
+    function probsAt(logitsArr, pos, temperature, forbidMask) {
+      const V2 = V, out = new Float64Array(V2);
+      let mx = -Infinity;
+      const invT = 1 / Math.max(1e-3, temperature || 1);
+      for (let j = 0; j < V2; j++) { let z = logitsArr[pos * V2 + j] * invT; if (forbidMask && j === vb.MASK) z = -1e9; out[j] = z; if (z > mx) mx = z; }
+      let s = 0; for (let j = 0; j < V2; j++) { const e = Math.exp(out[j] - mx); out[j] = e; s += e; }
+      for (let j = 0; j < V2; j++) out[j] /= s;
+      return out;
+    }
+
+    return {
+      cfg: { d, H, L, dff, dh }, vb, params,
+      forward, logitsOf, probsAt, corrupt, trainStep, sampleSentence: (rng2) => sampleSentence(rng2, vb),
+      grammaticality: (ids) => grammaticality(ids, vb), matchesTemplate: (ids) => matchesTemplate(ids, vb),
+      numParams: () => params.reduce((a, p) => a + p.d.length, 0),
+      SEQLEN
+    };
+  }
+
+  const API = { RNG, node, matmul, addRow, add, scale, gelu, layernorm, softmaxRows, transpose, concatCols, embedRows, ceMasked, backward, Model, GRAMMAR, TEMPLATES, buildVocab, SEQLEN };
+  if (typeof module !== 'undefined' && module.exports) module.exports = API;
+  root.DLL = API;
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+<script>/* ============================================================================
+   DiffuLangLab — application / UI layer.  Depends on window.DLL (engine.js).
+   ========================================================================== */
+(function () {
+  'use strict';
+  const DLL = window.DLL;
+  const $ = (id) => document.getElementById(id);
+  const T = DLL.SEQLEN;
+
+  /* ---------- shared trained model ---------- */
+  let model = null, trained = false, trainStepCount = 0;
+  function id2w(i) { return model.vb.words[i] !== undefined ? model.vb.words[i] : '[MASK]'; }
+  function isMask(x) { return x === model.vb.MASK; }
+
+  function newModel(cfg) {
+    model = DLL.Model(Object.assign({ d: 48, H: 3, L: 2, seed: 1234 }, cfg || {}));
+    trained = false; trainStepCount = 0;
+    return model;
+  }
+  newModel();
+
+  /* ---------- generation utilities ---------- */
+  function argmax(pr) { let b = 0, bv = -Infinity; for (let j = 0; j < pr.length; j++) if (pr[j] > bv) { bv = pr[j]; b = j; } return b; }
+  function sampleFrom(pr, rng) { let r = rng(), c = 0; for (let j = 0; j < pr.length; j++) { c += pr[j]; if (r <= c) return j; } return pr.length - 1; }
+  function commitCounts(n, steps) {
+    const counts = []; let rem = n;
+    for (let s = 0; s < steps; s++) { const c = Math.max(0, Math.ceil(rem / (steps - s))); counts.push(c); rem -= c; }
+    return counts;
+  }
+
+  // full denoising run, returns final seq + per-step history for animation
+  function denoise(opts) {
+    const vb = model.vb;
+    const rng = DLL.RNG((opts.seed >>> 0) || 1);
+    let seq = opts.seq0 ? Int32Array.from(opts.seq0) : new Int32Array(T).fill(vb.MASK);
+    const maskPos = () => { const a = []; for (let p = 0; p < T; p++) if (seq[p] === vb.MASK) a.push(p); return a; };
+    let masked = maskPos();
+    const counts = commitCounts(masked.length, opts.steps);
+    const order = new Int32Array(T).fill(-1);
+    const confAt = new Float64Array(T);
+    const history = [{ seq: Int32Array.from(seq), committed: [], step: -1 }];
+    let passes = 0;
+    for (let s = 0; s < counts.length && masked.length > 0; s++) {
+      const logits = model.logitsOf(seq); passes++;
+      const cand = masked.map((p) => {
+        const pr = model.probsAt(logits, p, opts.temp, true);
+        let bv = -1; for (let j = 0; j < pr.length; j++) if (pr[j] > bv) bv = pr[j];
+        const tok = opts.greedy ? argmax(pr) : sampleFrom(pr, rng);
+        return { p, conf: bv, tok };
+      });
+      if (opts.strategy === 'random') { for (let i = cand.length - 1; i > 0; i--) { const j = (rng() * (i + 1)) | 0;[cand[i], cand[j]] = [cand[j], cand[i]]; } }
+      else if (opts.strategy === 'left2right') cand.sort((a, b) => a.p - b.p);
+      else cand.sort((a, b) => b.conf - a.conf);
+      const k = Math.min(counts[s], cand.length);
+      const committed = [];
+      for (let i = 0; i < k; i++) { const c = cand[i]; seq[c.p] = c.tok; order[c.p] = s; confAt[c.p] = c.conf; committed.push({ p: c.p, conf: c.conf }); }
+      history.push({ seq: Int32Array.from(seq), committed, step: s });
+      masked = maskPos();
+    }
+    return { seq, order, confAt, history, passes };
+  }
+
+  // color for a commit step (cyan -> violet -> magenta)
+  function stepColor(step, total) {
+    if (step < 0) return null;
+    const f = total <= 1 ? 0 : step / (total - 1);
+    // interpolate cyan(77,227,255) -> violet(155,140,255) -> magenta(255,94,196)
+    let r, g, b;
+    if (f < 0.5) { const u = f / 0.5; r = 77 + (155 - 77) * u; g = 227 + (140 - 227) * u; b = 255 + (255 - 255) * u; }
+    else { const u = (f - 0.5) / 0.5; r = 155 + (255 - 155) * u; g = 140 + (94 - 140) * u; b = 255 + (196 - 255) * u; }
+    return `rgb(${r | 0},${g | 0},${b | 0})`;
+  }
+
+  function renderSeq(container, seq, opts) {
+    opts = opts || {};
+    container.innerHTML = '';
+    for (let p = 0; p < seq.length; p++) {
+      const d = document.createElement('div');
+      d.className = 'tok';
+      const masked = seq[p] === model.vb.MASK;
+      if (masked) { d.classList.add('mask'); d.textContent = '[MASK]'; }
+      else d.textContent = id2w(seq[p]);
+      if (opts.showPos) { const pi = document.createElement('span'); pi.className = 'pi'; pi.textContent = p; d.appendChild(pi); }
+      if (opts.order && opts.order[p] >= 0 && !masked) {
+        const col = stepColor(opts.order[p], opts.totalSteps || 1);
+        d.style.borderColor = col; d.style.boxShadow = `inset 0 -3px 0 ${col}`;
+        const st = document.createElement('span'); st.className = 'st'; st.textContent = opts.order[p]; d.appendChild(st);
+      }
+      if (opts.fixedMask && opts.fixedMask[p] && !masked) { d.style.background = 'var(--panel2)'; d.style.borderColor = 'var(--line)'; }
+      if (opts.just && opts.just.indexOf(p) >= 0) d.classList.add('just');
+      if (opts.onClick) { d.style.cursor = 'pointer'; d.onclick = () => opts.onClick(p); }
+      container.appendChild(d);
+    }
+  }
+
+  /* =====================================================================
+     tab switching
+     ===================================================================== */
+  const tabs = $('tabs');
+  tabs.addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    [...tabs.children].forEach((x) => x.classList.remove('active'));
+    b.classList.add('active');
+    document.querySelectorAll('.panel').forEach((p) => p.classList.remove('active'));
+    $('p-' + b.dataset.tab).classList.add('active');
+    if (b.dataset.tab === 'forward') Forward.sync();
+    if (b.dataset.tab === 'denoise') Denoise.ensure();
+    if (b.dataset.tab === 'vsar') VsAr.ensure();
+    if (b.dataset.tab === 'infill') Infill.ensure();
+    if (b.dataset.tab === 'decoding') Decoding.ensure();
+  });
+
+  /* =====================================================================
+     00 Intro — schedule canvas
+     ===================================================================== */
+  (function drawSchedule() {
+    const cv = $('cv-schedule'), x = cv.getContext('2d'), W = cv.width, H = cv.height, pad = 30;
+    x.clearRect(0, 0, W, H);
+    x.strokeStyle = '#26304c'; x.lineWidth = 1;
+    x.beginPath(); x.moveTo(pad, H - pad); x.lineTo(W - 8, H - pad); x.moveTo(pad, H - pad); x.lineTo(pad, 8); x.stroke();
+    x.fillStyle = '#57627f'; x.font = "10px monospace";
+    x.fillText('t (masked fraction)', pad + 2, 16); x.fillText('step →', W - 52, H - pad + 16);
+    function curve(fn, col) { x.strokeStyle = col; x.lineWidth = 2; x.beginPath(); for (let i = 0; i <= 100; i++) { const s = i / 100, t = fn(s); const px = pad + s * (W - pad - 8), py = (H - pad) - t * (H - pad - 8); i ? x.lineTo(px, py) : x.moveTo(px, py); } x.stroke(); }
+    curve((s) => s, '#4de3ff');
+    curve((s) => 1 - Math.cos(s * Math.PI / 2), '#ff5ec4');
+  })();
+
+  /* =====================================================================
+     01 Forward corruption
+     ===================================================================== */
+  const Forward = (function () {
+    let sentences = [], cur = null, noiseSeed = 7;
+    function freshList() {
+      const rng = DLL.RNG(101);
+      sentences = []; for (let i = 0; i < 8; i++) sentences.push(model.sampleSentence(rng));
+      const sel = $('f-sent'); sel.innerHTML = '';
+      sentences.forEach((s, i) => { const o = document.createElement('option'); o.value = i; o.textContent = Array.from(s).map(id2w).join(' '); sel.appendChild(o); });
+      cur = sentences[0];
+    }
+    function corrupt() {
+      const t = +$('f-t').value;
+      const rng = DLL.RNG(noiseSeed);
+      const seq = Int32Array.from(cur); let mc = 0;
+      for (let p = 0; p < T; p++) if (rng() < t) { seq[p] = model.vb.MASK; mc++; }
+      renderSeq($('f-seq'), seq, { showPos: true });
+      $('f-mc').textContent = mc + ' / ' + T;
+      $('f-exp').textContent = Math.round(t * 100) + '%';
+      $('f-tv').textContent = t.toFixed(2);
+    }
+    function trajectory() {
+      const sched = $('f-sched').value, box = $('f-traj'); box.innerHTML = '';
+      const rng = DLL.RNG(noiseSeed + 999);
+      const per = new Float64Array(T); for (let p = 0; p < T; p++) per[p] = rng(); // fixed threshold per position
+      const levels = [0, 0.25, 0.5, 0.75, 1.0];
+      levels.forEach((s) => {
+        const t = sched === 'cosine' ? 1 - Math.cos(s * Math.PI / 2) : s;
+        const row = document.createElement('div'); row.style.display = 'flex'; row.style.alignItems = 'center'; row.style.gap = '8px'; row.style.margin = '5px 0';
+        const lab = document.createElement('span'); lab.style.cssText = 'font-family:var(--mono);font-size:10px;color:var(--mut);width:60px'; lab.textContent = 't=' + t.toFixed(2);
+        row.appendChild(lab);
+        const seq = Int32Array.from(cur); for (let p = 0; p < T; p++) if (per[p] < t) seq[p] = model.vb.MASK;
+        const sr = document.createElement('div'); sr.className = 'seqrow'; sr.style.margin = '0';
+        renderSeq(sr, seq, {});
+        row.appendChild(sr); box.appendChild(row);
+      });
+    }
+    function sync() { corrupt(); trajectory(); }
+    function init() {
+      freshList();
+      $('f-sent').onchange = () => { cur = sentences[+$('f-sent').value]; sync(); };
+      $('f-t').oninput = () => { $('f-tv').textContent = (+$('f-t').value).toFixed(2); corrupt(); };
+      $('f-sched').onchange = trajectory;
+      $('f-resample').onclick = () => { noiseSeed = (Math.random() * 1e9) | 0; sync(); };
+      $('f-new').onclick = () => { const rng = DLL.RNG((Math.random() * 1e9) | 0); cur = model.sampleSentence(rng); const sel = $('f-sent'); const o = document.createElement('option'); o.value = sentences.length; o.textContent = Array.from(cur).map(id2w).join(' '); sentences.push(cur); sel.appendChild(o); sel.value = sentences.length - 1; sync(); };
+      sync();
+    }
+    return { init, sync };
+  })();
+
+  /* =====================================================================
+     02 Train
+     ===================================================================== */
+  const Train = (function () {
+    let running = false, raf = null, hist = [], gramHist = [], lastT = 0, sinceGram = 0, lastGram = 0;
+    const trng = DLL.RNG(2024);
+    function lr() { return (+$('t-lr').value) * 1e-3; }
+    function batch() { return +$('t-b').value; }
+    function drawLoss() {
+      const cv = $('cv-loss'), x = cv.getContext('2d'), W = cv.width, H = cv.height, pad = 34;
+      x.clearRect(0, 0, W, H);
+      x.strokeStyle = '#26304c'; x.lineWidth = 1;
+      x.beginPath(); x.moveTo(pad, 8); x.lineTo(pad, H - pad); x.lineTo(W - 8, H - pad); x.stroke();
+      x.fillStyle = '#57627f'; x.font = '10px monospace';
+      const maxL = Math.max(0.5, ...hist.slice(-400)); const n = hist.length;
+      x.fillText(maxL.toFixed(1), 4, 14); x.fillText('0', 16, H - pad + 2);
+      x.fillText(String(n), W - 40, H - pad + 16);
+      // loss
+      x.strokeStyle = '#4de3ff'; x.lineWidth = 1.6; x.beginPath();
+      const view = hist.slice(-400); const off = hist.length - view.length;
+      view.forEach((l, i) => { const px = pad + (view.length <= 1 ? 0 : i / (view.length - 1)) * (W - pad - 8); const py = 8 + (1 - Math.min(1, l / maxL)) * (H - pad - 8); i ? x.lineTo(px, py) : x.moveTo(px, py); });
+      x.stroke();
+      // grammaticality (0..1 mapped to full height)
+      if (gramHist.length > 1) {
+        x.strokeStyle = '#46e6a0'; x.lineWidth = 1.4; x.beginPath();
+        const gv = gramHist.slice(-400);
+        gv.forEach((g, i) => { const px = pad + (gv.length <= 1 ? 0 : i / (gv.length - 1)) * (W - pad - 8); const py = 8 + (1 - g.v) * (H - pad - 8); i ? x.lineTo(px, py) : x.moveTo(px, py); });
+        x.stroke();
+      }
+    }
+    function evalGram() {
+      const rng = DLL.RNG(555); let g = 0, N = 24, out = [];
+      for (let s = 0; s < N; s++) {
+        const r = denoise({ steps: 4, temp: 0.9, seed: 4000 + s + trainStepCount });
+        g += model.grammaticality(r.seq);
+        if (s < 5) out.push(Array.from(r.seq).map(id2w).join(' '));
+      }
+      lastGram = g / N;
+      $('t-samples').innerHTML = out.map((s) => `<span class="s">${s}</span>`).join('');
+      return lastGram;
+    }
+    function stats(res) {
+      $('t-step-v').textContent = trainStepCount;
+      $('t-loss-v').textContent = res.loss.toFixed(3);
+      $('t-acc-v').textContent = (res.acc * 100).toFixed(0) + '%';
+      $('t-gram-v').textContent = (lastGram * 100).toFixed(0) + '%';
+      $('t-par-v').textContent = (model.numParams() / 1000).toFixed(1) + 'k';
+    }
+    function doSteps(k) {
+      const t0 = performance.now(); let res;
+      for (let i = 0; i < k; i++) { res = model.trainStep(batch(), lr(), trng, $('t-wt').checked); trainStepCount++; hist.push(res.loss); }
+      const dt = (performance.now() - t0) / 1000;
+      $('t-sps-v').textContent = (k / dt).toFixed(0);
+      sinceGram += k;
+      if (sinceGram >= 30) { sinceGram = 0; evalGram(); gramHist.push({ x: trainStepCount, v: lastGram }); trained = trainStepCount >= 120; }
+      stats(res); drawLoss();
+      return res;
+    }
+    function loop() { if (!running) return; doSteps(3); raf = requestAnimationFrame(loop); }
+    function setRun(v) { running = v; $('t-run').textContent = v ? '⏸ Pause' : '▶ Train'; $('t-run').classList.toggle('primary', !v); if (v) loop(); else cancelAnimationFrame(raf); }
+    function reset(rebuild) {
+      setRun(false);
+      if (rebuild) newModel({ L: +$('t-l').value, d: +$('t-d').value, H: +$('t-h').value });
+      hist = []; gramHist = []; sinceGram = 0; lastGram = 0; trainStepCount = 0; trained = false;
+      $('t-par-v').textContent = (model.numParams() / 1000).toFixed(1) + 'k';
+      $('t-step-v').textContent = '0'; $('t-loss-v').textContent = '—'; $('t-acc-v').textContent = '—'; $('t-gram-v').textContent = '—'; $('t-sps-v').textContent = '—';
+      $('t-samples').innerHTML = '<span class="s" style="color:var(--dim)">— train to generate —</span>';
+      drawLoss();
+      banner('Model rebuilt: L=' + model.cfg.L + ', d=' + model.cfg.d + ', H=' + model.cfg.H + ' — ' + (model.numParams() / 1000).toFixed(1) + 'k params. Press Train.');
+    }
+    function banner(msg) { const b = $('t-banner'); if (!msg) { b.classList.remove('show'); return; } b.textContent = msg; b.classList.add('show'); }
+    function init() {
+      $('t-par-v').textContent = (model.numParams() / 1000).toFixed(1) + 'k';
+      ['l', 'd', 'h', 'b'].forEach((k) => { const el = $('t-' + k); el.oninput = () => { $('t-' + k + 'v').textContent = el.value; if (['l', 'd', 'h'].includes(k)) banner('Architecture changed — press Reset to rebuild with L=' + $('t-l').value + ', d=' + $('t-d').value + ', H=' + $('t-h').value + '.'); }; });
+      $('t-lr').oninput = () => { $('t-lrv').textContent = (lr()).toExponential(1); };
+      $('t-run').onclick = () => setRun(!running);
+      $('t-step').onclick = () => { if (!running) doSteps(20); };
+      $('t-reset').onclick = () => reset(true);
+      drawLoss();
+    }
+    function ensureTrained(minSteps, cb) {
+      // used by other tabs: quick-train synchronously in chunks if under-trained
+      if (trainStepCount >= minSteps) { cb(); return; }
+      const target = minSteps; const chunk = 8;
+      function go() { if (trainStepCount >= target) { evalGram(); cb(); return; } for (let i = 0; i < chunk; i++) { model.trainStep(16, 3e-3, trng, false); trainStepCount++; hist.push(0); } setTimeout(go, 0); }
+      go();
+    }
+    return { init, ensureTrained, reset };
+  })();
+
+  /* =====================================================================
+     shared: ensure a usable model for generation tabs
+     ===================================================================== */
+  function needModel(bannerEl, cb) {
+    if (trainStepCount >= 180) { cb(); return; }
+    if (bannerEl) { bannerEl.textContent = 'No trained model yet — quick-training a small one (~2s)…'; bannerEl.classList.add('show'); }
+    Train.ensureTrained(220, () => { if (bannerEl) bannerEl.classList.remove('show'); trained = true; cb(); });
+  }
+
+  /* =====================================================================
+     03 Parallel denoising
+     ===================================================================== */
+  const Denoise = (function () {
+    let seed = 42, anim = null, initialized = false;
+    function drawConf(confAt, order, totalSteps) {
+      const cv = $('cv-conf'), x = cv.getContext('2d'), W = cv.width, H = cv.height;
+      x.clearRect(0, 0, W, H); const bw = W / T;
+      for (let p = 0; p < T; p++) {
+        const c = confAt[p] || 0, col = stepColor(order[p], totalSteps) || '#26304c';
+        x.fillStyle = '#0d1120'; x.fillRect(p * bw + 4, 6, bw - 8, H - 30);
+        x.fillStyle = col; const h = c * (H - 30); x.fillRect(p * bw + 4, 6 + (H - 30 - h), bw - 8, h);
+        x.fillStyle = '#8b97b6'; x.font = '10px monospace'; x.textAlign = 'center';
+        x.fillText(order[p] >= 0 ? (c * 100).toFixed(0) + '%' : '—', p * bw + bw / 2, H - 8);
+      }
+      x.textAlign = 'left';
+    }
+    function run(animate) {
+      const steps = +$('d-k').value, temp = +$('d-t').value, strat = $('d-strat').value;
+      const res = denoise({ steps, temp, strategy: strat, seed });
+      const totalSteps = res.history.length - 1;
+      $('d-fp').textContent = res.passes;
+      $('d-gram').textContent = (model.grammaticality(res.seq) * 100).toFixed(0) + '%';
+      const orderText = () => { const arr = []; for (let s = 0; s < totalSteps; s++) { const ps = []; for (let p = 0; p < T; p++) if (res.order[p] === s) ps.push(id2w(res.seq[p])); if (ps.length) arr.push('step ' + s + ': ' + ps.join(', ')); } return arr.join('  ·  '); };
+      if (anim) { clearInterval(anim); anim = null; }
+      if (animate) {
+        let s = 0;
+        const show = () => {
+          const snap = res.history[s];
+          const ord = new Int32Array(T).fill(-1); const conf = new Float64Array(T);
+          for (let k = 1; k <= s; k++) for (const c of res.history[k].committed) { ord[c.p] = res.history[k].step; conf[c.p] = c.conf; }
+          const just = s > 0 ? res.history[s].committed.map((c) => c.p) : [];
+          renderSeq($('d-seq'), snap.seq, { showPos: true, order: ord, totalSteps, just });
+          drawConf(conf, ord, totalSteps);
+          $('d-step').textContent = Math.max(0, s) + ' / ' + totalSteps;
+          if (s >= totalSteps) { $('d-order').textContent = orderText(); clearInterval(anim); anim = null; }
+          s++;
+        };
+        show(); anim = setInterval(show, 620);
+      } else {
+        renderSeq($('d-seq'), res.seq, { showPos: true, order: res.order, totalSteps });
+        drawConf(res.confAt, res.order, totalSteps);
+        $('d-step').textContent = totalSteps + ' / ' + totalSteps;
+        $('d-order').textContent = orderText();
+      }
+    }
+    function ensure() {
+      $('d-kv').textContent = $('d-k').value;
+      if (!initialized) { initialized = true; needModel($('d-banner'), () => run(false)); }
+    }
+    function init() {
+      $('d-k').oninput = () => $('d-kv').textContent = $('d-k').value;
+      $('d-t').oninput = () => $('d-tv').textContent = (+$('d-t').value).toFixed(2);
+      $('d-play').onclick = () => needModel($('d-banner'), () => run(true));
+      $('d-gen').onclick = () => needModel($('d-banner'), () => run(false));
+      $('d-new').onclick = () => { seed = (Math.random() * 1e9) | 0; needModel($('d-banner'), () => run(true)); };
+    }
+    return { init, ensure };
+  })();
+
+  /* =====================================================================
+     04 Diffusion vs Sequential
+     ===================================================================== */
+  const VsAr = (function () {
+    let seed = 77, initialized = false;
+    function bars(container, res, totalSteps, col) {
+      container.innerHTML = '';
+      for (let s = 0; s < totalSteps; s++) {
+        const c = res.history[s + 1] ? res.history[s + 1].committed.length : 0;
+        const row = document.createElement('div'); row.className = 'barrow';
+        row.innerHTML = `<span class="lab">pass ${s + 1}</span><span class="track"><span class="fill" style="width:${(c / T) * 100}%;background:${col}"></span></span><span class="val">+${c} tok</span>`;
+        container.appendChild(row);
+      }
+    }
+    function race() {
+      const K = +$('v-k').value, temp = +$('v-t').value;
+      const ar = denoise({ steps: T, temp, strategy: 'left2right', seed });
+      const df = denoise({ steps: K, temp, strategy: 'confidence', seed });
+      const arSteps = ar.history.length - 1, dfSteps = df.history.length - 1;
+      $('v-kpass').textContent = dfSteps; $('v-fp-ar').textContent = ar.passes; $('v-fp-df').textContent = df.passes;
+      $('v-speed').textContent = (ar.passes / Math.max(1, df.passes)).toFixed(1) + '×';
+      // animate both together
+      let s = 0, maxS = Math.max(arSteps, dfSteps);
+      const render = (res, el, steps) => {
+        const snap = res.history[Math.min(s, steps)] || res.history[res.history.length - 1];
+        const ord = new Int32Array(T).fill(-1);
+        for (let k = 1; k <= Math.min(s, steps); k++) for (const c of res.history[k].committed) ord[c.p] = res.history[k].step;
+        renderSeq(el, snap.seq, { order: ord, totalSteps: steps });
+      };
+      if (VsAr._iv) clearInterval(VsAr._iv);
+      const tick = () => {
+        render(ar, $('v-seq-ar'), arSteps); render(df, $('v-seq-df'), dfSteps);
+        if (s >= maxS) { clearInterval(VsAr._iv); VsAr._iv = null; bars($('v-bars-ar'), ar, arSteps, '#ff5ec4'); bars($('v-bars-df'), df, dfSteps, '#4de3ff'); }
+        s++;
+      };
+      tick(); VsAr._iv = setInterval(tick, 480);
+    }
+    function ensure() { $('v-kv').textContent = $('v-k').value; if (!initialized) { initialized = true; needModel($('v-banner'), race); } }
+    function init() {
+      $('v-k').oninput = () => $('v-kv').textContent = $('v-k').value;
+      $('v-t').oninput = () => $('v-tv').textContent = (+$('v-t').value).toFixed(2);
+      $('v-race').onclick = () => needModel($('v-banner'), race);
+      $('v-new').onclick = () => { seed = (Math.random() * 1e9) | 0; needModel($('v-banner'), race); };
+    }
+    return { init, ensure };
+  })();
+
+  /* =====================================================================
+     05 Any-order infilling
+     ===================================================================== */
+  const Infill = (function () {
+    let template = null, initialized = false;
+    function preset(name) {
+      const vb = model.vb, seq = new Int32Array(T).fill(vb.MASK);
+      const rng = DLL.RNG(9);
+      const base = model.sampleSentence(rng);
+      if (name === 'edges') { seq[0] = base[0]; seq[1] = base[1]; seq[6] = base[6]; seq[7] = base[7]; }
+      else if (name === 'middle') { seq[3] = base[3]; seq[4] = base[4]; }
+      else if (name === 'alt') { for (let p = 0; p < T; p += 2) seq[p] = base[p]; }
+      else if (name === 'one') { for (let p = 0; p < T; p++) seq[p] = base[p]; seq[4] = vb.MASK; }
+      else if (name === 'empty') { /* all mask */ }
+      template = seq;
+    }
+    function cycleSlot(p) {
+      const vb = model.vb;
+      const list = allowedWords(p);
+      const cur = template[p];
+      if (cur === vb.MASK) template[p] = list[0];
+      else { const i = list.indexOf(cur); if (i < 0 || i === list.length - 1) template[p] = vb.MASK; else template[p] = list[i + 1]; }
+      draw();
+    }
+    function allowedWords(p) {
+      // reconstruct allowed word ids for position p from engine grammar
+      const G = DLL.GRAMMAR, TPL = DLL.TEMPLATES, w2i = model.vb.w2i;
+      const posSet = new Set(); for (const tpl of TPL) posSet.add(tpl[p]);
+      const ids = []; posSet.forEach((pos) => G[pos].forEach((w) => ids.push(w2i[w])));
+      return Array.from(new Set(ids)).sort((a, b) => a - b);
+    }
+    function draw() {
+      const fixedMask = Array.from(template).map((v) => v !== model.vb.MASK);
+      renderSeq($('i-seq'), template, { showPos: true, fixedMask, onClick: cycleSlot });
+    }
+    function fill(multi) {
+      const temp = +$('i-t').value, out = [];
+      const N = multi ? 5 : 1;
+      let firstSeq = null, firstOrder = null, totalSteps = 0;
+      for (let s = 0; s < N; s++) {
+        const nMasked = Array.from(template).filter((v) => v === model.vb.MASK).length;
+        const steps = Math.max(1, Math.min(4, nMasked));
+        const r = denoise({ seq0: template, steps, temp, strategy: 'confidence', seed: (Math.random() * 1e9) | 0 });
+        out.push(Array.from(r.seq).map((v, p) => template[p] !== model.vb.MASK ? id2w(v) : '⟦' + id2w(v) + '⟧').join(' '));
+        if (s === 0) { firstSeq = r.seq; firstOrder = r.order; totalSteps = r.history.length - 1; }
+      }
+      const fixedMask = Array.from(template).map((v) => v !== model.vb.MASK);
+      renderSeq($('i-seq'), firstSeq, { showPos: true, order: firstOrder, totalSteps, fixedMask });
+      $('i-samples').innerHTML = out.map((s) => `<span class="s">${s}</span>`).join('');
+    }
+    function ensure() { $('i-tv').textContent = (+$('i-t').value).toFixed(2); if (!initialized) { initialized = true; preset('edges'); draw(); needModel(null, () => { }); } }
+    function init() {
+      $('i-preset').onchange = () => { preset($('i-preset').value); draw(); $('i-samples').innerHTML = ''; };
+      $('i-t').oninput = () => $('i-tv').textContent = (+$('i-t').value).toFixed(2);
+      $('i-fill').onclick = () => needModel(null, () => fill(false));
+      $('i-again').onclick = () => needModel(null, () => fill(true));
+    }
+    return { init, ensure };
+  })();
+
+  /* =====================================================================
+     06 Decoding lab
+     ===================================================================== */
+  const Decoding = (function () {
+    let initialized = false, stepData = null, tempData = null;
+    function chart(cvId, points, series, xlabels, ymax) {
+      const cv = $(cvId), x = cv.getContext('2d'), W = cv.width, H = cv.height, pad = 36;
+      x.clearRect(0, 0, W, H);
+      x.strokeStyle = '#26304c'; x.lineWidth = 1;
+      x.beginPath(); x.moveTo(pad, 8); x.lineTo(pad, H - pad); x.lineTo(W - 10, H - pad); x.stroke();
+      x.fillStyle = '#57627f'; x.font = '10px monospace';
+      for (let g = 0; g <= 4; g++) { const yv = (ymax / 4) * g; const py = (H - pad) - (yv / ymax) * (H - pad - 8); x.fillText((yv).toFixed(0) + '%', 6, py + 3); x.strokeStyle = '#161c30'; x.beginPath(); x.moveTo(pad, py); x.lineTo(W - 10, py); x.stroke(); }
+      const n = points.length;
+      xlabels.forEach((lb, i) => { const px = pad + (n <= 1 ? 0 : i / (n - 1)) * (W - pad - 10); x.fillStyle = '#57627f'; x.fillText(lb, px - 6, H - pad + 15); });
+      series.forEach((se) => {
+        x.strokeStyle = se.col; x.lineWidth = 2; x.beginPath();
+        points.forEach((p, i) => { const px = pad + (n <= 1 ? 0 : i / (n - 1)) * (W - pad - 10); const py = (H - pad) - (se.get(p) / ymax) * (H - pad - 8); i ? x.lineTo(px, py) : x.moveTo(px, py); });
+        x.stroke();
+        x.fillStyle = se.col;
+        points.forEach((p, i) => { const px = pad + (n <= 1 ? 0 : i / (n - 1)) * (W - pad - 10); const py = (H - pad) - (se.get(p) / ymax) * (H - pad - 8); x.beginPath(); x.arc(px, py, 3, 0, 7); x.fill(); });
+      });
+    }
+    function measure(steps, temp, strat, N) {
+      let exact = 0, valid = 0;
+      for (let s = 0; s < N; s++) {
+        const r = denoise({ steps, temp, strategy: strat, seed: 20000 + s * 7 + steps * 131 + ((temp * 100) | 0) });
+        valid += model.grammaticality(r.seq);
+        if (model.matchesTemplate(r.seq)) exact++;
+      }
+      return { exact: exact / N * 100, valid: valid / N * 100 };
+    }
+    function run() {
+      const N = +$('c-n').value, temp = +$('c-t').value, strat = $('c-strat').value;
+      const b = $('c-banner'); b.textContent = 'Running sweep — generating ' + (N * (6 + 5)) + ' sentences…'; b.classList.add('show');
+      setTimeout(() => {
+        const Ks = [1, 2, 3, 4, 6, 8];
+        stepData = Ks.map((K) => Object.assign({ K }, measure(K, temp, strat, N)));
+        const Ts = [0.3, 0.5, 0.7, 0.9, 1.2, 1.5];
+        tempData = Ts.map((tp) => Object.assign({ tp }, measure(4, tp, strat, N)));
+        chart('cv-steps', stepData, [{ col: '#ff5ec4', get: (p) => p.exact }, { col: '#46e6a0', get: (p) => p.valid }], Ks.map(String), 100);
+        chart('cv-temp', tempData, [{ col: '#9b8cff', get: (p) => p.exact }], Ts.map(String), 100);
+        const best = stepData.reduce((a, p) => p.exact > a.exact ? p : a, stepData[0]);
+        const one = stepData[0];
+        $('c-take').innerHTML = `<b>Measured.</b> At K=1 (fully parallel, one shot) joint coherence is only <b style="color:var(--mg)">${one.exact.toFixed(0)}%</b> even though per-token validity is <b style="color:var(--good)">${one.valid.toFixed(0)}%</b> — locally fine, globally inconsistent. It peaks near K=${best.K} at <b style="color:var(--mg)">${best.exact.toFixed(0)}%</b>. That gap is exactly what parallel-decoding research (CLAD, DAPD, adaptive remasking) exists to close: keep the passes low, recover the coherence.`;
+        b.classList.remove('show');
+      }, 30);
+    }
+    function ensure() { $('c-nv').textContent = $('c-n').value; if (!initialized) { initialized = true; needModel($('c-banner'), run); } }
+    function init() {
+      $('c-n').oninput = () => $('c-nv').textContent = $('c-n').value;
+      $('c-t').oninput = () => $('c-tv').textContent = (+$('c-t').value).toFixed(2);
+      $('c-run').onclick = () => needModel($('c-banner'), run);
+    }
+    return { init, ensure };
+  })();
+
+  /* ---------- boot ---------- */
+  Forward.init(); Train.init(); Denoise.init(); VsAr.init(); Infill.init(); Decoding.init();
+})();
+</script>
+</body>
+</html>
