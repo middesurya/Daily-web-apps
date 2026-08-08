@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>NestedLearnLab — Nested Learning & Continuum Memory, live in your browser</title>
+<meta name="description" content="Interactive laboratory for Nested Learning and the HOPE architecture (Google Research, NeurIPS 2025). Train real models in-browser: optimizers as memory, continuum memory, catastrophic forgetting, self-modifying fast weights, nested clocks, and a HOPE long-context benchmark." />
+<link rel="preconnect" href="">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='20' fill='%230b1020'/%3E%3Cg fill='none' stroke='%2339d0d8' stroke-width='5'%3E%3Ccircle cx='50' cy='50' r='34'/%3E%3Ccircle cx='50' cy='50' r='22'/%3E%3Ccircle cx='50' cy='50' r='10'/%3E%3C/g%3E%3C/svg%3E" />
+<link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+<header class="masthead">
+  <div class="wrap">
+    <div class="brand">
+      <span class="logo" aria-hidden="true">
+        <svg viewBox="0 0 100 100" width="34" height="34"><g fill="none" stroke="#39d0d8" stroke-width="6"><circle cx="50" cy="50" r="34"/><circle cx="50" cy="50" r="22" stroke="#7c9cff"/><circle cx="50" cy="50" r="10" stroke="#e2b04a"/></g></svg>
+      </span>
+      <div>
+        <h1>NestedLearn<span>Lab</span></h1>
+        <p class="tag">Nested Learning &amp; Continuum Memory — trained live in your browser</p>
+      </div>
+    </div>
+    <div class="paperref">
+      <span class="pill">NeurIPS&nbsp;2025</span>
+      <a href="https://arxiv.org/abs/2512.24695" target="_blank" rel="noopener">arXiv:2512.24695</a>
+    </div>
+  </div>
+  <p class="intro wrap">
+    In late 2025 Google Research proposed <strong>Nested Learning</strong>: a deep network is not one model but a
+    <em>stack of nested optimization problems</em>, each with its own <em>update frequency</em> and its own
+    <em>associative memory</em>. From that single idea fall out three surprises — <strong>optimizers are memories</strong>,
+    memory is a <strong>continuum of clock rates</strong>, and a self-modifying model (<strong>HOPE</strong>) that
+    <strong>stops forgetting</strong>. Every panel below computes the real thing. Nothing here is pre-recorded.
+  </p>
+</header>
+
+<nav class="tabs wrap" id="tabs" role="tablist">
+  <button class="tab active" data-tab="m1" role="tab">1 · Optimizers = Memory</button>
+  <button class="tab" data-tab="m2" role="tab">2 · Continuum Memory</button>
+  <button class="tab" data-tab="m3" role="tab">3 · Forgetting Arena</button>
+  <button class="tab" data-tab="m4" role="tab">4 · Self-Modifying</button>
+  <button class="tab" data-tab="m5" role="tab">5 · Nested Clocks</button>
+  <button class="tab" data-tab="m6" role="tab">6 · HOPE Benchmark</button>
+</nav>
+
+<main class="wrap">
+
+  <!-- MODULE 1 -->
+  <section class="panel active" id="m1">
+    <div class="phead">
+      <h2>Optimizers are associative memories</h2>
+      <p>Nested Learning's first claim: SGD-with-momentum and Adam are not "just tricks" — they are <em>associative
+      memory modules that compress the history of gradients</em>. Momentum is a leaky memory of past gradients; Adam
+      keeps two such memories. Give the optimizer a <em>deeper</em> memory and it navigates hard loss surfaces better.
+      Watch four optimizers descend a real 2D loss below, and see the memory each one carries.</p>
+    </div>
+    <div class="controls" id="m1c"></div>
+    <div class="grid grid-2">
+      <div class="card"><div class="card-h">Loss surface &amp; descent trajectory</div><canvas id="m1_surface" class="cv" style="height:340px"></canvas><div class="cap" id="m1_surfcap"></div></div>
+      <div class="stack">
+        <div class="card"><div class="card-h">Loss vs. step (log)</div><canvas id="m1_loss" class="cv" style="height:150px"></canvas></div>
+        <div class="card"><div class="card-h">Optimizer memory state <span class="hint">— the compressed gradient history</span></div><canvas id="m1_mem" class="cv" style="height:120px"></canvas><div class="cap" id="m1_memcap"></div></div>
+      </div>
+    </div>
+    <div class="note" id="m1_note"></div>
+  </section>
+
+  <!-- MODULE 2 -->
+  <section class="panel" id="m2">
+    <div class="phead">
+      <h2>The Continuum Memory System</h2>
+      <p>Instead of a single "short-term vs long-term" split, Nested Learning uses a <em>spectrum</em> of memory banks,
+      each updating at a different frequency <span class="mono">C₁ &lt; C₂ &lt; … &lt; C<sub>k</sub></span>. A fast bank
+      tracks fine detail; a slow bank consolidates the trend. A live least-squares readout reconstructs a
+      multi-timescale signal from the banks. Toggle banks off to feel what each frequency band contributes.</p>
+    </div>
+    <div class="controls" id="m2c"></div>
+    <div class="grid grid-2">
+      <div class="card"><div class="card-h">Signal &amp; continuum reconstruction</div><canvas id="m2_sig" class="cv" style="height:230px"></canvas><div class="cap" id="m2_sigcap"></div></div>
+      <div class="card"><div class="card-h">Memory banks over time <span class="hint">— top = fast, bottom = slow</span></div><canvas id="m2_banks" class="cv" style="height:230px"></canvas></div>
+    </div>
+    <div class="grid grid-2">
+      <div class="card"><div class="card-h">Reconstruction error by ablation</div><canvas id="m2_abl" class="cv" style="height:140px"></canvas></div>
+      <div class="note" id="m2_note"></div>
+    </div>
+  </section>
+
+  <!-- MODULE 3 -->
+  <section class="panel" id="m3">
+    <div class="phead">
+      <h2>Catastrophic Forgetting Arena</h2>
+      <p>The headline experiment. A real MLP (manual backprop) learns <strong>Task&nbsp;A</strong>, then is trained only
+      on <strong>Task&nbsp;B</strong>. Plain SGD overwrites its weights and <em>forgets A</em> — the classic failure.
+      Nested consolidation keeps a <em>slow-frequency copy</em> of the weights and gently pulls toward it, so old skill
+      survives while new skill is learned. The accuracy curves and decision boundaries are computed live.</p>
+    </div>
+    <div class="controls" id="m3c"></div>
+    <div class="grid grid-3">
+      <div class="card"><div class="card-h">Task A boundary</div><canvas id="m3_a" class="cv" style="height:210px"></canvas></div>
+      <div class="card"><div class="card-h">Task B boundary</div><canvas id="m3_b" class="cv" style="height:210px"></canvas></div>
+      <div class="card"><div class="card-h">Accuracy through the curriculum</div><canvas id="m3_acc" class="cv" style="height:210px"></canvas><div class="cap" id="m3_acccap"></div></div>
+    </div>
+    <div class="scoreboard" id="m3_score"></div>
+    <div class="note" id="m3_note"></div>
+  </section>
+
+  <!-- MODULE 4 -->
+  <section class="panel" id="m4">
+    <div class="phead">
+      <h2>A model that modifies itself</h2>
+      <p>The second ingredient of HOPE: a sequence model that <em>writes its own weights at inference time</em>. Here a
+      fast-weight matrix <span class="mono">W</span> learns key→value bindings on the fly with the delta rule
+      <span class="mono">W ← W + η·(v − Wk)·kᵀ</span>. No gradient descent, no retraining — the model edits itself as the
+      context streams by, and recall of earlier pairs climbs. A fixed model (no self-modification) can only guess.</p>
+    </div>
+    <div class="controls" id="m4c"></div>
+    <div class="grid grid-2">
+      <div class="card"><div class="card-h">Fast-weight matrix W <span class="hint">— self-written associative memory</span></div><canvas id="m4_w" class="cv" style="height:230px"></canvas><div class="cap" id="m4_wcap"></div></div>
+      <div class="card"><div class="card-h">Recall accuracy as context streams</div><canvas id="m4_acc" class="cv" style="height:230px"></canvas><div class="cap" id="m4_acccap"></div></div>
+    </div>
+    <div class="note" id="m4_note"></div>
+  </section>
+
+  <!-- MODULE 5 -->
+  <section class="panel" id="m5">
+    <div class="phead">
+      <h2>Nested clocks: one network, many update frequencies</h2>
+      <p>Standard training updates every parameter at the same rate — one clock. Nested Learning says: give different
+      components <em>different clocks</em>. Fast levels adapt to the immediate context; slow levels consolidate lasting
+      structure. Below, watch the frequency spectrum tick, and run a real mini-experiment: the same task, learned with a
+      single uniform clock vs. a spectrum of clocks, scored on how much of an earlier skill survives.</p>
+    </div>
+    <div class="controls" id="m5c"></div>
+    <div class="grid grid-2">
+      <div class="card"><div class="card-h">Update-frequency spectrum <span class="hint">— each row ticks at its own rate</span></div><canvas id="m5_clocks" class="cv" style="height:230px"></canvas></div>
+      <div class="card"><div class="card-h">Retention: uniform clock vs. frequency spectrum</div><canvas id="m5_exp" class="cv" style="height:230px"></canvas><div class="cap" id="m5_expcap"></div></div>
+    </div>
+    <div class="note" id="m5_note"></div>
+  </section>
+
+  <!-- MODULE 6 -->
+  <section class="panel" id="m6">
+    <div class="phead">
+      <h2>HOPE vs. a plain model — the long-context test</h2>
+      <p>Put it together. <strong>HOPE</strong> = self-modifying fast weights <em>+</em> continuum memory. We test
+      long-context associative recall: bind many key→value pairs, then query one seen <span class="mono">d</span> steps
+      ago. A fixed baseline decays quickly with distance; HOPE's continuum memory holds far-back bindings. The
+      retention-vs-distance curve is measured live.</p>
+    </div>
+    <div class="controls" id="m6c"></div>
+    <div class="grid grid-2">
+      <div class="card"><div class="card-h">Recall accuracy vs. how far back the fact was seen</div><canvas id="m6_ret" class="cv" style="height:250px"></canvas><div class="cap" id="m6_retcap"></div></div>
+      <div class="card"><div class="card-h">Aggregate score</div><div id="m6_score" class="bigscore"></div>
+        <div class="card-h" style="margin-top:14px">The paper in one panel</div>
+        <div class="explain" id="m6_explain"></div>
+      </div>
+    </div>
+    <div class="note" id="m6_note"></div>
+  </section>
+
+</main>
+
+<footer class="site-foot wrap">
+  <div>
+    <strong>NestedLearnLab</strong> — an autonomous daily build. All computation runs client-side; there is no server and no tracking.
+  </div>
+  <div class="cite">
+    Concepts from <em>“Nested Learning: The Illusion of Deep Learning Architectures”</em>, Behrouz, Razaviyayn, Zhong &amp; Mirrokni,
+    Google Research, <a href="https://arxiv.org/abs/2512.24695" target="_blank" rel="noopener">NeurIPS 2025</a>.
+    This is an independent educational reimplementation of the ideas, not the authors' code. MIT licensed.
+  </div>
+</footer>
+
+<script src="js/core.js"></script>
+<script src="js/m1.js"></script>
+<script src="js/m2.js"></script>
+<script src="js/m3.js"></script>
+<script src="js/m4.js"></script>
+<script src="js/m5.js"></script>
+<script src="js/m6.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
