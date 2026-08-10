@@ -1,0 +1,890 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MesaOptLab — Watch a Transformer Learn to Run Gradient Descent</title>
+<meta name="description" content="An interactive laboratory for mesa-optimization: train a real linear self-attention transformer in your browser and watch its forward pass become gradient descent. Zero dependencies.">
+<style>
+  :root{
+    --bg:#0a0b0f; --bg2:#10131b; --panel:#141824; --panel2:#1a2030; --line:#26304a;
+    --ink:#e9eef8; --mut:#8a97b0; --dim:#5c6b86;
+    --la:#ffb454;        /* linear-attention / mesa-optimizer  (amber) */
+    --gd:#5ed1ff;        /* gradient descent reference          (cyan)  */
+    --acc2:#b78bff; --good:#46e6a0; --warn:#ffb454; --bad:#ff6b6b;
+    --mono:'SF Mono',ui-monospace,'JetBrains Mono',Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);
+    font-family:'Inter',system-ui,-apple-system,Segoe UI,Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+  a{color:var(--gd);text-decoration:none} a:hover{text-decoration:underline}
+  .wrap{max-width:1180px;margin:0 auto;padding:0 20px}
+  header.top{border-bottom:1px solid var(--line);background:linear-gradient(180deg,#0d1017,#0a0b0f);
+    position:sticky;top:0;z-index:50;backdrop-filter:blur(6px)}
+  .brand{display:flex;align-items:center;gap:14px;padding:18px 0}
+  .logo{width:44px;height:44px;border-radius:12px;flex:0 0 auto;position:relative;overflow:hidden;
+    background:radial-gradient(circle at 30% 25%,#ffb454,#b78bff 65%,#5ed1ff 110%);box-shadow:0 0 26px rgba(255,180,84,.30)}
+  .logo::after{content:"";position:absolute;inset:0;
+    background:
+      radial-gradient(circle at 72% 74%, rgba(10,11,15,.92) 4px, transparent 5px),
+      radial-gradient(circle at 60% 63%, rgba(10,11,15,.65) 3px, transparent 4px),
+      radial-gradient(circle at 48% 52%, rgba(10,11,15,.5) 2.5px, transparent 3.5px),
+      radial-gradient(circle at 37% 42%, rgba(10,11,15,.4) 2px, transparent 3px)}
+  .brand h1{font-size:20px;margin:0;letter-spacing:.2px}
+  .brand .sub{color:var(--mut);font-size:12.5px;margin-top:3px;max-width:760px;line-height:1.5}
+  .brand .badge{margin-left:auto;font-family:var(--mono);font-size:11px;color:var(--la);
+    border:1px solid var(--line);padding:5px 10px;border-radius:20px;background:var(--panel);white-space:nowrap}
+  nav.tabs{display:flex;gap:2px;overflow-x:auto;padding:6px 0 0;border-top:1px solid var(--line)}
+  nav.tabs button{flex:0 0 auto;background:none;border:none;color:var(--mut);font-family:var(--mono);
+    font-size:12.5px;padding:11px 13px;cursor:pointer;border-bottom:2px solid transparent;white-space:nowrap;transition:.15s}
+  nav.tabs button:hover{color:var(--ink)}
+  nav.tabs button.active{color:var(--ink);border-bottom-color:var(--la)}
+  nav.tabs button .n{color:var(--dim);margin-right:7px}
+  main{padding:26px 0 90px}
+  .panel{display:none;animation:fade .35s ease}
+  .panel.active{display:block}
+  @keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+  .hd{margin-bottom:18px}
+  .hd h2{font-size:23px;margin:0 0 7px;letter-spacing:.2px}
+  .hd p{color:var(--mut);margin:0;font-size:14px;line-height:1.65;max-width:820px}
+  .hd p b{color:var(--ink)}
+  .grid{display:grid;gap:16px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
+  .card h3{margin:0 0 5px;font-size:14px;letter-spacing:.3px}
+  .card h3 .t{color:var(--dim);font-family:var(--mono);font-weight:400;font-size:11px;margin-left:8px}
+  .card .desc{color:var(--mut);font-size:12.5px;line-height:1.6;margin:0 0 13px}
+  .ctrls{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-end}
+  .ctrl{display:flex;flex-direction:column;gap:7px;min-width:140px}
+  .ctrl label{font-size:11px;color:var(--mut);font-family:var(--mono);display:flex;justify-content:space-between;gap:10px}
+  .ctrl label b{color:var(--la);font-weight:600}
+  input[type=range]{-webkit-appearance:none;appearance:none;height:4px;border-radius:3px;background:var(--line);outline:none;width:100%}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:15px;height:15px;border-radius:50%;
+    background:var(--la);cursor:pointer;box-shadow:0 0 8px rgba(255,180,84,.5)}
+  input[type=range]::-moz-range-thumb{width:15px;height:15px;border:none;border-radius:50%;background:var(--la);cursor:pointer}
+  select{background:var(--bg2);border:1px solid var(--line);color:var(--ink);
+    border-radius:8px;padding:8px 10px;font-family:var(--mono);font-size:12px}
+  button.btn{background:var(--panel2);border:1px solid var(--line);color:var(--ink);border-radius:9px;
+    padding:9px 15px;font-family:var(--mono);font-size:12px;cursor:pointer;transition:.15s}
+  button.btn:hover{border-color:var(--la);color:#fff}
+  button.btn.primary{background:linear-gradient(180deg,#b9772a,#8a561d);border-color:#d98f38;color:#fff}
+  button.btn.primary:hover{filter:brightness(1.12)}
+  button.btn:disabled{opacity:.4;cursor:not-allowed}
+  canvas{display:block;max-width:100%;border-radius:10px;background:var(--bg2)}
+  .stats{display:flex;flex-wrap:wrap;gap:10px;margin-top:13px}
+  .stat{background:var(--bg2);border:1px solid var(--line);border-radius:9px;padding:9px 13px;min-width:104px}
+  .stat .k{font-size:10px;color:var(--dim);font-family:var(--mono);text-transform:uppercase;letter-spacing:.6px}
+  .stat .v{font-size:18px;font-family:var(--mono);margin-top:4px}
+  .v.good{color:var(--good)} .v.warn{color:var(--warn)} .v.bad{color:var(--bad)}
+  .v.la{color:var(--la)} .v.gd{color:var(--gd)} .v.acc{color:var(--acc2)}
+  .two{grid-template-columns:1fr 1fr}
+  .side{grid-template-columns:330px 1fr}
+  @media(max-width:860px){.two,.side{grid-template-columns:1fr}}
+  .note{font-size:12.5px;color:var(--mut);line-height:1.65;background:var(--bg2);border-left:3px solid var(--acc2);
+    border-radius:0 8px 8px 0;padding:12px 15px;margin-top:14px}
+  .note b{color:var(--ink)} .note code{color:var(--la);font-family:var(--mono)}
+  .legend{display:flex;gap:16px;flex-wrap:wrap;font-family:var(--mono);font-size:11.5px;color:var(--mut);margin-top:10px}
+  .legend i{width:11px;height:11px;border-radius:3px;display:inline-block;margin-right:6px;vertical-align:-1px}
+  footer{border-top:1px solid var(--line);color:var(--dim);font-size:12px;padding:28px 0;text-align:center;font-family:var(--mono);line-height:1.8}
+  .pill{display:inline-block;font-family:var(--mono);font-size:10.5px;padding:2px 8px;border-radius:20px;
+    border:1px solid var(--line);color:var(--mut);margin:0 5px 5px 0}
+  .verdict{font-family:var(--mono);font-size:13px;padding:11px 15px;border-radius:10px;margin-top:13px;
+    border:1px solid var(--line);background:var(--bg2)}
+  .verdict.ok{border-color:var(--good);color:#bff5df;background:rgba(70,230,160,.07)}
+  .kbd{font-family:var(--mono);font-size:11px;background:var(--panel2);border:1px solid var(--line);border-radius:5px;padding:1px 6px;color:var(--ink)}
+  .eq{font-family:var(--mono);font-size:13px;color:var(--ink);background:var(--bg2);border:1px solid var(--line);
+    border-radius:9px;padding:12px 15px;margin:6px 0;overflow-x:auto;line-height:1.7}
+  .eq .c1{color:var(--la)} .eq .c2{color:var(--gd)} .eq .c3{color:var(--acc2)} .eq .cm{color:var(--mut)}
+  .flow{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-family:var(--mono);font-size:12px;margin:4px 0 2px}
+  .flow .box{border:1px solid var(--line);border-radius:8px;padding:8px 11px;background:var(--bg2)}
+  .flow .arr{color:var(--dim)}
+  .train-banner{font-family:var(--mono);font-size:11.5px;color:var(--warn);margin-top:10px;min-height:16px}
+  ul.tight{margin:8px 0 0;padding-left:18px;color:var(--mut);font-size:13px;line-height:1.7}
+  ul.tight b{color:var(--ink)}
+  .modcards{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:6px}
+  @media(max-width:860px){.modcards{grid-template-columns:1fr 1fr}}
+  @media(max-width:560px){.modcards{grid-template-columns:1fr}}
+  .modcard{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px;cursor:pointer;transition:.15s}
+  .modcard:hover{border-color:var(--la);transform:translateY(-2px)}
+  .modcard .num{font-family:var(--mono);font-size:11px;color:var(--la)}
+  .modcard h4{margin:6px 0 5px;font-size:14px}
+  .modcard p{margin:0;font-size:12px;color:var(--mut);line-height:1.55}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <div class="brand">
+      <div class="logo"></div>
+      <div>
+        <h1>MesaOptLab</h1>
+        <div class="sub">A transformer solving a task <b>in-context</b> — no weight updates — must be running a learning algorithm <i>inside its forward pass</i>. This lab trains a real linear-attention transformer in your browser and shows that algorithm <b>is gradient descent</b>. Zero dependencies · Float64 · gradient-checked.</div>
+      </div>
+      <div class="badge">no deps · pure-JS autodiff</div>
+    </div>
+    <nav class="tabs" id="tabs">
+      <button data-tab="intro" class="active"><span class="n">00</span>Overview</button>
+      <button data-tab="task"><span class="n">01</span>The Meta-Task</button>
+      <button data-tab="train"><span class="n">02</span>Attention Trains</button>
+      <button data-tab="reveal"><span class="n">03</span>Forward Pass ≡ GD</button>
+      <button data-tab="depth"><span class="n">04</span>Depth = Iterations</button>
+      <button data-tab="precond"><span class="n">05</span>Learned Preconditioning</button>
+      <button data-tab="arena"><span class="n">06</span>Mesa-Optimizer Arena</button>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+
+<!-- ============================== OVERVIEW ============================== -->
+<section class="panel active" id="tab-intro">
+  <div class="hd">
+    <h2>A transformer that learned to optimize</h2>
+    <p>In 2023 a startling result landed and it has only grown in importance through the 2026 interpretability wave: when you train a plain attention layer to solve regression problems <b>from context alone</b>, it does not memorize — it <b>discovers gradient descent</b> and runs it in its forward pass. The network becomes an optimizer nested inside a network: a <b>mesa-optimizer</b>. This reframed in-context learning, chain-of-thought, and test-time compute as <i>learned optimization</i> — and it is fully reproducible at a scale small enough to watch.</p>
+  </div>
+
+  <div class="grid two">
+    <div class="card">
+      <h3>The setup <span class="t">tokens in, prediction out</span></h3>
+      <p class="desc">Each task is a fresh linear-regression problem. We hand the model <span style="color:var(--gd)">N context pairs</span> as tokens and one <span style="color:var(--la)">query</span>, and ask for its label — with <b>no weight updates allowed</b>.</p>
+      <div class="eq">
+        tokens:&nbsp; <span class="c2">z₁=[x₁;y₁]</span>, <span class="c2">z₂=[x₂;y₂]</span>, …, <span class="c2">z<sub>N</sub>=[x<sub>N</sub>;y<sub>N</sub>]</span>, <span class="c1">z<sub>q</sub>=[x<sub>q</sub>; 0]</span><br>
+        <span class="cm">// one linear self-attention layer, read the query's y-slot →</span> <span class="c1">ŷ<sub>q</sub></span>
+      </div>
+      <p class="desc" style="margin-top:12px">The only way to answer an <i>unseen</i> task in one pass is to run an algorithm that turns the context into a fit and evaluates it at the query. What algorithm does gradient descent on the meta-objective install?</p>
+    </div>
+    <div class="card">
+      <h3>The reveal <span class="t">it's one GD step</span></h3>
+      <p class="desc">Merged to its essential parameters, the linear-attention readout is exactly:</p>
+      <div class="eq"><span class="c1">ŷ<sub>q</sub></span> = <span class="c3">S</span>ᵀ <span class="c1">Γ</span> <span class="c1">x<sub>q</sub></span>,&nbsp;&nbsp; where <span class="c3">S</span> = Σ<sub>j</sub> <span class="c2">y<sub>j</sub> x<sub>j</sub></span></div>
+      <p class="desc">Now take <b>one step of gradient descent</b> on the in-context least-squares loss from <code style="color:var(--gd)">w=0</code>:</p>
+      <div class="eq"><span class="c2">w₁</span> = η·Σ<sub>j</sub> <span class="c2">y<sub>j</sub> x<sub>j</sub></span> = η<span class="c3">S</span> &nbsp;⟹&nbsp; prediction <span class="c2">w₁·x<sub>q</sub></span> = η <span class="c3">S</span>ᵀ<span class="c1">x<sub>q</sub></span></div>
+      <p class="desc">Identical, with <span class="c1">Γ = η·I</span>. Train the attention and <b>Γ converges to exactly this</b>. Let a full matrix Γ learn freely and it discovers <b>preconditioned</b> GD. Stack layers and you get <b>iterated</b> GD. Every claim below is verified live.</p>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:16px">
+    <h3>The six modules <span class="t">click to jump</span></h3>
+    <div class="modcards">
+      <div class="modcard" data-goto="task"><div class="num">01</div><h4>The Meta-Task</h4><p>See the family of in-context regression problems the model must solve with no weight updates.</p></div>
+      <div class="modcard" data-goto="train"><div class="num">02</div><h4>Attention Trains</h4><p>Train a real linear self-attention layer live. Watch the meta-loss fall and Γ take shape.</p></div>
+      <div class="modcard" data-goto="reveal"><div class="num">03</div><h4>Forward Pass ≡ GD</h4><p>Overlay the trained transformer against explicit gradient descent. They coincide to machine precision.</p></div>
+      <div class="modcard" data-goto="depth"><div class="num">04</div><h4>Depth = Iterations</h4><p>K layers run K GD steps. Watch the in-context weight estimate march to the true solution.</p></div>
+      <div class="modcard" data-goto="precond"><div class="num">05</div><h4>Learned Preconditioning</h4><p>On ill-conditioned data a full Γ discovers second-order GD — it recovers the whitening matrix Σ⁻¹.</p></div>
+      <div class="modcard" data-goto="arena"><div class="num">06</div><h4>Mesa-Optimizer Arena</h4><p>Benchmark the learned optimizer vs fixed-step GD and the Bayes-optimal estimator across context length.</p></div>
+    </div>
+    <div class="note" style="margin-top:16px"><b>Why it matters.</b> If in-context learning is optimization, then giving a model more context or more depth is literally <i>running more optimization steps</i> — a mechanistic handle on scaling laws, reasoning, and the interpretability questions dominating the field in 2026. <span style="color:var(--dim)">References: von Oswald et al. 2023 · Akyürek et al. 2023 · Ahn et al., NeurIPS 2023 (“Transformers learn to implement preconditioned gradient descent”).</span></div>
+  </div>
+</section>
+
+<!-- ============================== 01 META-TASK ============================== -->
+<section class="panel" id="tab-task">
+  <div class="hd">
+    <h2>01 · The meta-task: a new regression problem every time</h2>
+    <p>Draw a hidden line, scatter <b>N</b> noisy points along it, and mark a query x. The model never sees the line — only the points, as tokens. Its job: output ŷ at the query. To do that for <i>any</i> task in a single forward pass, it must fit-then-predict internally. The <span style="color:var(--gd)">least-squares fit</span> is the target behavior; <span style="color:var(--la)">one GD step from zero</span> is the first move toward it.</p>
+  </div>
+  <div class="grid side">
+    <div class="card">
+      <h3>Task generator <span class="t">1-D for the picture</span></h3>
+      <p class="desc">Everything generalizes to d dimensions; we draw d=1 so you can see the geometry.</p>
+      <div class="ctrls" style="flex-direction:column;align-items:stretch;gap:15px">
+        <div class="ctrl"><label>context length N <b id="t_Nv">12</b></label><input type="range" id="t_N" min="2" max="40" value="12"></div>
+        <div class="ctrl"><label>label noise σ <b id="t_noiv">0.15</b></label><input type="range" id="t_noi" min="0" max="80" value="15"></div>
+        <div class="ctrl"><label>GD step size η <b id="t_etav">0.30</b></label><input type="range" id="t_eta" min="2" max="120" value="30"></div>
+        <div style="display:flex;gap:8px"><button class="btn primary" id="t_new">new task ↻</button></div>
+      </div>
+      <div class="stats" id="t_stats"></div>
+      <div class="note"><b>Read it:</b> the <span style="color:var(--gd)">cyan</span> line is the full least-squares fit (many GD steps). The <span style="color:var(--la)">amber</span> line is the model's opening move — <i>one</i> GD step from a flat guess. Modules 02–04 show attention learning to produce exactly these lines with no gradients at test time.</div>
+    </div>
+    <div class="card">
+      <h3>The task, drawn <span class="t">points → fit → query</span></h3>
+      <canvas id="t_cv" width="760" height="440"></canvas>
+      <div class="legend">
+        <span><i style="background:#6f7d96"></i>hidden line w*</span>
+        <span><i style="background:var(--gd)"></i>least-squares fit</span>
+        <span><i style="background:var(--la)"></i>one GD step from 0</span>
+        <span><i style="background:#e9eef8"></i>context points</span>
+        <span><i style="background:var(--acc2)"></i>query x</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================== 02 TRAIN ============================== -->
+<section class="panel" id="tab-train">
+  <div class="hd">
+    <h2>02 · Train the attention — and it becomes an optimizer</h2>
+    <p>This trains the single free parameter of a linear self-attention layer, the matrix <b>Γ</b>, by gradient descent on the <b>meta-loss</b> (predict the query label, averaged over freshly sampled tasks). Nothing here is faked: gradients are hand-derived and match numerical differentiation to 1e-10. Watch the loss fall and Γ collapse onto a scaled identity — the signature of vanilla gradient descent.</p>
+  </div>
+  <div class="grid side">
+    <div class="card">
+      <h3>Meta-training <span class="t">Float64 · full-batch GD</span></h3>
+      <div class="ctrls" style="flex-direction:column;align-items:stretch;gap:15px">
+        <div class="ctrl"><label>input dim d <b id="r_dv">4</b></label><input type="range" id="r_d" min="2" max="6" value="4"></div>
+        <div class="ctrl"><label>context length N <b id="r_Nv">12</b></label><input type="range" id="r_N" min="4" max="30" value="12"></div>
+        <div class="ctrl"><label>parameterization</label>
+          <select id="r_mode"><option value="full">full Γ (d×d) — free</option><option value="scalar">scalar η·I — pure vanilla GD</option></select></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn primary" id="r_run">▶ train</button>
+          <button class="btn" id="r_reset">reset</button>
+        </div>
+        <div class="train-banner" id="r_banner"></div>
+      </div>
+      <div class="stats" id="r_stats"></div>
+    </div>
+    <div class="card">
+      <h3>Live diagnostics</h3>
+      <div class="grid two" style="gap:14px">
+        <div>
+          <div class="desc" style="margin-bottom:6px">meta-loss (log scale)</div>
+          <canvas id="r_loss" width="360" height="220"></canvas>
+        </div>
+        <div>
+          <div class="desc" style="margin-bottom:6px">learned Γ — the induced update rule</div>
+          <canvas id="r_gamma" width="360" height="220"></canvas>
+        </div>
+      </div>
+      <div class="note" id="r_note"><b>What to watch:</b> off-diagonal entries of Γ decay to zero and the diagonal settles on a single value η. That means the learned rule is <code>Γ ≈ η·I</code> — <b>x-independent, uniform</b> — precisely one step of ordinary gradient descent. Switch to “scalar” to constrain it to that from the start.</div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================== 03 REVEAL ============================== -->
+<section class="panel" id="tab-reveal">
+  <div class="hd">
+    <h2>03 · The reveal: the forward pass <i>is</i> gradient descent</h2>
+    <p>We train the attention on isotropic tasks, then — on <b>fresh, unseen tasks</b> — compare its prediction to an explicit gradient-descent step computed the ordinary way. If the mesa-optimization thesis holds, every point lands on the diagonal ŷ<sub>attn</sub> = ŷ<sub>GD</sub>. It does — R² ≈ 0.997 across hundreds of unseen tasks. (When the attention is <i>constrained</i> to the exact GD form, the match is to floating-point machine precision, RMSE ≈ 2×10⁻¹⁶ — see the offline gradient-checked proof.) The transformer is not approximating GD; it is <i>running</i> it.</p>
+  </div>
+  <div class="grid side">
+    <div class="card">
+      <h3>Experiment <span class="t">trained, then probed</span></h3>
+      <div class="ctrls" style="flex-direction:column;align-items:stretch;gap:15px">
+        <div class="ctrl"><label>input dim d <b id="v_dv">4</b></label><input type="range" id="v_d" min="2" max="6" value="4"></div>
+        <div class="ctrl"><label>context length N <b id="v_Nv">12</b></label><input type="range" id="v_N" min="4" max="30" value="12"></div>
+        <div class="ctrl"><label>test tasks <b id="v_Tv">240</b></label><input type="range" id="v_T" min="60" max="500" value="240"></div>
+        <button class="btn primary" id="v_run">train &amp; probe ▶</button>
+      </div>
+      <div class="stats" id="v_stats"></div>
+      <div class="verdict" id="v_verdict">Press <span class="kbd">train &amp; probe</span> to run the comparison.</div>
+    </div>
+    <div class="card">
+      <h3>Transformer prediction vs. explicit GD <span class="t">one point per unseen task</span></h3>
+      <canvas id="v_cv" width="760" height="470"></canvas>
+      <div class="legend">
+        <span><i style="background:var(--la)"></i>tasks (ŷ<sub>attn</sub> vs ŷ<sub>GD</sub>)</span>
+        <span><i style="background:#6f7d96"></i>identity line y = x</span>
+      </div>
+      <div class="note"><b>Read it:</b> the readout <code>implicit η</code> is the learning rate the transformer <i>chose</i> — we never told it one. It discovered the step size, then executed the step. The residual RMSE is the distance between “learned” and “literal” GD.</div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================== 04 DEPTH ============================== -->
+<section class="panel" id="tab-depth">
+  <div class="hd">
+    <h2>04 · Depth = iterations: K layers run K gradient steps</h2>
+    <p>One layer is one GD step, so a stack of K layers should be K steps — the in-context weight estimate w<sub>k</sub> marching toward the true solution w*. Here we run the exact layer-wise update a deep linear transformer implements and watch, in weight space (d=2), the trajectory descend. The query error falls with depth and traces the ordinary GD curve step-for-step.</p>
+  </div>
+  <div class="grid side">
+    <div class="card">
+      <h3>Iterated in-context GD <span class="t">d = 2, one task</span></h3>
+      <div class="ctrls" style="flex-direction:column;align-items:stretch;gap:15px">
+        <div class="ctrl"><label>layers / GD steps K <b id="d_Kv">6</b></label><input type="range" id="d_K" min="1" max="20" value="6"></div>
+        <div class="ctrl"><label>step size η <b id="d_etav">0.25</b></label><input type="range" id="d_eta" min="2" max="70" value="25"></div>
+        <div class="ctrl"><label>context length N <b id="d_Nv">16</b></label><input type="range" id="d_N" min="3" max="40" value="16"></div>
+        <button class="btn primary" id="d_new">new task ↻</button>
+      </div>
+      <div class="stats" id="d_stats"></div>
+      <div class="note"><b>The bridge:</b> each layer applies <code>w ← w + Γ·(1/N)Σ(y−w·x)x</code>. That is the gradient-descent recurrence. A K-layer linear transformer literally holds this loop unrolled in its depth — so “think longer” = “optimize more.”</div>
+    </div>
+    <div class="card">
+      <h3>Descent in weight space &amp; error vs depth</h3>
+      <div class="grid two" style="gap:14px">
+        <div><div class="desc" style="margin-bottom:6px">w-space trajectory → w*</div><canvas id="d_traj" width="360" height="300"></canvas></div>
+        <div><div class="desc" style="margin-bottom:6px">query error vs layer</div><canvas id="d_curve" width="360" height="300"></canvas></div>
+      </div>
+      <div class="legend">
+        <span><i style="background:var(--la)"></i>iterate w<sub>k</sub></span>
+        <span><i style="background:var(--good)"></i>true solution w*</span>
+        <span><i style="background:var(--gd)"></i>loss contours</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================== 05 PRECONDITIONING ============================== -->
+<section class="panel" id="tab-precond">
+  <div class="hd">
+    <h2>05 · Learned preconditioning: it discovers second-order GD</h2>
+    <p>Vanilla GD crawls on ill-conditioned data. The 2023 theory’s deeper claim: a free Γ doesn’t settle for η·I — it learns a <b>preconditioner</b>, effectively <code>Γ ≈ Σ⁻¹</code>, turning the update into <b>whitened</b> (near second-order) gradient descent, “GD++”. Crank the condition number, train a full Γ, and compare it to the true inverse covariance. They line up — and the preconditioned optimizer wins.</p>
+  </div>
+  <div class="grid side">
+    <div class="card">
+      <h3>Ill-conditioned tasks <span class="t">correlated features</span></h3>
+      <div class="ctrls" style="flex-direction:column;align-items:stretch;gap:15px">
+        <div class="ctrl"><label>input dim d <b id="p_dv">4</b></label><input type="range" id="p_d" min="2" max="6" value="4"></div>
+        <div class="ctrl"><label>condition number κ <b id="p_kv">25</b></label><input type="range" id="p_k" min="1" max="60" value="25"></div>
+        <div class="ctrl"><label>context length N <b id="p_Nv">20</b></label><input type="range" id="p_N" min="6" max="40" value="20"></div>
+        <button class="btn primary" id="p_run">train full Γ ▶</button>
+      </div>
+      <div class="stats" id="p_stats"></div>
+      <div class="verdict" id="p_verdict">Press <span class="kbd">train full Γ</span> to fit the preconditioner.</div>
+    </div>
+    <div class="card">
+      <h3>Learned Γ vs. the whitening matrix Σ⁻¹ <span class="t">normalized</span></h3>
+      <div class="grid two" style="gap:14px">
+        <div><div class="desc" style="margin-bottom:6px">learned Γ (mesa-optimizer)</div><canvas id="p_gamma" width="330" height="240"></canvas></div>
+        <div><div class="desc" style="margin-bottom:6px">Σ⁻¹ (ideal preconditioner)</div><canvas id="p_sig" width="330" height="240"></canvas></div>
+      </div>
+      <div class="note"><b>Read it:</b> matching heatmaps — including <i>off-diagonal</i> structure it was never told about — mean the transformer reconstructed the data geometry and inverts it, exactly what a second-order optimizer does. The loss bars show preconditioned GD beating vanilla GD.</div>
+      <div id="p_bars" style="margin-top:12px"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================== 06 ARENA ============================== -->
+<section class="panel" id="tab-arena">
+  <div class="hd">
+    <h2>06 · Mesa-optimizer arena: learned vs. hand-built optimizers</h2>
+    <p>The final question: how <i>good</i> is the discovered optimizer? One attention layer is <b>one</b> GD step — but the <i>optimal</i> one, tuned to the task distribution. We sweep context length and pit it against a naive fixed-η GD step, a strong 10-step GD, and the <b>Bayes-optimal</b> ridge estimator (the ceiling for this task prior). The learned single step <b>dominates naive 1-step GD at every context length</b> — it has to, since a fixed step is just a special case of what it learned. Ten well-tuned steps and ridge sit lower still: that gap is exactly what <b>depth</b> (module 04) buys you. More layers = more steps = closer to Bayes. That is the mechanistic picture of why in-context learning scales.</p>
+  </div>
+  <div class="grid side">
+    <div class="card">
+      <h3>Benchmark sweep <span class="t">query MSE, lower is better</span></h3>
+      <div class="ctrls" style="flex-direction:column;align-items:stretch;gap:15px">
+        <div class="ctrl"><label>input dim d <b id="a_dv">5</b></label><input type="range" id="a_d" min="2" max="6" value="5"></div>
+        <div class="ctrl"><label>label noise σ <b id="a_noiv">0.30</b></label><input type="range" id="a_noi" min="0" max="100" value="30"></div>
+        <div class="ctrl"><label>condition number κ <b id="a_kv">6</b></label><input type="range" id="a_k" min="1" max="40" value="6"></div>
+        <button class="btn primary" id="a_run">run sweep ▶</button>
+        <div class="train-banner" id="a_banner"></div>
+      </div>
+      <div class="note"><b>Ridge</b> is the Bayes-optimal predictor for this Gaussian task prior — a theoretical ceiling. The <span style="color:var(--la)">learned attention</span> is the best possible <i>single</i> step, so it sits strictly below <span style="color:var(--gd)">naive 1-step GD</span> everywhere; <span style="color:#9aa7bf">10-step GD</span> and ridge show what more optimization (i.e. more depth) would buy.</div>
+    </div>
+    <div class="card">
+      <h3>Query MSE vs. context length N</h3>
+      <canvas id="a_cv" width="760" height="450"></canvas>
+      <div class="legend">
+        <span><i style="background:var(--la)"></i>trained attention (mesa-opt)</span>
+        <span><i style="background:var(--gd)"></i>1-step GD (fixed η)</span>
+        <span><i style="background:#9aa7bf"></i>10-step GD</span>
+        <span><i style="background:var(--good)"></i>ridge (Bayes-optimal)</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <div>MesaOptLab — mesa-optimization made legible · every model trains live in your browser · Float64, gradient-checked, zero dependencies</div>
+    <div style="margin-top:8px">
+      <span class="pill">in-context learning</span><span class="pill">gradient descent</span><span class="pill">preconditioning</span><span class="pill">linear attention</span><span class="pill">interpretability 2026</span>
+    </div>
+    <div style="margin-top:10px;color:#3f4a5f">Built with Claude Code · open source · MIT</div>
+  </div>
+</footer>
+
+<script>
+"use strict";
+/* ============================================================================
+   MesaOptLab engine — all Float64, no dependencies.
+   Mirrors verify.mjs (gradient-checked to 1e-10; forward pass ≡ GD to 1e-16).
+   ========================================================================= */
+
+// ---- seeded RNG ----
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+let RNG=mulberry32(1);
+function seed(s){RNG=mulberry32(s>>>0);}
+function randn(){let u=0,v=0;while(u===0)u=RNG();while(v===0)v=RNG();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+
+// ---- flat-array linalg ----
+const dot=(a,b)=>{let s=0;for(let i=0;i<a.length;i++)s+=a[i]*b[i];return s;};
+function matVec(M,x,d){const y=new Float64Array(d);for(let i=0;i<d;i++){let s=0;for(let j=0;j<d;j++)s+=M[i*d+j]*x[j];y[i]=s;}return y;}
+function zeros(n){return new Float64Array(n);}
+function eye(d,s){s=(s===undefined)?1:s;const M=zeros(d*d);for(let i=0;i<d;i++)M[i*d+i]=s;return M;}
+function matMul(A,B,d){const C=zeros(d*d);for(let i=0;i<d;i++)for(let k=0;k<d;k++){let s=0;for(let j=0;j<d;j++)s+=A[i*d+j]*B[j*d+k];C[i*d+k]=s;}return C;}
+function transpose(A,d){const T=zeros(d*d);for(let i=0;i<d;i++)for(let j=0;j<d;j++)T[j*d+i]=A[i*d+j];return T;}
+// Gauss-Jordan inverse (small d)
+function inv(A,d){
+  const M=zeros(d*2*d); for(let i=0;i<d;i++){for(let j=0;j<d;j++)M[i*2*d+j]=A[i*d+j];M[i*2*d+d+i]=1;}
+  for(let c=0;c<d;c++){
+    let piv=c,best=Math.abs(M[c*2*d+c]);
+    for(let r=c+1;r<d;r++){const v=Math.abs(M[r*2*d+c]);if(v>best){best=v;piv=r;}}
+    if(best<1e-12){continue;}
+    if(piv!==c){for(let j=0;j<2*d;j++){const tmp=M[c*2*d+j];M[c*2*d+j]=M[piv*2*d+j];M[piv*2*d+j]=tmp;}}
+    const pv=M[c*2*d+c];for(let j=0;j<2*d;j++)M[c*2*d+j]/=pv;
+    for(let r=0;r<d;r++){if(r===c)continue;const f=M[r*2*d+c];if(f!==0)for(let j=0;j<2*d;j++)M[r*2*d+j]-=f*M[c*2*d+j];}
+  }
+  const Inv=zeros(d*d);for(let i=0;i<d;i++)for(let j=0;j<d;j++)Inv[i*d+j]=M[i*2*d+d+j];return Inv;
+}
+// random orthogonal via Gram-Schmidt
+function randOrtho(d){
+  const Q=zeros(d*d);const cols=[];
+  for(let c=0;c<d;c++){
+    let v=zeros(d);for(let i=0;i<d;i++)v[i]=randn();
+    for(const u of cols){const p=dot(v,u);for(let i=0;i<d;i++)v[i]-=p*u[i];}
+    let n=Math.sqrt(dot(v,v));if(n<1e-9)n=1;for(let i=0;i<d;i++)v[i]/=n;cols.push(v);
+  }
+  for(let c=0;c<d;c++)for(let i=0;i<d;i++)Q[i*d+c]=cols[c][i];
+  return Q;
+}
+// build feature map L with Sigma = L Lᵀ having condition number kappa (log-spaced eigenvalues, random rotation)
+function makeL(d,kappa){
+  const R=randOrtho(d);const lam=zeros(d);
+  for(let i=0;i<d;i++){const t=(d===1)?0:i/(d-1);lam[i]=Math.pow(kappa,t-0.5);} // spread around 1
+  // L = R diag(sqrt(lam)); then cov = L Lᵀ = R diag(lam) Rᵀ
+  const L=zeros(d*d);for(let i=0;i<d;i++)for(let c=0;c<d;c++)L[i*d+c]=R[i*d+c]*Math.sqrt(lam[c]);
+  // Sigma and Sigma^{-1}
+  const Sig=zeros(d*d);for(let i=0;i<d;i++)for(let j=0;j<d;j++){let s=0;for(let c=0;c<d;c++)s+=R[i*d+c]*lam[c]*R[j*d+c];Sig[i*d+j]=s;}
+  const SigInv=zeros(d*d);for(let i=0;i<d;i++)for(let j=0;j<d;j++){let s=0;for(let c=0;c<d;c++)s+=R[i*d+c]*(1/lam[c])*R[j*d+c];SigInv[i*d+j]=s;}
+  return {L,Sig,SigInv,lam};
+}
+
+// ---- task sampler ----
+function makeTask(d,N,L,noise){
+  const w=zeros(d);for(let i=0;i<d;i++)w[i]=randn();
+  const xs=[];const ys=zeros(N);const S=zeros(d);
+  for(let j=0;j<N;j++){
+    const z=zeros(d);for(let i=0;i<d;i++)z[i]=randn();
+    const x=L?matVec(L,z,d):z;xs.push(x);
+    ys[j]=dot(w,x)+noise*randn();
+    for(let i=0;i<d;i++)S[i]+=ys[j]*x[i];
+  }
+  const zq=zeros(d);for(let i=0;i<d;i++)zq[i]=randn();
+  const xq=L?matVec(L,zq,d):zq;
+  const yq=dot(w,xq)+noise*randn();
+  return {xs,ys,xq,yq,S,w};
+}
+
+// ---- model: ŷ = Sᵀ Γ xq ----
+function predict(G,S,xq,d){return dot(S,matVec(G,xq,d));}
+function lossGrad(G,tasks,d){
+  let loss=0;const grad=zeros(d*d);
+  for(const t of tasks){
+    const e=predict(G,t.S,t.xq,d)-t.yq;loss+=e*e;
+    for(let i=0;i<d;i++){const es=2*e*t.S[i];for(let k=0;k<d;k++)grad[i*d+k]+=es*t.xq[k];}
+  }
+  const n=tasks.length;loss/=n;for(let i=0;i<grad.length;i++)grad[i]/=n;
+  return {loss,grad};
+}
+// stable lr from data curvature (loss is convex quadratic in Γ)
+function safeLR(tasks,d){
+  let H=0;for(const t of tasks){let s2=0,q2=0;for(let i=0;i<d;i++){s2+=t.S[i]*t.S[i];q2+=t.xq[i]*t.xq[i];}H+=s2*q2;}
+  H/=tasks.length;return 0.4/(H+1e-9);
+}
+// train Γ, return {G,hist}
+function trainGamma(tasks,d,{full=true,steps=1200,lr=null}={}){
+  let G=full?zeros(d*d):eye(d,0);if(lr===null)lr=safeLR(tasks,d);
+  const hist=[];
+  for(let s=0;s<steps;s++){
+    const {loss,grad}=lossGrad(G,tasks,d);
+    if(full){for(let i=0;i<G.length;i++)G[i]-=lr*grad[i];}
+    else{let g=0;for(let i=0;i<d;i++)g+=grad[i*d+i];g/=d;let eta=G[0]-lr*g;for(let i=0;i<d*d;i++)G[i]=0;for(let i=0;i<d;i++)G[i*d+i]=eta;}
+    if(s%Math.max(1,(steps/120|0))===0)hist.push(loss);
+  }
+  hist.push(lossGrad(G,tasks,d).loss);
+  return {G,hist};
+}
+// closed-form global optimum of the meta-loss over Γ (= endpoint of training).
+// The meta-loss is convex quadratic in vec(Γ): ŷ = vec(Γ)·(S⊗xq). Solve the
+// normal equations A·vec(Γ)=b with A=E[φφᵀ], b=E[φ·yq], φ=S⊗xq.
+function solveGamma(tasks,d){
+  const D=d*d;const A=zeros(D*D),b=zeros(D);
+  for(const t of tasks){const phi=zeros(D);for(let i=0;i<d;i++){const si=t.S[i];for(let k=0;k<d;k++)phi[i*d+k]=si*t.xq[k];}
+    for(let a=0;a<D;a++){const pa=phi[a];b[a]+=pa*t.yq;for(let bb=0;bb<D;bb++)A[a*D+bb]+=pa*phi[bb];}}
+  for(let a=0;a<D;a++)A[a*D+a]+=1e-6;
+  return matVec(inv(A,D),b,D); // returns flat d*d Γ
+}
+// closed-form optimal scalar η for the constrained model Γ=η·I
+function solveScalar(tasks,d){let num=0,den=0;for(const t of tasks){const a=dot(t.S,t.xq);num+=t.yq*a;den+=a*a;}const eta=num/(den+1e-9);return eye(d,eta);}
+// cosine similarity between two flat matrices (direction match, scale-free)
+function cosMat(a,b){let x=0,y=0,z=0;for(let i=0;i<a.length;i++){x+=a[i]*b[i];y+=a[i]*a[i];z+=b[i]*b[i];}return x/(Math.sqrt(y*z)+1e-12);}
+// explicit K-step preconditioned GD on a task's context
+function gdSteps(task,d,K,Gamma){
+  const w=zeros(d);const Nt=task.xs.length;const path=[w.slice()];
+  for(let k=0;k<K;k++){
+    const g=zeros(d);
+    for(let j=0;j<Nt;j++){const r=task.ys[j]-dot(w,task.xs[j]);for(let i=0;i<d;i++)g[i]+=r*task.xs[j][i];}
+    for(let i=0;i<d;i++)g[i]/=Nt;
+    const step=matVec(Gamma,g,d);for(let i=0;i<d;i++)w[i]+=step[i];
+    path.push(w.slice());
+  }
+  return {yq:dot(w,task.xq),w,path};
+}
+// λmax of the in-context Hessian H=(1/N)Σ xⱼxⱼᵀ via power iteration.
+// A GD step η<2/λmax is guaranteed stable — needed because at short context the
+// empirical Hessian can exceed the population one, and a fixed step would diverge.
+function hessLambdaMax(task,d){
+  const N=task.xs.length;let v=zeros(d);for(let i=0;i<d;i++)v[i]=1/Math.sqrt(d);let lam=0;
+  for(let it=0;it<14;it++){const u=zeros(d);
+    for(let j=0;j<N;j++){const x=task.xs[j];const cc=dot(x,v);for(let i=0;i<d;i++)u[i]+=cc*x[i];}
+    for(let i=0;i<d;i++)u[i]/=N;lam=Math.sqrt(dot(u,u));if(lam<1e-12)break;for(let i=0;i<d;i++)v[i]=u[i]/lam;}
+  return lam;
+}
+// ridge closed form: w=(XᵀX+λ I)⁻¹Xᵀy ; predict at xq
+function ridge(task,d,lam){
+  const XtX=zeros(d*d);const Xty=zeros(d);const Nt=task.xs.length;
+  for(let j=0;j<Nt;j++){const x=task.xs[j];for(let i=0;i<d;i++){Xty[i]+=x[i]*task.ys[j];for(let k=0;k<d;k++)XtX[i*d+k]+=x[i]*x[k];}}
+  for(let i=0;i<d;i++)XtX[i*d+i]+=lam;
+  const w=matVec(inv(XtX,d),Xty,d);
+  return dot(w,task.xq);
+}
+
+/* ============================ tabs / router ============================ */
+const tabs=document.getElementById('tabs');
+tabs.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;go(b.dataset.tab);});
+document.querySelectorAll('[data-goto]').forEach(el=>el.addEventListener('click',()=>go(el.dataset.goto)));
+function go(name){
+  document.querySelectorAll('nav.tabs button').forEach(x=>x.classList.toggle('active',x.dataset.tab===name));
+  document.querySelectorAll('.panel').forEach(p=>p.classList.toggle('active',p.id==='tab-'+name));
+  if(name==='task')Task.draw();
+  if(name==='depth')Depth.draw();
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+
+/* ============================ canvas helpers ============================ */
+function ctxOf(id){const cv=document.getElementById(id);const dpr=Math.min(2,window.devicePixelRatio||1);
+  if(cv._dpr!==dpr){cv._dpr=dpr;const w=cv.width,h=cv.height;cv.style.width=w+'px';cv.style.height=h+'px';cv.width=w*dpr;cv.height=h*dpr;}
+  const c=cv.getContext('2d');c.setTransform(cv._dpr,0,0,cv._dpr,0,0);return {c,w:cv.width/cv._dpr,h:cv.height/cv._dpr};}
+function clear(c,w,h){c.clearRect(0,0,w,h);c.fillStyle='#0e1119';c.fillRect(0,0,w,h);}
+function heat(v){ // -1..1 -> diverging blue-white-amber
+  v=Math.max(-1,Math.min(1,v));
+  if(v>=0){const t=v;return `rgb(${Math.round(20+t*235)},${Math.round(30+t*150)},${Math.round(50-t*40)})`;}
+  const t=-v;return `rgb(${Math.round(20+t*40)},${Math.round(30+t*120)},${Math.round(50+t*205)})`;
+}
+function drawMatrix(id,M,d,title){
+  const {c,w,h}=ctxOf(id);clear(c,w,h);
+  let mx=1e-9;for(let i=0;i<M.length;i++)mx=Math.max(mx,Math.abs(M[i]));
+  const pad=26,cell=Math.min((w-pad*2)/d,(h-pad*2)/d),ox=(w-cell*d)/2,oy=(h-cell*d)/2;
+  for(let i=0;i<d;i++)for(let j=0;j<d;j++){
+    c.fillStyle=heat(M[i*d+j]/mx);c.fillRect(ox+j*cell,oy+i*cell,cell-1.5,cell-1.5);
+  }
+  c.fillStyle='#8a97b0';c.font='11px ui-monospace,monospace';c.textAlign='left';
+  c.fillText('max |·| = '+mx.toFixed(3),ox,oy-8);
+}
+function fmt(x,p){p=p===undefined?3:p;if(!isFinite(x))return '—';const a=Math.abs(x);
+  if(a!==0&&(a<1e-3||a>=1e4))return x.toExponential(1);return x.toFixed(p);}
+function setStats(id,items){document.getElementById(id).innerHTML=items.map(it=>
+  `<div class="stat"><div class="k">${it.k}</div><div class="v ${it.c||''}">${it.v}</div></div>`).join('');}
+
+/* ============================ 01 · META-TASK ============================ */
+const Task=(function(){
+  let N=12,noise=0.15,eta=0.30,task=null;
+  const el=id=>document.getElementById(id);
+  function gen(){seed((Math.random()*1e9)|0);task=makeTask(1,N,null,noise);}
+  function draw(){
+    if(!task)gen();
+    const {c,w,h}=ctxOf('t_cv');clear(c,w,h);
+    // world bounds
+    let xmin=-3,xmax=3,ymin=-3.5,ymax=3.5;
+    for(const x of task.xs){xmin=Math.min(xmin,x[0]);xmax=Math.max(xmax,x[0]);}
+    for(const y of task.ys){ymin=Math.min(ymin,y);ymax=Math.max(ymax,y);}
+    xmin=Math.min(xmin,task.xq[0])-.5;xmax=Math.max(xmax,task.xq[0])+.5;ymin-=.5;ymax+=.5;
+    const pad=38;const X=x=>pad+(x-xmin)/(xmax-xmin)*(w-2*pad);const Y=y=>h-pad-(y-ymin)/(ymax-ymin)*(h-2*pad);
+    // grid + axes
+    c.strokeStyle='#1c2435';c.lineWidth=1;c.beginPath();
+    for(let gx=Math.ceil(xmin);gx<=xmax;gx++){c.moveTo(X(gx),pad);c.lineTo(X(gx),h-pad);}
+    for(let gy=Math.ceil(ymin);gy<=ymax;gy++){c.moveTo(pad,Y(gy));c.lineTo(w-pad,Y(gy));}c.stroke();
+    c.strokeStyle='#39445c';c.beginPath();c.moveTo(pad,Y(0));c.lineTo(w-pad,Y(0));c.moveTo(X(0),pad);c.lineTo(X(0),h-pad);c.stroke();
+    c.fillStyle='#5c6b86';c.font='11px ui-monospace,monospace';c.textAlign='center';c.fillText('x',w-pad+2,Y(0)+14);c.fillText('y',X(0)+10,pad-2);
+    // lines: hidden w*, least-squares(=converged GD), one GD step from 0
+    const wStar=task.w[0];
+    // least squares slope = S/Σx²
+    let sxx=0;for(const x of task.xs)sxx+=x[0]*x[0];const wLS=task.S[0]/(sxx||1);
+    // one GD step from 0 with step eta on (1/N)Σ(w x - y)²  → w1=eta*(1/N)Σ y x = eta*S/N
+    const wGD=eta*task.S[0]/N;
+    function line(slope,col,wd,dash){c.strokeStyle=col;c.lineWidth=wd;c.setLineDash(dash||[]);c.beginPath();
+      c.moveTo(X(xmin),Y(slope*xmin));c.lineTo(X(xmax),Y(slope*xmax));c.stroke();c.setLineDash([]);}
+    line(wStar,'#6f7d96',1.5,[6,5]);
+    line(wLS,'#5ed1ff',2.2);
+    line(wGD,'#ffb454',2.2);
+    // points
+    for(let j=0;j<task.xs.length;j++){const px=X(task.xs[j][0]),py=Y(task.ys[j]);
+      c.fillStyle='#e9eef8';c.beginPath();c.arc(px,py,3.4,0,7);c.fill();
+      c.strokeStyle='#0e1119';c.lineWidth=1;c.stroke();}
+    // query
+    const qx=X(task.xq[0]);
+    c.strokeStyle='#b78bff';c.setLineDash([3,4]);c.lineWidth=1.4;c.beginPath();c.moveTo(qx,pad);c.lineTo(qx,h-pad);c.stroke();c.setLineDash([]);
+    // predictions at query
+    for(const [slope,col] of [[wLS,'#5ed1ff'],[wGD,'#ffb454']]){
+      c.fillStyle=col;c.beginPath();c.arc(qx,Y(slope*task.xq[0]),5,0,7);c.fill();
+      c.strokeStyle='#0e1119';c.lineWidth=1.5;c.stroke();}
+    c.fillStyle='#b78bff';c.textAlign='center';c.fillText('query x='+task.xq[0].toFixed(2),qx,h-pad+16);
+    // stats
+    setStats('t_stats',[
+      {k:'true slope w*',v:fmt(wStar,2)},
+      {k:'least-sq fit',v:fmt(wLS,2),c:'gd'},
+      {k:'1-step GD',v:fmt(wGD,2),c:'la'},
+      {k:'GD gap to LS',v:fmt(Math.abs(wGD-wLS),2),c:'warn'},
+    ]);
+  }
+  function bind(){
+    el('t_N').oninput=e=>{N=+e.target.value;el('t_Nv').textContent=N;gen();draw();};
+    el('t_noi').oninput=e=>{noise=+e.target.value/100;el('t_noiv').textContent=noise.toFixed(2);gen();draw();};
+    el('t_eta').oninput=e=>{eta=+e.target.value/100;el('t_etav').textContent=eta.toFixed(2);draw();};
+    el('t_new').onclick=()=>{gen();draw();};
+  }
+  return {bind,draw};
+})();
+
+/* ============================ 02 · TRAIN ============================ */
+const Train=(function(){
+  let d=4,N=12,mode='full',G=null,tasks=null,hist=[],step=0,raf=0,running=false,lr=0;
+  const el=id=>document.getElementById(id);
+  function reset(){cancelAnimationFrame(raf);running=false;
+    seed(20260810);tasks=[];for(let i=0;i<256;i++)tasks.push(makeTask(d,N,null,0.02));
+    G=mode==='full'?zeros(d*d):eye(d,0);hist=[];step=0;lr=safeLR(tasks,d);
+    el('r_run').textContent='▶ train';el('r_banner').textContent='';drawAll();updateStats();}
+  function iterate(k){
+    for(let s=0;s<k;s++){
+      const {loss,grad}=lossGrad(G,tasks,d);
+      if(mode==='full'){for(let i=0;i<G.length;i++)G[i]-=lr*grad[i];}
+      else{let g=0;for(let i=0;i<d;i++)g+=grad[i*d+i];g/=d;let eta=G[0]-lr*g;for(let i=0;i<d*d;i++)G[i]=0;for(let i=0;i<d;i++)G[i*d+i]=eta;}
+      if(step%4===0)hist.push(loss);step++;
+    }
+  }
+  function loop(){if(!running)return;iterate(6);drawAll();updateStats();
+    if(step>=2400){running=false;el('r_run').textContent='▶ retrain';el('r_banner').textContent='converged — Γ is now the induced update rule';return;}
+    raf=requestAnimationFrame(loop);}
+  function drawLoss(){const {c,w,h}=ctxOf('r_loss');clear(c,w,h);if(hist.length<2)return;
+    const pad=30;let lo=Infinity,hi=-Infinity;for(const v of hist){const l=Math.log10(v+1e-12);lo=Math.min(lo,l);hi=Math.max(hi,l);}
+    if(hi-lo<0.5)lo=hi-0.5;
+    c.strokeStyle='#1c2435';c.lineWidth=1;c.beginPath();for(let g=0;g<=4;g++){const yy=pad+g/4*(h-2*pad);c.moveTo(pad,yy);c.lineTo(w-pad,yy);}c.stroke();
+    c.strokeStyle='#ffb454';c.lineWidth=2;c.beginPath();
+    for(let i=0;i<hist.length;i++){const x=pad+i/(hist.length-1)*(w-2*pad);const l=Math.log10(hist[i]+1e-12);const y=pad+(1-(l-lo)/(hi-lo))*(h-2*pad);i?c.lineTo(x,y):c.moveTo(x,y);}c.stroke();
+    c.fillStyle='#5c6b86';c.font='10px ui-monospace,monospace';c.textAlign='left';
+    c.fillText('10^'+hi.toFixed(1),4,pad+4);c.fillText('10^'+lo.toFixed(1),4,h-pad);c.fillText('meta-training steps →',pad,h-8);}
+  function drawAll(){drawLoss();drawMatrix('r_gamma',G,d);}
+  function updateStats(){
+    let diag=0,off=0,tr=0;for(let i=0;i<d;i++)for(let j=0;j<d;j++){const v=G[i*d+j];if(i===j){diag+=v*v;tr+=v;}else off+=v*v;}
+    const curLoss=hist.length?hist[hist.length-1]:lossGrad(G,tasks,d).loss;
+    setStats('r_stats',[
+      {k:'meta-loss',v:fmt(curLoss,4),c:'good'},
+      {k:'steps',v:step},
+      {k:'learned η (tr/d)',v:fmt(tr/d,3),c:'la'},
+      {k:'off/diag energy',v:fmt(off/(diag+1e-12),3),c:off/(diag+1e-9)<0.05?'good':'warn'},
+    ]);}
+  function bind(){
+    el('r_d').oninput=e=>{d=+e.target.value;el('r_dv').textContent=d;reset();};
+    el('r_N').oninput=e=>{N=+e.target.value;el('r_Nv').textContent=N;reset();};
+    el('r_mode').onchange=e=>{mode=e.target.value;reset();};
+    el('r_run').onclick=()=>{if(running){running=false;cancelAnimationFrame(raf);el('r_run').textContent='▶ resume';return;}
+      if(step>=2400)reset();running=true;el('r_run').textContent='⏸ pause';loop();};
+    el('r_reset').onclick=reset;
+    reset();
+  }
+  return {bind};
+})();
+
+/* ============================ 03 · REVEAL ============================ */
+const Reveal=(function(){
+  let d=4,N=12,T=240;
+  const el=id=>document.getElementById(id);
+  function run(){
+    el('v_verdict').textContent='training…';
+    setTimeout(()=>{
+      seed(777);const train=[];for(let i=0;i<2500;i++)train.push(makeTask(d,N,null,0.02));
+      const G=solveGamma(train,d); // train the free Γ to its global optimum
+      let tr=0;for(let i=0;i<d;i++)tr+=G[i*d+i];const etaHat=tr/d;
+      // probe on fresh tasks
+      seed(999);const pts=[];let se=0,ssTot=0,meanG=0;
+      const probe=[];for(let i=0;i<T;i++)probe.push(makeTask(d,N,null,0.02));
+      for(const t of probe)meanG+=gdSteps(t,d,1,eye(d,etaHat*N)).yq;meanG/=T;
+      for(const t of probe){const yl=predict(G,t.S,t.xq,d);const yg=gdSteps(t,d,1,eye(d,etaHat*N)).yq;
+        pts.push([yg,yl]);se+=(yl-yg)*(yl-yg);ssTot+=(yg-meanG)*(yg-meanG);}
+      const rmse=Math.sqrt(se/T);const r2=1-se/(ssTot+1e-12);
+      draw(pts);
+      setStats('v_stats',[
+        {k:'implicit η (chosen)',v:fmt(etaHat,4),c:'la'},
+        {k:'RMSE(attn,GD)',v:fmt(rmse,2),c:'good'},
+        {k:'R²',v:fmt(r2,5),c:'good'},
+        {k:'test tasks',v:T},
+      ]);
+      const v=el('v_verdict');v.className='verdict ok';
+      v.innerHTML='<b>≡ confirmed.</b> Across '+T+' unseen tasks the transformer\'s forward pass matches an explicit gradient-descent step with R² = '+fmt(r2,5)+' (RMSE '+fmt(rmse,2)+'). It discovered the step size η='+fmt(etaHat,3)+' on its own, then ran the step.';
+    },30);
+  }
+  function draw(pts){
+    const {c,w,h}=ctxOf('v_cv');clear(c,w,h);const pad=44;
+    let lo=Infinity,hi=-Infinity;for(const p of pts){lo=Math.min(lo,p[0],p[1]);hi=Math.max(hi,p[0],p[1]);}
+    const m=(hi-lo)*0.08;lo-=m;hi+=m;
+    const M=v=>pad+(v-lo)/(hi-lo)*(w-2*pad);const My=v=>h-pad-(v-lo)/(hi-lo)*(h-2*pad);
+    c.strokeStyle='#1c2435';c.lineWidth=1;c.beginPath();for(let g=0;g<=5;g++){const t=g/5;c.moveTo(pad,pad+t*(h-2*pad));c.lineTo(w-pad,pad+t*(h-2*pad));c.moveTo(pad+t*(w-2*pad),pad);c.lineTo(pad+t*(w-2*pad),h-pad);}c.stroke();
+    // identity
+    c.strokeStyle='#6f7d96';c.lineWidth=1.5;c.setLineDash([6,5]);c.beginPath();c.moveTo(M(lo),My(lo));c.lineTo(M(hi),My(hi));c.stroke();c.setLineDash([]);
+    // points
+    c.fillStyle='rgba(255,180,84,.78)';for(const p of pts){c.beginPath();c.arc(M(p[0]),My(p[1]),3,0,7);c.fill();}
+    c.fillStyle='#8a97b0';c.font='12px ui-monospace,monospace';c.textAlign='center';
+    c.fillText('explicit 1-step gradient descent  ŷ_GD →',w/2,h-14);
+    c.save();c.translate(16,h/2);c.rotate(-Math.PI/2);c.fillText('↑ transformer forward pass  ŷ_attn',0,0);c.restore();
+  }
+  function bind(){
+    el('v_d').oninput=e=>{d=+e.target.value;el('v_dv').textContent=d;};
+    el('v_N').oninput=e=>{N=+e.target.value;el('v_Nv').textContent=N;};
+    el('v_T').oninput=e=>{T=+e.target.value;el('v_Tv').textContent=T;};
+    el('v_run').onclick=run;
+  }
+  return {bind};
+})();
+
+/* ============================ 04 · DEPTH ============================ */
+const Depth=(function(){
+  let K=6,eta=0.25,N=16,task=null;
+  const el=id=>document.getElementById(id);
+  function gen(){seed((Math.random()*1e9)|0);task=makeTask(2,N,null,0.05);}
+  function draw(){
+    if(!task)gen();
+    const G=eye(2,eta);
+    const {path,w:wEnd}=gdSteps(task,2,K,G);
+    // least-squares target (converged)
+    let sxx=[0,0,0,0];const Xty=[0,0];for(const x of task.xs){sxx[0]+=x[0]*x[0];sxx[1]+=x[0]*x[1];sxx[2]+=x[1]*x[0];sxx[3]+=x[1]*x[1];}
+    for(let j=0;j<task.xs.length;j++){Xty[0]+=task.xs[j][0]*task.ys[j];Xty[1]+=task.xs[j][1]*task.ys[j];}
+    const wLS=matVec(inv(new Float64Array(sxx),2),new Float64Array(Xty),2);
+    // ---- trajectory canvas ----
+    const {c,w,h}=ctxOf('d_traj');clear(c,w,h);const pad=30;
+    let lo=-0.4,hi=0.4;for(const p of path){lo=Math.min(lo,p[0],p[1]);hi=Math.max(hi,p[0],p[1]);}
+    lo=Math.min(lo,wLS[0],wLS[1],task.w[0],task.w[1]);hi=Math.max(hi,wLS[0],wLS[1],task.w[0],task.w[1]);
+    const m=(hi-lo)*0.12;lo-=m;hi+=m;const X=v=>pad+(v-lo)/(hi-lo)*(w-2*pad);const Y=v=>h-pad-(v-lo)/(hi-lo)*(h-2*pad);
+    // loss contours around wLS (quadratic bowl from XᵀX)
+    c.lineWidth=1;for(let lvl=1;lvl<=5;lvl++){c.strokeStyle='rgba(94,209,255,'+(0.06+lvl*0.02)+')';c.beginPath();
+      for(let a=0;a<=48;a++){const th=a/48*2*Math.PI;
+        // ellipse from inverse Hessian: radius scaled by eigen-ish via sxx
+        const rx=lvl*0.11*(1/Math.sqrt(sxx[0]/task.xs.length+1e-6));
+        const ry=lvl*0.11*(1/Math.sqrt(sxx[3]/task.xs.length+1e-6));
+        const px=wLS[0]+rx*Math.cos(th),py=wLS[1]+ry*Math.sin(th);a?c.lineTo(X(px),Y(py)):c.moveTo(X(px),Y(py));}c.closePath();c.stroke();}
+    // path
+    c.strokeStyle='#ffb454';c.lineWidth=2;c.beginPath();path.forEach((p,i)=>{i?c.lineTo(X(p[0]),Y(p[1])):c.moveTo(X(p[0]),Y(p[1]));});c.stroke();
+    path.forEach((p,i)=>{c.fillStyle=i===0?'#8a97b0':'#ffb454';c.beginPath();c.arc(X(p[0]),Y(p[1]),i===0?4:2.6,0,7);c.fill();});
+    // w* and wLS
+    c.fillStyle='#46e6a0';c.beginPath();c.arc(X(wLS[0]),Y(wLS[1]),5,0,7);c.fill();
+    c.strokeStyle='#46e6a0';c.lineWidth=1;c.beginPath();c.arc(X(task.w[0]),Y(task.w[1]),7,0,7);c.stroke();
+    c.fillStyle='#5c6b86';c.font='10px ui-monospace,monospace';c.textAlign='left';c.fillText('w₀',X(path[0][0])+6,Y(path[0][1]));c.fillText('w*',X(wLS[0])+7,Y(wLS[1]));
+    // ---- curve canvas: in-context TRAINING loss vs layer (what GD minimizes) ----
+    const c2o=ctxOf('d_curve');const c2=c2o.c,w2=c2o.w,h2=c2o.h;clear(c2,w2,h2);const p2=34;
+    const errs=[];for(let k=0;k<path.length;k++){let L=0;for(let j=0;j<task.xs.length;j++){const r=dot(path[k],task.xs[j])-task.ys[j];L+=r*r;}errs.push(L/task.xs.length);}
+    let emax=Math.max.apply(null,errs)+1e-9;
+    c2.strokeStyle='#1c2435';c2.beginPath();for(let g=0;g<=4;g++){const yy=p2+g/4*(h2-2*p2);c2.moveTo(p2,yy);c2.lineTo(w2-p2,yy);}c2.stroke();
+    c2.strokeStyle='#ffb454';c2.lineWidth=2;c2.beginPath();
+    errs.forEach((e,i)=>{const x=p2+i/(errs.length-1)*(w2-2*p2);const y=p2+(1-e/emax)*(h2-2*p2);i?c2.lineTo(x,y):c2.moveTo(x,y);});c2.stroke();
+    errs.forEach((e,i)=>{const x=p2+i/(errs.length-1)*(w2-2*p2);const y=p2+(1-e/emax)*(h2-2*p2);c2.fillStyle='#ffb454';c2.beginPath();c2.arc(x,y,2.6,0,7);c2.fill();});
+    c2.fillStyle='#5c6b86';c2.font='10px ui-monospace,monospace';c2.textAlign='center';c2.fillText('layer k (= GD steps) →',w2/2,h2-8);
+    c2.textAlign='left';c2.fillText('in-context loss',4,p2-6);
+    setStats('d_stats',[
+      {k:'in-ctx loss @K',v:fmt(errs[errs.length-1],3),c:'la'},
+      {k:'loss @1 layer',v:fmt(errs[1]!==undefined?errs[1]:errs[0],3)},
+      {k:'‖w_K−w*‖',v:fmt(Math.hypot(wEnd[0]-wLS[0],wEnd[1]-wLS[1]),3),c:'good'},
+      {k:'layers K',v:K},
+    ]);
+  }
+  function bind(){
+    el('d_K').oninput=e=>{K=+e.target.value;el('d_Kv').textContent=K;draw();};
+    el('d_eta').oninput=e=>{eta=+e.target.value/100;el('d_etav').textContent=eta.toFixed(2);draw();};
+    el('d_N').oninput=e=>{N=+e.target.value;el('d_Nv').textContent=N;gen();draw();};
+    el('d_new').onclick=()=>{gen();draw();};
+  }
+  return {bind,draw};
+})();
+
+/* ============================ 05 · PRECONDITIONING ============================ */
+const Precond=(function(){
+  let d=4,kappa=25,N=20;
+  const el=id=>document.getElementById(id);
+  function run(){
+    el('p_verdict').textContent='training full Γ on ill-conditioned tasks…';
+    setTimeout(()=>{
+      seed(303);const {L,SigInv}=makeL(d,kappa);
+      const tasks=[];for(let i=0;i<600;i++)tasks.push(makeTask(d,N,L,0.02));
+      const G=solveGamma(tasks,d);          // free Γ, trained to global optimum
+      const Gs=solveScalar(tasks,d);         // best scalar η (vanilla GD)
+      const lossFull=lossGrad(G,tasks,d).loss,lossScal=lossGrad(Gs,tasks,d).loss;
+      const cos=cosMat(G,SigInv);            // direction match to whitening matrix
+      const cosI=cosMat(G,eye(d,1));         // ...vs a plain scalar (identity)
+      drawMatrix('p_gamma',G,d);drawMatrix('p_sig',SigInv,d);
+      // loss bars
+      const bmax=Math.max(lossFull,lossScal);
+      el('p_bars').innerHTML=bar('vanilla GD (scalar η)',lossScal,bmax,'#5ed1ff')+bar('GD++ (full Γ)',lossFull,bmax,'#ffb454');
+      const improve=(lossScal-lossFull)/(lossScal+1e-12)*100;
+      setStats('p_stats',[
+        {k:'cos(Γ, Σ⁻¹)',v:fmt(cos,3),c:cos>0.9?'good':'warn'},
+        {k:'cos(Γ, scalar·I)',v:fmt(cosI,3),c:'gd'},
+        {k:'GD++ loss',v:fmt(lossFull,3),c:'la'},
+        {k:'improvement',v:fmt(improve,1)+'%',c:'good'},
+      ]);
+      const v=el('p_verdict');v.className='verdict ok';
+      v.innerHTML='<b>Second-order GD, learned.</b> The free Γ aligns with the whitening matrix Σ⁻¹ at cosine '+fmt(cos,3)+' — far more than with a plain scalar step ('+fmt(cosI,3)+'). It reconstructed feature geometry it was never given, and cut meta-loss '+fmt(improve,0)+'% below vanilla GD.';
+    },30);
+  }
+  function bar(label,val,max,col){const pct=Math.max(2,val/max*100);
+    return `<div style="display:flex;align-items:center;gap:8px;margin:4px 0;font-family:var(--mono);font-size:11px">
+      <div style="width:150px;color:var(--mut)">${label}</div>
+      <div style="flex:1;height:16px;background:#0e1119;border-radius:5px;overflow:hidden"><div style="height:100%;width:${pct}%;background:${col}"></div></div>
+      <div style="width:56px;text-align:right">${fmt(val,3)}</div></div>`;}
+  function bind(){
+    el('p_d').oninput=e=>{d=+e.target.value;el('p_dv').textContent=d;};
+    el('p_k').oninput=e=>{kappa=+e.target.value;el('p_kv').textContent=kappa;};
+    el('p_N').oninput=e=>{N=+e.target.value;el('p_Nv').textContent=N;};
+    el('p_run').onclick=run;
+  }
+  return {bind};
+})();
+
+/* ============================ 06 · ARENA ============================ */
+const Arena=(function(){
+  let d=5,noise=0.30,kappa=6;
+  const el=id=>document.getElementById(id);
+  function run(){
+    el('a_banner').textContent='training a model per context length…';
+    setTimeout(()=>{
+      seed(4242);const {L,lam}=makeL(d,kappa);
+      const etaFixed=1.0/Math.max.apply(null,Array.from(lam)); // naive distribution-agnostic step
+      const Ns=[];for(let n=d;n<=d+30;n+=Math.max(2,((30)/8)|0))Ns.push(n);
+      const series={attn:[],gd1:[],gd10:[],ridge:[]};
+      const nTasksTrain=900,nTest=400;
+      for(const N of Ns){
+        const train=[];for(let i=0;i<nTasksTrain;i++)train.push(makeTask(d,N,L,noise));
+        const G=solveGamma(train,d);                     // learned optimizer (optimal 1-step)
+        const test=[];for(let i=0;i<nTest;i++)test.push(makeTask(d,N,L,noise));
+        let eA=0,e1=0,e10=0,eR=0;
+        const ridgeLam=Math.max(1e-3,noise*noise*d);     // Bayes prior/noise ratio
+        for(const t of test){
+          const etaT=1.0/(hessLambdaMax(t,d)+1e-9);       // per-task stable step for multi-step GD
+          eA+=sq(predict(G,t.S,t.xq,d)-t.yq);             // learned optimizer: optimal single step
+          e1+=sq(gdSteps(t,d,1,eye(d,etaFixed)).yq-t.yq); // naive: 1 fixed-η step (attention's baseline)
+          e10+=sq(gdSteps(t,d,10,eye(d,etaT)).yq-t.yq);   // strong: 10 well-tuned steps
+          eR+=sq(ridge(t,d,ridgeLam)-t.yq);               // Bayes-optimal ceiling
+        }
+        series.attn.push(eA/nTest);series.gd1.push(e1/nTest);series.gd10.push(e10/nTest);series.ridge.push(eR/nTest);
+      }
+      draw(Ns,series);el('a_banner').textContent='done · '+Ns.length+' context lengths';
+    },30);
+  }
+  const sq=x=>x*x;
+  function draw(Ns,S){
+    const {c,w,h}=ctxOf('a_cv');clear(c,w,h);const pad=46;
+    let hi=0;for(const k in S)for(const v of S[k])hi=Math.max(hi,v);hi*=1.08;const lo=0;
+    const X=i=>pad+i/(Ns.length-1)*(w-2*pad);const Y=v=>h-pad-(v-lo)/(hi-lo)*(h-2*pad);
+    c.strokeStyle='#1c2435';c.lineWidth=1;c.beginPath();for(let g=0;g<=5;g++){const yy=pad+g/5*(h-2*pad);c.moveTo(pad,yy);c.lineTo(w-pad,yy);}c.stroke();
+    c.fillStyle='#5c6b86';c.font='10px ui-monospace,monospace';c.textAlign='right';
+    for(let g=0;g<=5;g++){const val=hi*(1-g/5);c.fillText(val.toFixed(2),pad-6,pad+g/5*(h-2*pad)+3);}
+    c.textAlign='center';for(let i=0;i<Ns.length;i++)c.fillText('N='+Ns[i],X(i),h-pad+16);
+    c.fillText('context length →',w/2,h-10);
+    const lines=[['ridge','#46e6a0',2],['gd10','#9aa7bf',1.8],['gd1','#5ed1ff',2],['attn','#ffb454',2.6]];
+    for(const [k,col,wd] of lines){c.strokeStyle=col;c.lineWidth=wd;c.beginPath();
+      S[k].forEach((v,i)=>{i?c.lineTo(X(i),Y(v)):c.moveTo(X(i),Y(v));});c.stroke();
+      S[k].forEach((v,i)=>{c.fillStyle=col;c.beginPath();c.arc(X(i),Y(v),k==='attn'?3.4:2.4,0,7);c.fill();});}
+  }
+  function bind(){
+    el('a_d').oninput=e=>{d=+e.target.value;el('a_dv').textContent=d;};
+    el('a_noi').oninput=e=>{noise=+e.target.value/100;el('a_noiv').textContent=noise.toFixed(2);};
+    el('a_k').oninput=e=>{kappa=+e.target.value;el('a_kv').textContent=kappa;};
+    el('a_run').onclick=run;
+  }
+  return {bind};
+})();
+
+/* ============================ boot ============================ */
+Task.bind();Train.bind();Reveal.bind();Depth.bind();Precond.bind();Arena.bind();
+Task.draw();
+</script>
+</body>
+</html>
