@@ -1,0 +1,955 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BytePatchLab — Tokenizer-Free Byte Latent Transformer Laboratory</title>
+<meta name="description" content="An interactive, zero-dependency laboratory for tokenizer-free language modeling. Watch a real byte-level entropy model, trained live in your browser, carve raw bytes into dynamic patches — the core idea behind the Byte Latent Transformer.">
+<style>
+  :root{
+    --bg:#080a0f; --bg2:#0f131b; --panel:#121826; --panel2:#19212f; --line:#25324a;
+    --ink:#e9eefb; --mut:#8a99b5; --dim:#5a6981;
+    --acc:#54d3ff; --acc2:#c08bff; --good:#43e7a3; --warn:#ffbf5a; --bad:#ff6f7d;
+    --e0:#2a6bd4; --e1:#37b0e6; --e2:#43e7a3; --e3:#ffbf5a; --e4:#ff6f7d;
+    --mono:'SF Mono',ui-monospace,'JetBrains Mono',Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);
+    font-family:'Inter',system-ui,-apple-system,Segoe UI,Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+  a{color:var(--acc);text-decoration:none} a:hover{text-decoration:underline}
+  .wrap{max-width:1200px;margin:0 auto;padding:0 20px}
+  header.top{border-bottom:1px solid var(--line);background:linear-gradient(180deg,#0b0f17,#080a0f);
+    position:sticky;top:0;z-index:50;backdrop-filter:blur(8px)}
+  .brand{display:flex;align-items:center;gap:14px;padding:16px 0}
+  .logo{width:44px;height:44px;border-radius:12px;flex:0 0 auto;position:relative;overflow:hidden;
+    background:linear-gradient(135deg,#54d3ff,#c08bff);box-shadow:0 0 26px rgba(120,160,255,.35)}
+  .logo span{position:absolute;top:0;bottom:0;width:16.6%}
+  .logo span:nth-child(1){left:0;background:rgba(8,10,15,.0)}
+  .logo span:nth-child(2){left:33.2%;background:rgba(8,10,15,.55)}
+  .logo span:nth-child(3){left:66.4%;background:rgba(8,10,15,.30)}
+  .logo span:nth-child(4){left:83%;background:rgba(8,10,15,.7)}
+  .brand h1{font-size:19px;margin:0;letter-spacing:.2px}
+  .brand .sub{color:var(--mut);font-size:12px;margin-top:3px}
+  .brand .badge{margin-left:auto;font-family:var(--mono);font-size:10.5px;color:var(--acc2);
+    border:1px solid var(--line);padding:5px 10px;border-radius:20px;background:var(--panel);text-align:right;line-height:1.5}
+  .brand .badge b{color:var(--acc)}
+  nav.tabs{display:flex;gap:2px;overflow-x:auto;padding:4px 0 0;border-top:1px solid var(--line)}
+  nav.tabs button{flex:0 0 auto;background:none;border:none;color:var(--mut);font-family:var(--mono);
+    font-size:12px;padding:11px 13px;cursor:pointer;border-bottom:2px solid transparent;white-space:nowrap;transition:.15s}
+  nav.tabs button:hover{color:var(--ink)}
+  nav.tabs button.active{color:var(--ink);border-bottom-color:var(--acc)}
+  nav.tabs button .n{color:var(--dim);margin-right:7px}
+  main{padding:24px 0 90px}
+  .panel{display:none;animation:fade .35s ease}
+  .panel.active{display:block}
+  @keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+  .hd{margin-bottom:18px}
+  .hd .kick{font-family:var(--mono);font-size:11px;color:var(--acc2);letter-spacing:.14em;text-transform:uppercase}
+  .hd h2{font-size:24px;margin:6px 0 7px}
+  .hd p{color:var(--mut);margin:0;font-size:14px;line-height:1.65;max-width:820px}
+  .grid{display:grid;gap:16px}
+  .g2{grid-template-columns:1fr 1fr} .g3{grid-template-columns:1fr 1fr 1fr}
+  @media(max-width:820px){.g2,.g3{grid-template-columns:1fr}}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
+  .card h3{margin:0 0 4px;font-size:13.5px;letter-spacing:.3px;display:flex;align-items:center;gap:8px}
+  .card h3 .t{color:var(--dim);font-family:var(--mono);font-weight:400;font-size:10.5px}
+  .card .desc{color:var(--mut);font-size:12.5px;line-height:1.6;margin:0 0 12px}
+  .ctrls{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-end}
+  .ctrl{display:flex;flex-direction:column;gap:7px;min-width:150px}
+  .ctrl label{font-size:11px;color:var(--mut);font-family:var(--mono);display:flex;justify-content:space-between;gap:10px}
+  .ctrl label b{color:var(--acc);font-weight:600}
+  input[type=range]{-webkit-appearance:none;appearance:none;height:4px;border-radius:3px;background:var(--line);outline:none}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:15px;height:15px;border-radius:50%;
+    background:var(--acc);cursor:pointer;box-shadow:0 0 8px rgba(84,211,255,.55)}
+  input[type=range]::-moz-range-thumb{width:15px;height:15px;border:none;border-radius:50%;background:var(--acc);cursor:pointer}
+  select,input[type=text],textarea{background:var(--bg2);border:1px solid var(--line);color:var(--ink);
+    border-radius:8px;padding:8px 10px;font-family:var(--mono);font-size:12.5px;width:100%}
+  textarea{resize:vertical;line-height:1.55;min-height:70px}
+  button.btn{background:var(--panel2);border:1px solid var(--line);color:var(--ink);border-radius:9px;
+    padding:9px 15px;font-family:var(--mono);font-size:12px;cursor:pointer;transition:.15s}
+  button.btn:hover{border-color:var(--acc);color:#fff}
+  button.btn.primary{background:linear-gradient(180deg,#1e78c4,#155a94);border-color:#2f8fd0}
+  button.btn.primary:hover{filter:brightness(1.12)}
+  button.btn:disabled{opacity:.4;cursor:not-allowed}
+  .seg-toggle{display:inline-flex;border:1px solid var(--line);border-radius:9px;overflow:hidden}
+  .seg-toggle button{background:var(--bg2);border:none;color:var(--mut);font-family:var(--mono);font-size:11.5px;padding:8px 13px;cursor:pointer}
+  .seg-toggle button.on{background:var(--panel2);color:var(--acc)}
+  .stats{display:flex;flex-wrap:wrap;gap:10px;margin-top:4px}
+  .stat{background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:9px 13px;min-width:96px}
+  .stat .k{font-size:10px;color:var(--dim);font-family:var(--mono);text-transform:uppercase;letter-spacing:.05em}
+  .stat .v{font-size:19px;font-weight:650;margin-top:2px} .stat .v small{font-size:11px;color:var(--mut);font-weight:400}
+  .note{font-size:12px;color:var(--mut);line-height:1.6;background:var(--bg2);border:1px solid var(--line);
+    border-left:3px solid var(--acc);border-radius:0 10px 10px 0;padding:11px 14px;margin-top:14px}
+  .note b{color:var(--ink)}
+  .patchwrap{background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:14px;overflow-x:auto}
+  .patchflow{display:flex;flex-wrap:wrap;gap:6px;align-items:flex-start;font-family:var(--mono)}
+  .patch{display:inline-flex;flex-direction:column;gap:3px;border:1px solid var(--line);border-radius:8px;padding:5px;background:rgba(255,255,255,.02)}
+  .patch .pb{display:flex;gap:2px}
+  .patch .pmeta{font-size:9px;color:var(--dim);text-align:center;font-family:var(--mono)}
+  .bchip{min-width:15px;height:20px;padding:0 3px;display:flex;align-items:center;justify-content:center;
+    border-radius:4px;font-size:11px;color:#06121f;font-weight:600}
+  .bchip.ws{opacity:.55}
+  .sparkrow{display:flex;align-items:flex-end;gap:1px;height:44px;margin-bottom:8px}
+  .spark{width:5px;border-radius:2px 2px 0 0;background:linear-gradient(180deg,var(--acc),var(--acc2));min-height:2px}
+  canvas{display:block;width:100%;border-radius:10px;background:var(--bg2);border:1px solid var(--line)}
+  .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:11px;color:var(--mut);font-family:var(--mono);margin-top:10px}
+  .legend .sw{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+  table.cmp{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:4px}
+  table.cmp th,table.cmp td{text-align:left;padding:9px 11px;border-bottom:1px solid var(--line)}
+  table.cmp th{color:var(--dim);font-family:var(--mono);font-weight:500;font-size:11px;text-transform:uppercase;letter-spacing:.04em}
+  table.cmp td b{color:var(--ink)} table.cmp .barcell{width:44%}
+  .hbar{height:16px;border-radius:5px;background:linear-gradient(90deg,var(--acc),var(--acc2));min-width:3px}
+  .hbar.g{background:linear-gradient(90deg,#2a8f5f,var(--good))}
+  .hbar.r{background:linear-gradient(90deg,#b0424c,var(--bad))}
+  .hbar.y{background:linear-gradient(90deg,#b0863a,var(--warn))}
+  .pill{display:inline-block;font-family:var(--mono);font-size:10.5px;padding:3px 8px;border-radius:20px;border:1px solid var(--line);color:var(--mut);margin:0 5px 5px 0}
+  .pill.on{color:var(--acc);border-color:var(--acc)}
+  .kv{font-family:var(--mono);font-size:12px;color:var(--mut);line-height:1.9}
+  .kv b{color:var(--ink)}
+  ul.tight{margin:8px 0 0;padding-left:18px;color:var(--mut);font-size:12.5px;line-height:1.7}
+  ul.tight li{margin-bottom:4px} ul.tight b{color:var(--ink)}
+  .archsvg{width:100%;background:var(--bg2);border:1px solid var(--line);border-radius:12px}
+  .archsvg text{font-family:var(--mono)}
+  .foot{color:var(--dim);font-size:11.5px;border-top:1px solid var(--line);margin-top:40px;padding-top:20px;line-height:1.7;font-family:var(--mono)}
+  .foot a{color:var(--mut)}
+  .heroline{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+  .heroline .pill{background:var(--panel)}
+  code{font-family:var(--mono);background:var(--bg2);border:1px solid var(--line);border-radius:5px;padding:1px 5px;font-size:12px;color:var(--acc)}
+  .warnbox{font-size:12px;color:var(--warn);font-family:var(--mono);margin-top:8px}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <div class="brand">
+      <div class="logo"><span></span><span></span><span></span><span></span></div>
+      <div>
+        <h1>BytePatchLab</h1>
+        <div class="sub">Tokenizer-Free Byte Latent Transformer Laboratory · trains live in your browser · zero dependencies</div>
+      </div>
+      <div class="badge">watch a model<br><b>decide where to cut</b></div>
+    </div>
+    <nav class="tabs" id="tabs">
+      <button data-tab="patch" class="active"><span class="n">01</span>Entropy Patcher</button>
+      <button data-tab="seg"><span class="n">02</span>Bytes vs Tokens vs Patches</button>
+      <button data-tab="train"><span class="n">03</span>Train an Entropy Model</button>
+      <button data-tab="flop"><span class="n">04</span>Compute Allocation</button>
+      <button data-tab="robust"><span class="n">05</span>Robustness</button>
+      <button data-tab="arch"><span class="n">06</span>Architecture</button>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <!-- 01 PATCHER -->
+  <section class="panel active" id="p-patch">
+    <div class="hd">
+      <div class="kick">Module 01 · Dynamic Patching</div>
+      <h2>Watch a byte-level model carve text into patches</h2>
+      <p>A tokenizer is a <i>fixed</i>, hand-built dictionary applied before the model ever sees your text. The <b>Byte Latent Transformer</b> (Meta&nbsp;FAIR, <a href="https://arxiv.org/abs/2412.09871" target="_blank" rel="noopener">arXiv:2412.09871</a>) throws it away. Instead, a tiny byte-level <b>entropy model</b> reads the raw bytes and, wherever the <i>next</i> byte becomes hard to predict, it starts a new <b>patch</b>. Predictable runs get compressed into big patches; surprising bytes get their own. Compute follows surprise. Type below and watch it happen in real time.</p>
+      <div class="heroline">
+        <span class="pill on">entropy H(bᵢ) = −Σ p·log₂p</span>
+        <span class="pill">no vocabulary</span>
+        <span class="pill">no merge rules</span>
+        <span class="pill">robust to any byte</span>
+      </div>
+    </div>
+    <div class="grid g2">
+      <div class="card">
+        <h3>Input text <span class="t">any UTF-8 — code, emoji, noise, anything</span></h3>
+        <textarea id="patchInput" rows="4">The Byte Latent Transformer patches bytes by entropy 🧬. Predictable text → big patches; surprising text → small ones.</textarea>
+        <div class="ctrls" style="margin-top:14px">
+          <div class="ctrl" style="min-width:200px">
+            <label>Boundary method</label>
+            <div class="seg-toggle" id="methodToggle">
+              <button data-m="global" class="on">Global θ</button>
+              <button data-m="rel">Relative Δ (monotonic)</button>
+            </div>
+          </div>
+          <div class="ctrl" style="flex:1;min-width:220px">
+            <label>Threshold <b><span id="thVal">2.80</span> bits</span></b></label>
+            <input type="range" id="thRange" min="0.8" max="4.5" step="0.05" value="2.8">
+          </div>
+        </div>
+        <div class="ctrls" style="margin-top:12px">
+          <div class="ctrl" style="min-width:220px">
+            <label>Entropy model</label>
+            <div class="seg-toggle" id="engineToggle">
+              <button data-e="ngram" class="on">n-gram (pretrained)</button>
+              <button data-e="neural">neural (from Module 03)</button>
+            </div>
+          </div>
+        </div>
+        <div class="stats" id="patchStats"></div>
+      </div>
+      <div class="card">
+        <h3>Per-byte surprise <span class="t">entropy of the next-byte distribution</span></h3>
+        <div class="sparkrow" id="patchSpark"></div>
+        <div class="desc" style="margin:0">Each bar is how uncertain the model is <i>before</i> reading that byte. Tall = surprising (likely a patch boundary). The dashed idea: cut the sequence exactly where the bars spike.</div>
+        <div class="legend">
+          <span><span class="sw" style="background:var(--e0)"></span>0–1.5 bits</span>
+          <span><span class="sw" style="background:var(--e1)"></span>1.5–3</span>
+          <span><span class="sw" style="background:var(--e2)"></span>3–4.5</span>
+          <span><span class="sw" style="background:var(--e3)"></span>4.5–6</span>
+          <span><span class="sw" style="background:var(--e4)"></span>6+ bits</span>
+        </div>
+      </div>
+    </div>
+    <div class="card" style="margin-top:16px">
+      <h3>Patched byte stream <span class="t">each box is one patch the latent transformer would see</span></h3>
+      <div class="patchwrap"><div class="patchflow" id="patchFlow"></div></div>
+      <div class="note" id="patchNote"></div>
+    </div>
+  </section>
+
+  <!-- 02 SEGMENT -->
+  <section class="panel" id="p-seg">
+    <div class="hd">
+      <div class="kick">Module 02 · The Compression Triangle</div>
+      <h2>Bytes give robustness. Patches give efficiency.</h2>
+      <p>Every language model must turn text into a sequence of vectors. There are three ways to draw the cuts, and each pays a different price. <b>Raw bytes</b> are maximally robust but make the sequence long (attention is quadratic — expensive). <b>Fixed-stride</b> patches are cheap but blind: they cut mid-word as happily as between words. <b>BPE tokens</b> are efficient but brittle — one weird character shatters a word into fragments. BLT's <b>entropy patches</b> are the only scheme that spends its sequence budget where the information actually is. Compare them on the same text.</p>
+    </div>
+    <div class="card">
+      <h3>Text to segment</h3>
+      <textarea id="segInput" rows="2">for i in range(10): print(f"item {i}") # tokenizers hate code, numbers, and 世界</textarea>
+      <div class="ctrls" style="margin-top:12px">
+        <div class="ctrl" style="flex:1;min-width:200px">
+          <label>Entropy patch threshold <b><span id="segThVal">2.80</span> bits</b></label>
+          <input type="range" id="segTh" min="0.8" max="4.5" step="0.05" value="2.8">
+        </div>
+        <div class="ctrl" style="flex:1;min-width:200px">
+          <label>Fixed stride <b><span id="segStrideVal">4</span> bytes/patch</b></label>
+          <input type="range" id="segStride" min="1" max="10" step="1" value="4">
+        </div>
+      </div>
+    </div>
+    <div class="card" style="margin-top:16px">
+      <h3>Sequence length under each scheme <span class="t">shorter = cheaper for the global transformer</span></h3>
+      <table class="cmp" id="segTable"></table>
+      <div class="note" id="segNote"></div>
+    </div>
+  </section>
+
+  <!-- 03 TRAIN -->
+  <section class="panel" id="p-train">
+    <div class="hd">
+      <div class="kick">Module 03 · A Real Model, Trained Live</div>
+      <h2>Train the entropy model with your own hands</h2>
+      <p>The patcher above is only as good as the little model that scores surprise. Here you train one from scratch — a genuine byte-level neural language model (embedding → ReLU MLP → 256-way softmax) with hand-written forward and backward passes and SGD. No TensorFlow, no WebGL. Watch cross-entropy fall (in <b>bits/byte</b>, the currency of compression), and see the entropy landscape on a probe string sharpen as the model learns which bytes are predictable.</p>
+    </div>
+    <div class="grid g2">
+      <div class="card">
+        <h3>Hyperparameters</h3>
+        <div class="ctrls">
+          <div class="ctrl"><label>Training corpus</label>
+            <select id="trCorpus">
+              <option value="mixed">Mixed (prose + code)</option>
+              <option value="english">English prose</option>
+              <option value="code">Source code</option>
+              <option value="dna">DNA (ACGT)</option>
+            </select>
+          </div>
+          <div class="ctrl"><label>Context <b><span id="trCtxV">6</span> bytes</b></label><input type="range" id="trCtx" min="3" max="10" step="1" value="6"></div>
+          <div class="ctrl"><label>Embed dim <b><span id="trDV">16</span></b></label><input type="range" id="trD" min="8" max="32" step="4" value="16"></div>
+          <div class="ctrl"><label>Hidden <b><span id="trHV">48</span></b></label><input type="range" id="trH" min="16" max="96" step="8" value="48"></div>
+          <div class="ctrl"><label>Learning rate <b><span id="trLrV">0.20</span></b></label><input type="range" id="trLr" min="0.02" max="0.6" step="0.02" value="0.2"></div>
+        </div>
+        <div class="ctrls" style="margin-top:16px">
+          <button class="btn primary" id="trGo">▶ Train</button>
+          <button class="btn" id="trReset">Reset</button>
+        </div>
+        <div class="stats" id="trStats" style="margin-top:16px"></div>
+        <div class="note" style="margin-top:14px">The neural model you train here can drive Module&nbsp;01 — flip its <b>entropy model</b> toggle to <b>neural</b> to patch text with <i>your</i> model.</div>
+      </div>
+      <div class="card">
+        <h3>Cross-entropy loss <span class="t">bits/byte — lower means better compression</span></h3>
+        <canvas id="trCanvas" height="220"></canvas>
+        <h3 style="margin-top:16px">Entropy landscape on a probe <span class="t">watch predictable bytes go dark</span></h3>
+        <div class="sparkrow" id="trProbe" style="height:38px"></div>
+        <div class="kv" id="trProbeStr" style="font-size:11px"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 04 FLOP -->
+  <section class="panel" id="p-flop">
+    <div class="hd">
+      <div class="kick">Module 04 · Why Patches Scale Better Than Tokens</div>
+      <h2>The FLOP argument, made interactive</h2>
+      <p>BLT's headline claim is that at a <i>fixed inference budget</i> you can grow both the model and the patch size together, and come out ahead. The reason is structural. A byte transformer runs a big model on <i>every byte</i> — far too many steps. A token transformer runs a big model on tokens, but the tokenizer is frozen. BLT runs <b>small local models on bytes</b> and reserves the <b>big global transformer for patches</b> — of which there are ~4–5× fewer. Slide the knobs and watch where the FLOPs go.</p>
+    </div>
+    <div class="grid g2">
+      <div class="card">
+        <h3>Configuration</h3>
+        <div class="ctrls">
+          <div class="ctrl"><label>Text length <b><span id="fLenV">8192</span> bytes</b></label><input type="range" id="fLen" min="512" max="32768" step="512" value="8192"></div>
+          <div class="ctrl"><label>Avg patch size <b><span id="fPsV">4.5</span> bytes</b></label><input type="range" id="fPs" min="1" max="12" step="0.5" value="4.5"></div>
+          <div class="ctrl"><label>Global model d <b><span id="fDgV">1024</span></b></label><input type="range" id="fDg" min="256" max="4096" step="128" value="1024"></div>
+          <div class="ctrl"><label>Global layers <b><span id="fLgV">24</span></b></label><input type="range" id="fLg" min="4" max="48" step="2" value="24"></div>
+          <div class="ctrl"><label>Local model d <b><span id="fDlV">512</span></b></label><input type="range" id="fDl" min="128" max="1024" step="64" value="512"></div>
+        </div>
+        <div class="stats" id="fStats" style="margin-top:16px"></div>
+      </div>
+      <div class="card">
+        <h3>Inference FLOPs per sequence <span class="t">lower is cheaper</span></h3>
+        <table class="cmp" id="fTable"></table>
+        <div class="note" id="fNote"></div>
+      </div>
+    </div>
+    <div class="card" style="margin-top:16px">
+      <h3>Fixed-budget frontier <span class="t">grow patch size → spend the savings on a bigger global model</span></h3>
+      <canvas id="fCanvas" height="240"></canvas>
+      <div class="desc" style="margin-top:10px">Each point holds total BLT FLOPs roughly constant while increasing the average patch size. As patches get bigger the global transformer runs fewer steps, freeing budget to widen it — the curve traces model dimension you can afford at each patch size. This is the lever token models don't have: their "patch size" is frozen by the tokenizer.</div>
+    </div>
+  </section>
+
+  <!-- 05 ROBUST -->
+  <section class="panel" id="p-robust">
+    <div class="hd">
+      <div class="kick">Module 05 · Robustness</div>
+      <h2>A tokenizer is a compression code. Noise breaks the code.</h2>
+      <p>BPE earns its keep by compressing clean text — a word becomes one token instead of many bytes. But that dictionary was fit to <i>clean</i> training data. Feed it l33tspeak, weird casing, or a homoglyph and it can't find its merges, so words shatter into single-byte fallback tokens and the <b>compression ratio collapses toward 1.0</b> — the tokenizer stops helping exactly when the input gets adversarial. A byte model has no dictionary to fall out of: every one of the 256 byte values is always in range, so there are <b>no fallbacks, no glitch tokens, no invalid output</b>. Add noise and watch BPE's advantage evaporate.</p>
+    </div>
+    <div class="card">
+      <h3>Text</h3>
+      <textarea id="rbInput" rows="2">The password reset link expires in 24 hours. Please verify your account immediately.</textarea>
+      <div class="ctrls" style="margin-top:12px">
+        <div class="ctrl"><label>Case chaos <b><span id="rbCaseV">30</span>%</b></label><input type="range" id="rbCase" min="0" max="100" step="5" value="30"></div>
+        <div class="ctrl"><label>Leet swaps <b><span id="rbLeetV">40</span>%</b></label><input type="range" id="rbLeet" min="0" max="100" step="5" value="40"></div>
+        <div class="ctrl"><label>Homoglyphs <b><span id="rbHomoV">20</span>%</b></label><input type="range" id="rbHomo" min="0" max="100" step="5" value="20"></div>
+        <div class="ctrl" style="justify-content:flex-end"><button class="btn" id="rbReroll">↻ Re-roll noise</button></div>
+      </div>
+    </div>
+    <div class="grid g2" style="margin-top:16px">
+      <div class="card">
+        <h3>Noised text</h3>
+        <div class="patchwrap" style="font-family:var(--mono);font-size:13px;line-height:1.7;word-break:break-word" id="rbNoised"></div>
+        <div class="stats" id="rbStats" style="margin-top:14px"></div>
+      </div>
+      <div class="card">
+        <h3>BPE compression collapse <span class="t">bytes packed per token — higher is better</span></h3>
+        <table class="cmp" id="rbTable"></table>
+        <div class="note" id="rbNote"></div>
+      </div>
+    </div>
+    <div class="card" style="margin-top:16px">
+      <h3>Field notes — real tokenizer failure modes</h3>
+      <ul class="tight">
+        <li><b>Glitch tokens.</b> Rare strings like <code>SolidGoldMagikarp</code> became single tokens that models almost never saw in training — producing bizarre, unpredictable behavior. Byte models have no such landmines.</li>
+        <li><b>Arithmetic.</b> BPE splits numbers inconsistently (<code>1234</code> → <code>12</code>+<code>34</code>, but <code>1235</code> → <code>123</code>+<code>5</code>), a known cause of poor digit-level math. Byte models see every digit.</li>
+        <li><b>Low-resource & morphology.</b> Byte modeling improves spelling, orthography, and translation for languages the tokenizer under-served (BLT, §robustness).</li>
+        <li><b>Ill-formed UTF-8.</b> Byte-level tokenizers can emit invalid byte sequences; entropy patching operates on well-defined byte boundaries (<a href="https://arxiv.org/abs/2511.05578" target="_blank" rel="noopener">arXiv:2511.05578</a>).</li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- 06 ARCH -->
+  <section class="panel" id="p-arch">
+    <div class="hd">
+      <div class="kick">Module 06 · Architecture</div>
+      <h2>Three models in a trench coat</h2>
+      <p>BLT is not one transformer but three, arranged so that the expensive one does the least work. Bytes flow through a small <b>local encoder</b> that pools them into patch vectors; a large <b>latent transformer</b> reasons over the short patch sequence; a small <b>local decoder</b> unrolls each patch back into bytes. The patch boundaries themselves come from a separate lightweight <b>entropy model</b> — the one you trained in Module&nbsp;03.</p>
+    </div>
+    <div class="card">
+      <svg class="archsvg" viewBox="0 0 900 470" id="archSvg" role="img" aria-label="BLT architecture diagram"></svg>
+    </div>
+    <div class="grid g3" style="margin-top:16px">
+      <div class="card"><h3>① Local byte encoder <span class="t">small</span></h3><p class="desc">Embeds each byte, mixes in <b>hash n-gram embeddings</b> (byte 3/4/5-grams hashed into learned tables — cheap context without a vocabulary), then uses <b>cross-attention</b> to pool the bytes inside each patch into a single patch vector. Runs on every byte, but is tiny.</p></div>
+      <div class="card"><h3>② Latent transformer <span class="t">large</span></h3><p class="desc">A standard autoregressive transformer — the bulk of the parameters — operating on the <b>short patch sequence</b>. Because patches average ~4.5 bytes, it runs ~4.5× fewer steps than a byte transformer would, which is exactly where the FLOP savings come from.</p></div>
+      <div class="card"><h3>③ Local byte decoder <span class="t">small</span></h3><p class="desc">Takes each patch vector and, with cross-attention back to the byte stream, autoregressively predicts the next bytes. Small and fast, so generating one patch is cheap even though it produces several bytes.</p></div>
+    </div>
+    <div class="card" style="margin-top:16px">
+      <h3>Three ways to choose patch boundaries</h3>
+      <table class="cmp">
+        <tr><th>Scheme</th><th>How it cuts</th><th>Verdict</th></tr>
+        <tr><td><b>Fixed stride</b></td><td>Every k bytes, unconditionally</td><td>Cheap, but blind to content — cuts mid-word</td></tr>
+        <tr><td><b>Whitespace</b></td><td>At spaces / punctuation</td><td>Language-specific; fails on code, CJK, URLs</td></tr>
+        <tr><td><b>Entropy (BLT)</b> ✓</td><td>Where next-byte surprise H(bᵢ) spikes above θ — or rises sharply (monotonic Δ)</td><td>Content-adaptive; spends sequence budget on hard bytes</td></tr>
+      </table>
+      <div class="note">The entropy model is deliberately <b>tiny and separate</b>: its only job is to score surprise, so it can be a few-layer byte transformer (or, here, the MLP from Module 03). Patch boundaries are computed once, up front, and are causal — the model never peeks ahead.</div>
+    </div>
+    <div class="foot">
+      BytePatchLab — built autonomously with Claude Code as a daily webapp. Zero dependencies, all computation runs in your browser and was verified offline before shipping.<br>
+      Reading: Pagnoni et&nbsp;al., <a href="https://arxiv.org/abs/2412.09871" target="_blank" rel="noopener">Byte Latent Transformer: Patches Scale Better Than Tokens</a> (Meta FAIR, 2024) ·
+      <a href="https://arxiv.org/abs/2511.05578" target="_blank" rel="noopener">UTF-8 Plumbing (2025)</a> · the tokenizer-free wave: Fast BLT, HoloByte.<br>
+      MIT-licensed · github.com/middesurya
+    </div>
+  </section>
+
+</main>
+
+<script>
+"use strict";
+/* ============================================================
+   BytePatchLab engine — all functions verified in engine.test.js
+   ============================================================ */
+const enc = new TextEncoder(), dec = new TextDecoder();
+const toBytes = (s) => Array.from(enc.encode(s));
+const fromBytes = (b) => { try { return dec.decode(new Uint8Array(b)); } catch(e){ return '?'; } };
+const clamp = (x,a,b)=>Math.max(a,Math.min(b,x));
+
+/* ---- embedded training corpora ---- */
+const CORPORA = {
+english:`The history of language models is a history of shrinking assumptions. First we assumed words, then subwords, then bytes. Each step removed a human-designed prior and let the model learn structure for itself. The quick brown fox jumps over the lazy dog. She sells sea shells by the sea shore. It was the best of times, it was the worst of times, it was the age of wisdom, it was the age of foolishness. Language is redundant: given "the", the next letters are rarely a surprise, but the first letter of a new word often is. Predictable text should be cheap; surprising text should be expensive. That single idea, applied to raw bytes, is enough to build a tokenizer-free model.`,
+code:`function patch(bytes, entropy, theta) {\n  const patches = []; let start = 0;\n  for (let i = 1; i < bytes.length; i++) {\n    if (entropy[i] > theta) { patches.push([start, i]); start = i; }\n  }\n  patches.push([start, bytes.length]);\n  return patches;\n}\nconst xs = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];\nfor (const x of xs) { console.log("x =", x, "sq =", x * x); }\nclass Model { constructor(d) { this.d = d; this.w = new Float64Array(d); } }\nimport numpy as np\ndef relu(x): return np.maximum(0, x)\ndef softmax(x): e = np.exp(x - x.max()); return e / e.sum()`,
+dna:`ATGGCGCGCTTAGCTAGCTAGGCTAACGTACGTACGTAGCTAGCATCGATCGATCGTAGCTAGCTAGCTGATCGATCGTAGCTAGCTAGCATGCATGCATGCTAGCTAGCTAGCATCGATCGATCGATCGTAGCTAGGCTAACGTTAGCTAGCTAGCTGATCGATCGATCGTACGTACGTACGTAGCATGCATGCATCGATCGATCGTAGCTAGCTAGCTAGCTAGGCTAACGTACGTACGTGATCGATCGATCGTAGCTAGCTAGCATGCATGCATGCATCGATCGATCG`,
+};
+CORPORA.mixed = CORPORA.english.slice(0,520) + "\n\n" + CORPORA.code;
+
+/* ---- interpolated back-off n-gram entropy model ---- */
+function NgramModel(order=4){
+  const tables = Array.from({length:order+1},()=>new Map());
+  const totals = Array.from({length:order+1},()=>new Map());
+  function key(bytes,i,k){ let s=''; for(let j=i-k;j<i;j++) s+=bytes[j]+','; return s; }
+  function train(bytes){
+    for(let i=0;i<bytes.length;i++){
+      const b=bytes[i];
+      for(let k=0;k<=order;k++){
+        if(i-k<0) break;
+        const kk=key(bytes,i,k);
+        let row=tables[k].get(kk);
+        if(!row){ row=new Map(); tables[k].set(kk,row); totals[k].set(kk,0); }
+        row.set(b,(row.get(b)||0)+1);
+        totals[k].set(kk,totals[k].get(kk)+1);
+      }
+    }
+  }
+  function dist(bytes,i){
+    const p=new Float64Array(256); let wsum=0;
+    for(let k=order;k>=0;k--){
+      if(i-k<0) continue;
+      const kk=key(bytes,i,k);
+      const row=tables[k].get(kk); const tot=totals[k].get(kk)||0;
+      if(!row||tot===0) continue;
+      const w=(k+1)*(k+1)*tot/(tot+3);
+      for(const [b,c] of row) p[b]+=w*(c/tot);
+      wsum+=w;
+    }
+    const floor=0.0005; let s=0;
+    for(let b=0;b<256;b++){ p[b]+=floor; s+=p[b]; }
+    for(let b=0;b<256;b++) p[b]/=s;
+    return p;
+  }
+  function entropyAt(bytes,i){ const p=dist(bytes,i); let h=0; for(let b=0;b<256;b++){const v=p[b]; if(v>0) h-=v*Math.log2(v);} return h; }
+  function entropies(bytes){ const out=new Float64Array(bytes.length); for(let i=0;i<bytes.length;i++) out[i]=entropyAt(bytes,i); return out; }
+  return { train, entropies, entropyAt };
+}
+
+/* ---- BLT patching ---- */
+function patchGlobal(ent,theta){
+  const patches=[]; let start=0;
+  for(let i=0;i<ent.length;i++){ if(i>0 && ent[i]>theta){ patches.push([start,i]); start=i; } }
+  if(start<ent.length) patches.push([start,ent.length]);
+  return patches;
+}
+function patchRelative(ent,thetaR){
+  const patches=[]; let start=0;
+  for(let i=1;i<ent.length;i++){ if(ent[i]-ent[i-1]>thetaR){ patches.push([start,i]); start=i; } }
+  if(start<ent.length) patches.push([start,ent.length]);
+  return patches;
+}
+
+/* ---- greedy BPE (robustness contrast) ---- */
+function trainBPE(text,nMerges){
+  let words=text.split(/(\s+)/).filter(w=>w.length).map(w=>toBytes(w).map(b=>[b]));
+  const merges=[]; let nextId=256;
+  for(let m=0;m<nMerges;m++){
+    const pairs=new Map();
+    for(const w of words) for(let i=0;i<w.length-1;i++){
+      const pk=w[i].join(',')+'|'+w[i+1].join(',');
+      pairs.set(pk,(pairs.get(pk)||0)+1);
+    }
+    if(!pairs.size) break;
+    let best=null,bestC=1;
+    for(const [pk,c] of pairs) if(c>bestC){ bestC=c; best=pk; }
+    if(!best) break;
+    const [aStr,bStr]=best.split('|');
+    merges.push([aStr,bStr]); nextId++;
+    words=words.map(w=>{ const out=[]; let i=0;
+      while(i<w.length){ if(i<w.length-1 && w[i].join(',')===aStr && w[i+1].join(',')===bStr){ out.push([...w[i],...w[i+1]]); i+=2; } else { out.push(w[i]); i++; } }
+      return out; });
+  }
+  return { merges, vocabSize:nextId };
+}
+function encodeBPE(text,model){
+  let toks=0;
+  const words=text.split(/(\s+)/).filter(w=>w.length);
+  for(const wRaw of words){
+    let w=toBytes(wRaw).map(b=>[b]); let changed=true;
+    while(changed){ changed=false;
+      for(const [aStr,bStr] of model.merges){
+        const out=[]; let i=0,did=false;
+        while(i<w.length){ if(i<w.length-1 && w[i].join(',')===aStr && w[i+1].join(',')===bStr){ out.push([...w[i],...w[i+1]]); i+=2; did=true; } else { out.push(w[i]); i++; } }
+        w=out; if(did) changed=true;
+      }
+    }
+    toks+=w.length;
+  }
+  return toks;
+}
+
+/* ---- tiny neural byte LM (real backprop) ---- */
+function NeuralByteLM({d=16,h=48,ctx=6,lr=0.2,seed=1}={}){
+  let rng=seed>>>0;
+  const rand=()=>{ rng=(rng*1664525+1013904223)>>>0; return (rng/4294967296)-0.5; };
+  const V=256;
+  const E=Array.from({length:V},()=>Float64Array.from({length:d},()=>rand()*0.4));
+  const inDim=ctx*d;
+  const W1=Float64Array.from({length:inDim*h},()=>rand()*Math.sqrt(2/inDim));
+  const b1=new Float64Array(h);
+  const W2=Float64Array.from({length:h*V},()=>rand()*Math.sqrt(2/h));
+  const b2=new Float64Array(V);
+  function forward(context){
+    const x=new Float64Array(inDim);
+    for(let c=0;c<ctx;c++){ const e=E[context[c]]; for(let j=0;j<d;j++) x[c*d+j]=e[j]; }
+    const hpre=new Float64Array(h);
+    for(let k=0;k<h;k++){ let s=b1[k]; for(let j=0;j<inDim;j++) s+=x[j]*W1[j*h+k]; hpre[k]=s; }
+    const hact=new Float64Array(h);
+    for(let k=0;k<h;k++) hact[k]=hpre[k]>0?hpre[k]:0;
+    const logit=new Float64Array(V);
+    for(let o=0;o<V;o++){ let s=b2[o]; for(let k=0;k<h;k++) s+=hact[k]*W2[k*V+o]; logit[o]=s; }
+    let mx=-1e9; for(let o=0;o<V;o++) if(logit[o]>mx) mx=logit[o];
+    let Z=0; const p=new Float64Array(V);
+    for(let o=0;o<V;o++){ p[o]=Math.exp(logit[o]-mx); Z+=p[o]; }
+    for(let o=0;o<V;o++) p[o]/=Z;
+    return {x,hpre,hact,p};
+  }
+  function trainStep(context,target){
+    const {x,hpre,hact,p}=forward(context);
+    const loss=-Math.log(Math.max(p[target],1e-12));
+    const dlogit=new Float64Array(V);
+    for(let o=0;o<V;o++) dlogit[o]=p[o]; dlogit[target]-=1;
+    const dhact=new Float64Array(h);
+    for(let k=0;k<h;k++){ let g=0; for(let o=0;o<V;o++) g+=dlogit[o]*W2[k*V+o]; dhact[k]=hpre[k]>0?g:0; }
+    for(let k=0;k<h;k++){ const a=hact[k]; const base=k*V; for(let o=0;o<V;o++) W2[base+o]-=lr*dlogit[o]*a; }
+    for(let o=0;o<V;o++) b2[o]-=lr*dlogit[o];
+    const dx=new Float64Array(inDim);
+    for(let j=0;j<inDim;j++){ const base=j*h; let acc=0; for(let k=0;k<h;k++) acc+=dhact[k]*W1[base+k]; dx[j]=acc; }
+    for(let j=0;j<inDim;j++){ const base=j*h; const xv=x[j]; for(let k=0;k<h;k++) W1[base+k]-=lr*dhact[k]*xv; }
+    for(let k=0;k<h;k++) b1[k]-=lr*dhact[k];
+    for(let c=0;c<ctx;c++){ const e=E[context[c]]; for(let j=0;j<d;j++) e[j]-=lr*dx[c*d+j]; }
+    return loss;
+  }
+  function entropyAt(context){ const {p}=forward(context); let hh=0; for(let o=0;o<V;o++){const v=p[o]; if(v>0) hh-=v*Math.log2(v);} return hh; }
+  function entropiesOver(bytes){
+    const out=new Float64Array(bytes.length);
+    for(let i=0;i<bytes.length;i++){ const c=[]; for(let j=ctx;j>0;j--) c.push(i-j>=0?bytes[i-j]:32); out[i]=entropyAt(c); }
+    return out;
+  }
+  return { trainStep, entropyAt, entropiesOver, ctx, get params(){ return inDim*h+h+h*V+V+V*d; } };
+}
+
+/* ============================================================
+   Pretrained shared models
+   ============================================================ */
+const NG = NgramModel(4);
+NG.train(toBytes(CORPORA.mixed + "\n" + CORPORA.english));
+const BPE_MODEL = trainBPE(CORPORA.mixed + " " + CORPORA.english, 220);
+let NEURAL = null; // set by Module 03
+
+/* ---- colour ramp for entropy ---- */
+function entColor(h){
+  if(h<1.5) return getComputedStyle(document.documentElement).getPropertyValue('--e0');
+  if(h<3.0) return getComputedStyle(document.documentElement).getPropertyValue('--e1');
+  if(h<4.5) return getComputedStyle(document.documentElement).getPropertyValue('--e2');
+  if(h<6.0) return getComputedStyle(document.documentElement).getPropertyValue('--e3');
+  return getComputedStyle(document.documentElement).getPropertyValue('--e4');
+}
+const RAMP=['#2a6bd4','#37b0e6','#43e7a3','#ffbf5a','#ff6f7d'];
+function entColorFast(h){ return h<1.5?RAMP[0]:h<3?RAMP[1]:h<4.5?RAMP[2]:h<6?RAMP[3]:RAMP[4]; }
+function byteLabel(b){
+  if(b===32) return '␣'; if(b===10) return '⏎'; if(b===9) return '⇥';
+  if(b>=33 && b<127) return String.fromCharCode(b);
+  return b.toString(16).padStart(2,'0');
+}
+
+/* ============================================================
+   Tab wiring
+   ============================================================ */
+const tabs=document.getElementById('tabs');
+tabs.addEventListener('click',e=>{
+  const btn=e.target.closest('button'); if(!btn) return;
+  [...tabs.children].forEach(b=>b.classList.toggle('active',b===btn));
+  document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
+  document.getElementById('p-'+btn.dataset.tab).classList.add('active');
+  if(btn.dataset.tab==='flop') drawFrontier();
+  if(btn.dataset.tab==='arch') drawArch();
+});
+
+/* ============================================================
+   Module 01 — Patcher
+   ============================================================ */
+const patchInput=document.getElementById('patchInput');
+const thRange=document.getElementById('thRange'), thVal=document.getElementById('thVal');
+let patchMethod='global', patchEngine='ngram';
+document.getElementById('methodToggle').addEventListener('click',e=>{
+  const b=e.target.closest('button'); if(!b) return;
+  patchMethod=b.dataset.m;
+  [...e.currentTarget.children].forEach(x=>x.classList.toggle('on',x===b));
+  // relative uses a smaller default range feel; keep same slider
+  renderPatch();
+});
+document.getElementById('engineToggle').addEventListener('click',e=>{
+  const b=e.target.closest('button'); if(!b) return;
+  if(b.dataset.e==='neural' && !NEURAL){ b.classList.add('shake'); alert('Train the neural model first in Module 03 → then it powers the patcher here.'); return; }
+  patchEngine=b.dataset.e;
+  [...e.currentTarget.children].forEach(x=>x.classList.toggle('on',x===b));
+  renderPatch();
+});
+thRange.addEventListener('input',()=>{ thVal.textContent=(+thRange.value).toFixed(2); renderPatch(); });
+patchInput.addEventListener('input',renderPatch);
+
+function entOf(bytes){
+  if(patchEngine==='neural' && NEURAL) return NEURAL.entropiesOver(bytes);
+  return NG.entropies(bytes);
+}
+function renderPatch(){
+  const text=patchInput.value; const bytes=toBytes(text);
+  if(!bytes.length){ document.getElementById('patchFlow').innerHTML=''; document.getElementById('patchSpark').innerHTML=''; document.getElementById('patchStats').innerHTML=''; return; }
+  const ent=entOf(bytes);
+  const theta=+thRange.value;
+  const patches=patchMethod==='global'?patchGlobal(ent,theta):patchRelative(ent,theta);
+  // sparkline
+  const spark=document.getElementById('patchSpark');
+  const maxH=Math.max(3,...ent);
+  spark.innerHTML=bytes.slice(0,220).map((b,i)=>{
+    const hh=ent[i]; const ht=clamp(hh/8*100,4,100);
+    return `<div class="spark" title="${byteLabel(b)}  H=${hh.toFixed(2)} bits" style="height:${ht}%;background:${entColorFast(hh)}"></div>`;
+  }).join('');
+  // patch flow
+  const flow=document.getElementById('patchFlow');
+  flow.innerHTML=patches.slice(0,140).map((pr,pi)=>{
+    const [s,eN]=pr; let chips='';
+    for(let i=s;i<eN;i++){ const b=bytes[i]; const ws=(b===32||b===10||b===9);
+      chips+=`<span class="bchip${ws?' ws':''}" style="background:${entColorFast(ent[i])}" title="H=${ent[i].toFixed(2)} bits">${byteLabel(b)}</span>`; }
+    const len=eN-s;
+    return `<div class="patch"><div class="pb">${chips}</div><div class="pmeta">p${pi} · ${len}B</div></div>`;
+  }).join('');
+  // stats
+  const nP=patches.length, avg=bytes.length/nP;
+  const totalBits=ent.reduce((a,b)=>a+b,0);
+  document.getElementById('patchStats').innerHTML=`
+    ${stat('Bytes',bytes.length)}
+    ${stat('Patches',nP)}
+    ${stat('Compression',avg.toFixed(2),'× bytes/patch')}
+    ${stat('Total surprise',totalBits.toFixed(0),'bits')}`;
+  // note
+  const eng=patchEngine==='neural'?'your trained neural model':'a pretrained n-gram model';
+  const meth=patchMethod==='global'?`a fixed threshold of θ=${theta.toFixed(2)} bits`:`a relative jump of Δ=${theta.toFixed(2)} bits vs the previous byte`;
+  document.getElementById('patchNote').innerHTML=`Scored by <b>${eng}</b>, cutting a new patch whenever surprise crosses ${meth}. This text compressed <b>${bytes.length}</b> bytes into <b>${nP}</b> patches (${avg.toFixed(2)}× ). A token transformer's sequence length is frozen; here you set it with one slider — and the cuts land on the <i>hard</i> bytes, not arbitrary ones.`;
+}
+function stat(k,v,suf=''){ return `<div class="stat"><div class="k">${k}</div><div class="v">${v}${suf?` <small>${suf}</small>`:''}</div></div>`; }
+
+/* ============================================================
+   Module 02 — Segment comparison
+   ============================================================ */
+const segInput=document.getElementById('segInput'), segTh=document.getElementById('segTh'), segStride=document.getElementById('segStride');
+[segInput,segTh,segStride].forEach(el=>el.addEventListener('input',renderSeg));
+document.getElementById('segTh').addEventListener('input',()=>document.getElementById('segThVal').textContent=(+segTh.value).toFixed(2));
+document.getElementById('segStride').addEventListener('input',()=>document.getElementById('segStrideVal').textContent=segStride.value);
+function renderSeg(){
+  const text=segInput.value; const bytes=toBytes(text);
+  const nBytes=bytes.length||1;
+  const stride=+segStride.value;
+  const nStride=Math.ceil(nBytes/stride);
+  const ent=NG.entropies(bytes);
+  const nPatch=patchGlobal(ent,+segTh.value).length;
+  const nBPE=encodeBPE(text,BPE_MODEL);
+  const rows=[
+    {name:'Raw bytes',n:nBytes,cls:'r',note:'max robustness · longest sequence'},
+    {name:'Fixed stride',n:nStride,cls:'y',note:`every ${stride} bytes · content-blind`},
+    {name:'BPE tokens',n:nBPE,cls:'',note:'efficient on clean text · brittle'},
+    {name:'Entropy patches (BLT)',n:nPatch,cls:'g',note:'adaptive · compute follows surprise'},
+  ];
+  const mx=Math.max(...rows.map(r=>r.n));
+  document.getElementById('segTable').innerHTML=
+    `<tr><th>Scheme</th><th>Seq. length</th><th class="barcell"></th><th>Character</th></tr>`+
+    rows.map(r=>`<tr><td><b>${r.name}</b></td><td><b>${r.n}</b></td><td class="barcell"><div class="hbar ${r.cls}" style="width:${r.n/mx*100}%"></div></td><td style="color:var(--mut);font-size:11.5px">${r.note}</td></tr>`).join('');
+  document.getElementById('segNote').innerHTML=`On this text the entropy patcher produces <b>${nPatch}</b> steps for the big model — vs <b>${nBytes}</b> for a pure byte model, a <b>${(nBytes/nPatch).toFixed(1)}×</b> reduction — while keeping the byte-level robustness that BPE's <b>${nBPE}</b> tokens throw away. Note how code and the CJK characters (世界) behave differently across schemes.`;
+}
+
+/* ============================================================
+   Module 03 — Train
+   ============================================================ */
+const trCanvas=document.getElementById('trCanvas'); const trCtxEl=trCanvas.getContext('2d');
+let trModel=null, trTraining=false, trLossHist=[], trEpoch=0, trBytes=[], trPtr=0, trRAF=null;
+const PROBE="the model learns that predictable bytes are cheap";
+const hp={ctx:6,d:16,h:48,lr:0.2};
+function bindHP(id,key,fmt){ const el=document.getElementById(id),v=document.getElementById(id+'V'); el.addEventListener('input',()=>{ hp[key]=+el.value; v.textContent=fmt?fmt(+el.value):el.value; }); }
+bindHP('trCtx','ctx'); bindHP('trD','d'); bindHP('trH','h'); bindHP('trLr','lr',x=>x.toFixed(2));
+document.getElementById('trGo').addEventListener('click',()=>{ if(trTraining){ stopTrain(); } else { startTrain(); } });
+document.getElementById('trReset').addEventListener('click',resetTrain);
+function corpusBytes(){ return toBytes(CORPORA[document.getElementById('trCorpus').value]); }
+function resetTrain(){
+  stopTrain();
+  trModel=NeuralByteLM({d:hp.d,h:hp.h,ctx:hp.ctx,lr:hp.lr,seed:7});
+  trLossHist=[]; trEpoch=0; trBytes=corpusBytes(); trPtr=hp.ctx; trRecent=[];
+  drawLoss(); updateTrStats(); drawProbe();
+}
+let trRecent=[];
+function startTrain(){
+  if(!trModel) resetTrain();
+  trTraining=true; document.getElementById('trGo').textContent='⏸ Pause';
+  const loop=()=>{
+    if(!trTraining) return;
+    for(let s=0;s<600;s++){
+      if(trPtr>=trBytes.length){ trPtr=hp.ctx; trEpoch++; }
+      const c=trBytes.slice(trPtr-hp.ctx,trPtr);
+      const l=trModel.trainStep(c,trBytes[trPtr]);
+      trRecent.push(l); if(trRecent.length>400) trRecent.shift();
+      trPtr++;
+    }
+    const avgBits=(trRecent.reduce((a,b)=>a+b,0)/trRecent.length)/Math.LN2;
+    trLossHist.push(avgBits); if(trLossHist.length>600) trLossHist.shift();
+    drawLoss(); updateTrStats(); drawProbe();
+    trRAF=requestAnimationFrame(loop);
+  };
+  trRAF=requestAnimationFrame(loop);
+}
+function stopTrain(){ trTraining=false; if(trRAF) cancelAnimationFrame(trRAF); document.getElementById('trGo').textContent='▶ Train'; if(trModel) NEURAL=trModel; }
+function updateTrStats(){
+  const last=trLossHist.length?trLossHist[trLossHist.length-1]:0;
+  document.getElementById('trStats').innerHTML=`
+    ${stat('Epoch',trEpoch)}
+    ${stat('Bits/byte',last?last.toFixed(2):'—')}
+    ${stat('Params',trModel?trModel.params.toLocaleString():'—')}
+    ${stat('Ctx',hp.ctx,'bytes')}`;
+}
+function drawLoss(){
+  const c=trCanvas, ctx=trCtxEl, W=c.width=c.clientWidth*devicePixelRatio, H=c.height=220*devicePixelRatio;
+  ctx.clearRect(0,0,W,H); const pad=34*devicePixelRatio;
+  ctx.strokeStyle='#25324a'; ctx.lineWidth=1;
+  ctx.strokeRect(pad,10*devicePixelRatio,W-pad-10*devicePixelRatio,H-pad-10*devicePixelRatio);
+  const maxL=8, minL=0;
+  ctx.fillStyle='#5a6981'; ctx.font=`${11*devicePixelRatio}px monospace`;
+  for(let g=0;g<=8;g+=2){ const y=10*devicePixelRatio+(H-pad-20*devicePixelRatio)*(1-g/maxL); ctx.fillText(g+'', 4*devicePixelRatio, y+4*devicePixelRatio); ctx.strokeStyle='rgba(37,50,74,.5)'; ctx.beginPath(); ctx.moveTo(pad,y); ctx.lineTo(W-10*devicePixelRatio,y); ctx.stroke(); }
+  if(trLossHist.length<2){ ctx.fillStyle='#5a6981'; ctx.fillText('press Train ▶', W/2-40*devicePixelRatio, H/2); return; }
+  const n=trLossHist.length, x0=pad, x1=W-10*devicePixelRatio, y0=10*devicePixelRatio, y1=H-pad-10*devicePixelRatio;
+  const grad=ctx.createLinearGradient(0,0,W,0); grad.addColorStop(0,'#54d3ff'); grad.addColorStop(1,'#c08bff');
+  ctx.strokeStyle=grad; ctx.lineWidth=2*devicePixelRatio; ctx.beginPath();
+  trLossHist.forEach((l,i)=>{ const x=x0+(x1-x0)*i/(n-1); const y=y0+(y1-y0)*(1-clamp(l/maxL,0,1)); i?ctx.lineTo(x,y):ctx.moveTo(x,y); });
+  ctx.stroke();
+  ctx.fillStyle='#8a99b5'; ctx.fillText('bits/byte over training steps', pad+8*devicePixelRatio, y1-6*devicePixelRatio);
+}
+function drawProbe(){
+  const el=document.getElementById('trProbe'); const bytes=toBytes(PROBE);
+  let ent;
+  if(trModel && trLossHist.length) ent=trModel.entropiesOver(bytes); else ent=new Float64Array(bytes.length).fill(8);
+  el.innerHTML=bytes.map((b,i)=>{ const hh=ent[i]; return `<div class="spark" title="${byteLabel(b)} H=${hh.toFixed(2)}" style="height:${clamp(hh/8*100,4,100)}%;background:${entColorFast(hh)}"></div>`; }).join('');
+  document.getElementById('trProbeStr').textContent='probe: "'+PROBE+'"';
+}
+document.getElementById('trCorpus').addEventListener('change',resetTrain);
+
+/* ============================================================
+   Module 04 — FLOP allocation
+   ============================================================ */
+const fEls=['fLen','fPs','fDg','fLg','fDl'];
+fEls.forEach(id=>document.getElementById(id).addEventListener('input',()=>{ syncFLabels(); renderFlop(); drawFrontier(); }));
+function syncFLabels(){
+  document.getElementById('fLenV').textContent=document.getElementById('fLen').value;
+  document.getElementById('fPsV').textContent=(+document.getElementById('fPs').value).toFixed(1);
+  document.getElementById('fDgV').textContent=document.getElementById('fDg').value;
+  document.getElementById('fLgV').textContent=document.getElementById('fLg').value;
+  document.getElementById('fDlV').textContent=document.getElementById('fDl').value;
+}
+// FLOPs per token for a transformer layer stack ~ 24 * L * d^2 (attn qkv+proj + mlp), ignoring seq-len attention term for clarity
+function transformerFlopsPerStep(d,L){ return 24*L*d*d; }
+function computeFlops(){
+  const B=+document.getElementById('fLen').value;
+  const ps=+document.getElementById('fPs').value;
+  const dg=+document.getElementById('fDg').value, Lg=+document.getElementById('fLg').value;
+  const dl=+document.getElementById('fDl').value, Ll=6; // local models fixed small depth
+  const nPatch=Math.ceil(B/ps);
+  const tokenD=dg, tokenL=Lg, tokenSteps=Math.ceil(B/4.2); // BPE ~4.2 bytes/token avg
+  const flopsByte=B*transformerFlopsPerStep(dg,Lg);
+  const flopsToken=tokenSteps*transformerFlopsPerStep(tokenD,tokenL);
+  const flopsBLT=B*transformerFlopsPerStep(dl,Ll)*2 /*enc+dec*/ + nPatch*transformerFlopsPerStep(dg,Lg);
+  return {B,ps,nPatch,flopsByte,flopsToken,flopsBLT,dg,Lg,dl};
+}
+function fmtF(x){ if(x>=1e12) return (x/1e12).toFixed(2)+'T'; if(x>=1e9) return (x/1e9).toFixed(2)+'G'; if(x>=1e6) return (x/1e6).toFixed(1)+'M'; return x.toFixed(0); }
+function renderFlop(){
+  const r=computeFlops();
+  document.getElementById('fStats').innerHTML=`
+    ${stat('Patches',r.nPatch.toLocaleString())}
+    ${stat('BLT FLOPs',fmtF(r.flopsBLT))}
+    ${stat('vs byte',(r.flopsByte/r.flopsBLT).toFixed(1),'× more')}
+    ${stat('vs token',(r.flopsBLT/r.flopsToken).toFixed(2),'× token')}`;
+  const rows=[
+    {name:'Byte transformer',n:r.flopsByte,cls:'r',note:'big model on every byte'},
+    {name:'Token transformer',n:r.flopsToken,cls:'y',note:'big model, frozen tokenizer'},
+    {name:'BLT',n:r.flopsBLT,cls:'g',note:'small on bytes + big on patches'},
+  ];
+  const mx=Math.max(...rows.map(x=>x.n));
+  document.getElementById('fTable').innerHTML=
+    `<tr><th>Architecture</th><th>FLOPs</th><th class="barcell"></th></tr>`+
+    rows.map(x=>`<tr><td><b>${x.name}</b><br><span style="color:var(--mut);font-size:11px">${x.note}</span></td><td><b>${fmtF(x.n)}</b></td><td class="barcell"><div class="hbar ${x.cls}" style="width:${x.n/mx*100}%"></div></td></tr>`).join('');
+  document.getElementById('fNote').innerHTML=`A pure byte transformer is <b>${(r.flopsByte/r.flopsBLT).toFixed(1)}×</b> more expensive than BLT here — it runs the full-size model on all ${r.B.toLocaleString()} bytes. BLT reserves the big transformer for just <b>${r.nPatch.toLocaleString()}</b> patches and uses cheap local models on the bytes. Increase <b>avg patch size</b> and watch BLT's cost fall — that freed budget is what you reinvest in a bigger global model.`;
+}
+function drawFrontier(){
+  const c=document.getElementById('fCanvas'); if(!c.clientWidth) return;
+  const ctx=c.getContext('2d'); const W=c.width=c.clientWidth*devicePixelRatio, H=c.height=240*devicePixelRatio;
+  ctx.clearRect(0,0,W,H); const pad=44*devicePixelRatio;
+  const B=+document.getElementById('fLen').value, dl=+document.getElementById('fDl').value;
+  const budget=computeFlops().flopsBLT; // hold current BLT budget
+  // for each patch size, solve for global d that keeps total FLOPs = budget (Lg fixed)
+  const Lg=+document.getElementById('fLg').value;
+  const pts=[];
+  for(let ps=1.5;ps<=12;ps+=0.25){
+    const nPatch=Math.ceil(B/ps);
+    const localCost=B*transformerFlopsPerStep(dl,6)*2;
+    const remain=budget-localCost;
+    if(remain<=0){ pts.push([ps,0]); continue; }
+    // remain = nPatch * 24 * Lg * d^2  => d = sqrt(remain/(nPatch*24*Lg))
+    const d=Math.sqrt(remain/(nPatch*24*Lg));
+    pts.push([ps,d]);
+  }
+  const maxD=Math.max(...pts.map(p=>p[1]),1);
+  // axes
+  ctx.strokeStyle='#25324a'; ctx.lineWidth=1; ctx.strokeRect(pad,10*devicePixelRatio,W-pad-12*devicePixelRatio,H-pad-6*devicePixelRatio);
+  ctx.fillStyle='#5a6981'; ctx.font=`${11*devicePixelRatio}px monospace`;
+  ctx.fillText('affordable global d', 6*devicePixelRatio, 20*devicePixelRatio);
+  ctx.fillText('avg patch size (bytes) →', W-170*devicePixelRatio, H-10*devicePixelRatio);
+  const x0=pad,x1=W-12*devicePixelRatio,y0=16*devicePixelRatio,y1=H-pad;
+  // grid + y labels
+  for(let g=0;g<=4;g++){ const d=maxD*g/4; const y=y1-(y1-y0)*g/4; ctx.strokeStyle='rgba(37,50,74,.5)'; ctx.beginPath(); ctx.moveTo(x0,y); ctx.lineTo(x1,y); ctx.stroke(); ctx.fillStyle='#5a6981'; ctx.fillText(Math.round(d)+'', 6*devicePixelRatio, y-3*devicePixelRatio); }
+  const grad=ctx.createLinearGradient(x0,0,x1,0); grad.addColorStop(0,'#54d3ff'); grad.addColorStop(1,'#c08bff');
+  ctx.strokeStyle=grad; ctx.lineWidth=2.5*devicePixelRatio; ctx.beginPath();
+  pts.forEach((p,i)=>{ const x=x0+(x1-x0)*(p[0]-1.5)/(12-1.5); const y=y1-(y1-y0)*clamp(p[1]/maxD,0,1); i?ctx.lineTo(x,y):ctx.moveTo(x,y); });
+  ctx.stroke();
+  // marker at current ps
+  const curPs=+document.getElementById('fPs').value;
+  const cx=x0+(x1-x0)*(curPs-1.5)/(12-1.5);
+  const cd=pts.find(p=>p[0]>=curPs)||pts[pts.length-1];
+  const cy=y1-(y1-y0)*clamp(cd[1]/maxD,0,1);
+  ctx.fillStyle='#43e7a3'; ctx.beginPath(); ctx.arc(cx,cy,5*devicePixelRatio,0,7); ctx.fill();
+  ctx.fillStyle='#e9eefb'; ctx.fillText('you are here', cx-30*devicePixelRatio, cy-10*devicePixelRatio);
+}
+
+/* ============================================================
+   Module 05 — Robustness
+   ============================================================ */
+const rbEls=['rbInput','rbCase','rbLeet','rbHomo'];
+rbEls.forEach(id=>document.getElementById(id).addEventListener('input',()=>{ syncRbLabels(); renderRobust(); }));
+document.getElementById('rbReroll').addEventListener('click',()=>{ rbSeed=(rbSeed*7+13)>>>0; renderRobust(); });
+let rbSeed=42;
+function syncRbLabels(){ document.getElementById('rbCaseV').textContent=document.getElementById('rbCase').value; document.getElementById('rbLeetV').textContent=document.getElementById('rbLeet').value; document.getElementById('rbHomoV').textContent=document.getElementById('rbHomo').value; }
+const LEET={a:'4',e:'3',i:'1',o:'0',s:'5',t:'7',l:'1',b:'8'};
+const HOMO={a:'а',e:'е',o:'о',c:'с',p:'р',x:'х',y:'у'}; // cyrillic look-alikes
+function mulberry(seed){ return function(){ seed|=0; seed=seed+0x6D2B79F5|0; let t=Math.imul(seed^seed>>>15,1|seed); t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; }; }
+function noise(text){
+  const rnd=mulberry(rbSeed);
+  const cP=+document.getElementById('rbCase').value/100, lP=+document.getElementById('rbLeet').value/100, hP=+document.getElementById('rbHomo').value/100;
+  let out='';
+  for(const ch of text){
+    const low=ch.toLowerCase();
+    let c=ch;
+    if(HOMO[low] && rnd()<hP){ c=HOMO[low]; }
+    else if(LEET[low] && rnd()<lP){ c=LEET[low]; }
+    else if(/[a-z]/i.test(ch) && rnd()<cP){ c= ch===ch.toLowerCase()?ch.toUpperCase():ch.toLowerCase(); }
+    out+=c;
+  }
+  return out;
+}
+function renderRobust(){
+  const clean=document.getElementById('rbInput').value;
+  const noised=noise(clean);
+  document.getElementById('rbNoised').textContent=noised;
+  const byteClean=toBytes(clean).length, byteNoisy=toBytes(noised).length;
+  const bpeClean=encodeBPE(clean,BPE_MODEL), bpeNoisy=encodeBPE(noised,BPE_MODEL);
+  const ratioClean=byteClean/Math.max(bpeClean,1), ratioNoisy=byteNoisy/Math.max(bpeNoisy,1);
+  // worst-fragmenting word: largest jump in BPE tokens/word from clean->noised
+  const cw=clean.split(/\s+/).filter(Boolean), nw=noised.split(/\s+/).filter(Boolean);
+  let worst={word:'',c:0,n:0,factor:1};
+  for(let i=0;i<Math.min(cw.length,nw.length);i++){
+    const c=encodeBPE(cw[i],BPE_MODEL), n=encodeBPE(nw[i],BPE_MODEL);
+    const f=n/Math.max(c,1);
+    if(f>worst.factor || (f===worst.factor && n>worst.n)) worst={word:nw[i],c,n,factor:f};
+  }
+  // compression ratio bars (bytes per unit; taller = better compression)
+  const rows=[
+    {name:'BPE · clean text',v:ratioClean,label:ratioClean.toFixed(2)+'×',cls:'g'},
+    {name:'BPE · noised text',v:ratioNoisy,label:ratioNoisy.toFixed(2)+'×',cls:'r'},
+    {name:'Raw bytes (either)',v:1,label:'1.00×',cls:'y'},
+  ];
+  const mx=Math.max(...rows.map(r=>r.v));
+  document.getElementById('rbTable').innerHTML=
+    `<tr><th>Representation</th><th>Compression</th><th class="barcell"></th></tr>`+
+    rows.map(r=>`<tr><td><b>${r.name}</b></td><td><b>${r.label}</b></td><td class="barcell"><div class="hbar ${r.cls}" style="width:${r.v/mx*100}%"></div></td></tr>`).join('');
+  const collapse=(1-ratioNoisy/ratioClean)*100;
+  document.getElementById('rbStats').innerHTML=`
+    ${stat('Compression lost',collapse>0?collapse.toFixed(0)+'%':'0%')}
+    ${stat('Worst word ×',worst.factor.toFixed(1),'frag')}
+    ${stat('Byte failures',0,'always valid')}`;
+  const worstTxt=worst.factor>1 ? `“${worst.word}” alone exploded from <b>${worst.c}</b> to <b>${worst.n}</b> BPE tokens (${worst.factor.toFixed(1)}×).` : `No single word fragmented yet — raise the noise sliders.`;
+  document.getElementById('rbNote').innerHTML=`Noise dragged BPE's compression from <b>${ratioClean.toFixed(2)}×</b> down to <b>${ratioNoisy.toFixed(2)}×</b> — it lost <b>${collapse>0?collapse.toFixed(0):0}%</b> of its advantage and is sliding toward the raw-byte floor of 1.0×, i.e. the tokenizer has nearly stopped helping. ${worstTxt} A byte model, by contrast, has <b>zero</b> representation failures no matter what you type — every byte is valid, so there are no fallback splinters and no glitch tokens.`;
+}
+
+/* ============================================================
+   Module 06 — Architecture diagram
+   ============================================================ */
+function drawArch(){
+  const svg=document.getElementById('archSvg');
+  if(svg.dataset.drawn) return; svg.dataset.drawn='1';
+  const NS='http://www.w3.org/2000/svg';
+  const el=(t,a)=>{ const n=document.createElementNS(NS,t); for(const k in a) n.setAttribute(k,a[k]); return n; };
+  const txt=(x,y,s,o={})=>{ const n=el('text',{x,y,'font-size':o.size||12,fill:o.fill||'#e9eefb','text-anchor':o.anchor||'start','font-weight':o.w||400}); n.textContent=s; return n; };
+  const box=(x,y,w,h,fill,stroke)=>el('rect',{x,y,width:w,height:h,rx:10,fill,stroke:stroke||'#25324a','stroke-width':1.5});
+  const arrow=(x1,y1,x2,y2,c)=>el('line',{x1,y1,x2,y2,stroke:c||'#54d3ff','stroke-width':2,'marker-end':'url(#ah)'});
+  const defs=el('defs',{}); const mk=el('marker',{id:'ah',markerWidth:8,markerHeight:8,refX:6,refY:3,orient:'auto'}); mk.appendChild(el('path',{d:'M0,0 L6,3 L0,6 Z',fill:'#54d3ff'})); defs.appendChild(mk); svg.appendChild(defs);
+
+  // byte row
+  const bytesArr='Predictable→'.split('');
+  svg.appendChild(txt(20,30,'raw bytes',{fill:'#8a99b5',size:11}));
+  const demo=['P','r','e','d','i','c','t',' ','x','9','!'];
+  demo.forEach((ch,i)=>{ const x=20+i*30; svg.appendChild(box(x,40,26,26,'#121826')); svg.appendChild(txt(x+13,58,ch,{anchor:'middle',fill:'#c08bff',size:13})); });
+
+  // entropy model callout
+  svg.appendChild(box(360,34,190,40,'#0f131b','#c08bff'));
+  svg.appendChild(txt(455,52,'entropy model',{anchor:'middle',fill:'#c08bff',size:11,w:600}));
+  svg.appendChild(txt(455,66,'scores next-byte surprise',{anchor:'middle',fill:'#8a99b5',size:10}));
+  svg.appendChild(arrow(300,53,358,53,'#c08bff'));
+  svg.appendChild(txt(760,58,'patch boundaries',{anchor:'end',fill:'#8a99b5',size:11}));
+  svg.appendChild(arrow(552,54,660,54,'#c08bff'));
+
+  // (1) local encoder
+  svg.appendChild(box(60,110,240,70,'#12182688','#54d3ff'));
+  svg.appendChild(txt(180,138,'① Local byte encoder',{anchor:'middle',fill:'#54d3ff',size:13,w:600}));
+  svg.appendChild(txt(180,158,'+ hash n-gram embeds · cross-attn pool',{anchor:'middle',fill:'#8a99b5',size:10}));
+  svg.appendChild(txt(180,172,'small · runs on every byte',{anchor:'middle',fill:'#5a6981',size:10}));
+
+  // patch vectors
+  svg.appendChild(txt(480,110,'patch vectors (short sequence)',{anchor:'middle',fill:'#8a99b5',size:11}));
+  for(let i=0;i<5;i++){ const x=400+i*36; svg.appendChild(box(x,125,28,44,'#19212f','#43e7a3')); }
+  svg.appendChild(arrow(300,150,398,150));
+
+  // (2) latent transformer
+  svg.appendChild(box(60,225,760,90,'#0f131b','#43e7a3'));
+  svg.appendChild(txt(440,258,'② Latent Transformer  —  the big model',{anchor:'middle',fill:'#43e7a3',size:15,w:600}));
+  svg.appendChild(txt(440,282,'standard autoregressive transformer over patches · ~4.5× fewer steps than bytes',{anchor:'middle',fill:'#8a99b5',size:11}));
+  svg.appendChild(txt(440,300,'this is where almost all the parameters and FLOPs live',{anchor:'middle',fill:'#5a6981',size:10}));
+  svg.appendChild(arrow(440,175,440,223,'#43e7a3'));
+
+  // (3) local decoder
+  svg.appendChild(box(300,360,240,70,'#12182688','#54d3ff'));
+  svg.appendChild(txt(420,388,'③ Local byte decoder',{anchor:'middle',fill:'#54d3ff',size:13,w:600}));
+  svg.appendChild(txt(420,408,'cross-attn → unrolls patch back to bytes',{anchor:'middle',fill:'#8a99b5',size:10}));
+  svg.appendChild(txt(420,422,'small · fast',{anchor:'middle',fill:'#5a6981',size:10}));
+  svg.appendChild(arrow(440,315,440,358,'#54d3ff'));
+
+  // output bytes
+  svg.appendChild(txt(420,452,'→ next bytes',{anchor:'middle',fill:'#c08bff',size:12}));
+}
+
+/* ============================================================
+   init
+   ============================================================ */
+renderPatch();
+renderSeg();
+resetTrain();
+syncFLabels(); renderFlop();
+syncRbLabels(); renderRobust();
+window.addEventListener('resize',()=>{ if(document.getElementById('p-train').classList.contains('active')) drawLoss(); if(document.getElementById('p-flop').classList.contains('active')) drawFrontier(); });
+</script>
+</body>
+</html>
