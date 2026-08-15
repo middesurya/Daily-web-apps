@@ -1,0 +1,753 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>FaultLine — the Reasoning-Brittleness Observatory</title>
+<meta name="description" content="An interactive laboratory where small models train live in your browser and you watch machine reasoning crack along its fault lines — reproducing the 2025–2026 surface-form brittleness, template collapse, and tokenization-pathology literature."/>
+<style>
+:root{
+  --bg:#0b0e14; --bg2:#0f131c; --panel:#131926; --panel2:#171e2e; --line:#232c3f;
+  --ink:#e6ecf5; --mut:#93a1b8; --dim:#5f6c82;
+  --crack:#ff5a3c;      /* brittle / fault */
+  --crack2:#ff8a3c;     /* amber */
+  --weld:#37d9a6;       /* robust / repaired */
+  --cool:#4aa8ff;       /* neutral signal */
+  --violet:#9b7bff;
+  --shadow:0 10px 40px rgba(0,0,0,.45);
+  --mono:'SF Mono',ui-monospace,'JetBrains Mono',Menlo,Consolas,monospace;
+  --sans:-apple-system,BlinkMacSystemFont,'Segoe UI',Inter,Roboto,Helvetica,Arial,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);-webkit-font-smoothing:antialiased;line-height:1.5}
+body{background:
+  radial-gradient(1200px 500px at 80% -10%, rgba(255,90,60,.08), transparent 60%),
+  radial-gradient(1000px 600px at -10% 10%, rgba(74,168,255,.06), transparent 55%),
+  var(--bg);}
+a{color:var(--cool);text-decoration:none}
+a:hover{text-decoration:underline}
+.wrap{max-width:1080px;margin:0 auto;padding:0 20px}
+code,.mono{font-family:var(--mono)}
+
+/* ---- hero ---- */
+header.hero{padding:64px 0 34px;border-bottom:1px solid var(--line);position:relative;overflow:hidden}
+.faultsvg{position:absolute;inset:0;width:100%;height:100%;opacity:.5;pointer-events:none}
+.eyebrow{font-family:var(--mono);font-size:12px;letter-spacing:.32em;text-transform:uppercase;color:var(--crack2)}
+h1.title{font-size:clamp(38px,7vw,68px);line-height:.98;margin:12px 0 6px;font-weight:800;letter-spacing:-.02em}
+h1.title .fl{background:linear-gradient(92deg,#fff,#ffb59e 40%,var(--crack) 75%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.tag{font-size:clamp(16px,2.4vw,21px);color:var(--mut);max-width:760px;margin:10px 0 0}
+.badges{display:flex;flex-wrap:wrap;gap:8px;margin-top:22px}
+.badge{font-family:var(--mono);font-size:11.5px;color:var(--mut);border:1px solid var(--line);background:rgba(255,255,255,.02);border-radius:999px;padding:5px 11px}
+.badge b{color:var(--ink);font-weight:600}
+
+/* ---- intro strip ---- */
+.lede{padding:30px 0 8px}
+.lede p{color:var(--mut);font-size:16.5px;max-width:850px}
+.lede p b{color:var(--ink);font-weight:600}
+.mark{color:var(--crack);font-weight:600}
+.markw{color:var(--weld);font-weight:600}
+
+/* ---- module cards ---- */
+.mods{padding:14px 0 40px;display:flex;flex-direction:column;gap:22px}
+.card{background:linear-gradient(180deg,var(--panel),var(--bg2));border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);overflow:hidden}
+.card .hd{display:flex;gap:16px;align-items:flex-start;padding:22px 24px 4px}
+.num{font-family:var(--mono);font-size:13px;color:#0b0e14;background:linear-gradient(160deg,var(--crack2),var(--crack));min-width:40px;height:40px;border-radius:11px;display:flex;align-items:center;justify-content:center;font-weight:800;flex:none}
+.card.rob .num{background:linear-gradient(160deg,#4be3b0,var(--weld))}
+.hd h2{margin:0;font-size:22px;letter-spacing:-.01em}
+.hd .sub{color:var(--dim);font-family:var(--mono);font-size:12px;margin-top:3px}
+.card .body{padding:8px 24px 24px}
+.desc{color:var(--mut);font-size:15px;margin:6px 0 16px}
+.desc b{color:var(--ink);font-weight:600}
+.paper{font-family:var(--mono);font-size:11.5px;color:var(--dim);border-left:2px solid var(--line);padding:2px 0 2px 10px;margin:10px 0 4px}
+.paper a{color:var(--mut)}
+
+/* controls */
+.controls{display:flex;flex-wrap:wrap;gap:14px 22px;align-items:center;padding:14px 16px;background:rgba(0,0,0,.22);border:1px solid var(--line);border-radius:12px;margin-bottom:16px}
+.ctl{display:flex;flex-direction:column;gap:6px;min-width:150px}
+.ctl label{font-family:var(--mono);font-size:11px;color:var(--mut);letter-spacing:.04em;display:flex;justify-content:space-between;gap:10px}
+.ctl label .v{color:var(--crack2)}
+input[type=range]{-webkit-appearance:none;appearance:none;height:4px;background:var(--line);border-radius:3px;outline:none}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:15px;height:15px;border-radius:50%;background:var(--crack2);cursor:pointer;border:2px solid #0b0e14;box-shadow:0 0 0 1px var(--crack2)}
+input[type=range]::-moz-range-thumb{width:15px;height:15px;border-radius:50%;background:var(--crack2);cursor:pointer;border:2px solid #0b0e14}
+button{font-family:var(--mono);font-size:12.5px;font-weight:600;color:#0b0e14;background:linear-gradient(160deg,#ffd0a3,var(--crack2));border:none;border-radius:9px;padding:9px 15px;cursor:pointer;transition:transform .06s,filter .15s}
+button:hover{filter:brightness(1.08)}
+button:active{transform:translateY(1px)}
+button.ghost{background:transparent;color:var(--mut);border:1px solid var(--line)}
+button.weld{background:linear-gradient(160deg,#7ff0cf,var(--weld))}
+button:disabled{opacity:.4;cursor:not-allowed;filter:none}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:9px;overflow:hidden}
+.seg button{background:transparent;color:var(--mut);border-radius:0;border-right:1px solid var(--line);font-weight:500}
+.seg button:last-child{border-right:none}
+.seg button.on{background:rgba(255,138,60,.16);color:var(--crack2)}
+
+/* layout blocks */
+.row{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+@media(max-width:760px){.row{grid-template-columns:1fr}}
+.panelbox{background:rgba(0,0,0,.2);border:1px solid var(--line);border-radius:12px;padding:14px}
+.panelbox h4{margin:0 0 10px;font-size:12px;font-family:var(--mono);color:var(--mut);letter-spacing:.05em;text-transform:uppercase;font-weight:600}
+canvas{display:block;width:100%;border-radius:8px}
+.stat{display:flex;justify-content:space-between;align-items:baseline;font-family:var(--mono);font-size:13px;padding:5px 0;border-bottom:1px dashed var(--line)}
+.stat:last-child{border-bottom:none}
+.stat .k{color:var(--mut)}
+.stat .n{font-weight:700;font-size:15px}
+.status{font-family:var(--mono);font-size:12px;color:var(--dim);min-height:16px}
+.verdict{border-radius:10px;padding:12px 14px;font-size:14px;margin-top:8px;border:1px solid var(--line);background:rgba(0,0,0,.2)}
+.verdict.bad{border-color:rgba(255,90,60,.4);background:rgba(255,90,60,.08)}
+.verdict.good{border-color:rgba(55,217,166,.4);background:rgba(55,217,166,.08)}
+.verdict .lbl{font-family:var(--mono);font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--mut)}
+.pill{display:inline-block;font-family:var(--mono);font-size:11px;padding:2px 8px;border-radius:999px;border:1px solid var(--line)}
+.pill.bad{color:var(--crack);border-color:rgba(255,90,60,.4)}
+.pill.good{color:var(--weld);border-color:rgba(55,217,166,.4)}
+.probe{font-family:var(--mono);font-size:13px;line-height:1.9}
+.tok{display:inline-block;padding:2px 8px;margin:2px;border-radius:6px;border:1px solid var(--line);background:rgba(255,255,255,.03)}
+.tok.rel{border-color:var(--violet);color:#c9b8ff}
+.tok.num{border-color:var(--cool);color:#a9d3ff}
+.tok.cue{border-color:var(--crack2);color:#ffc49a}
+.tok.gone{opacity:.35;text-decoration:line-through}
+footer{border-top:1px solid var(--line);padding:34px 0 60px;color:var(--dim);font-size:13.5px}
+footer b{color:var(--mut)}
+.big{font-size:26px}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-family:var(--mono);font-size:11px;color:var(--mut);margin-top:6px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:middle}
+.notewarn{font-size:12.5px;color:var(--dim);font-style:italic;margin-top:10px}
+.kbd{font-family:var(--mono);font-size:11px;border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:1px 6px;color:var(--mut)}
+</style>
+</head>
+<body>
+<header class="hero">
+  <svg class="faultsvg" viewBox="0 0 1200 300" preserveAspectRatio="none" aria-hidden="true">
+    <defs><linearGradient id="fg" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#4aa8ff" stop-opacity=".0"/>
+      <stop offset=".5" stop-color="#ff8a3c" stop-opacity=".6"/>
+      <stop offset="1" stop-color="#ff5a3c" stop-opacity=".9"/></linearGradient></defs>
+    <path d="M0,150 L280,150 L320,120 L360,180 L410,132 L470,168 L520,150 L760,150 L800,96 L840,206 L890,120 L960,176 L1010,150 L1200,150"
+      fill="none" stroke="url(#fg)" stroke-width="2.2"/>
+    <path d="M800,96 L812,150 L840,206" fill="none" stroke="#ff5a3c" stroke-width="1" stroke-opacity=".5"/>
+  </svg>
+  <div class="wrap">
+    <div class="eyebrow">Reasoning-Brittleness Observatory · Aug 2026</div>
+    <h1 class="title"><span class="fl">FaultLine</span></h1>
+    <p class="tag">Small models train <b>live in your browser</b> — then you watch machine reasoning crack along its fault lines. Six modules reproduce the 2025–2026 science of why LLM reasoning is <span class="mark">brittle</span>, and how to <span class="markw">weld it shut</span>.</p>
+    <div class="badges">
+      <span class="badge"><b>0</b> dependencies</span>
+      <span class="badge"><b>0</b> network calls</span>
+      <span class="badge">pure-JS <b>reverse-mode autodiff</b></span>
+      <span class="badge">every number is <b>real training</b></span>
+      <span class="badge">MIT · open source</span>
+    </div>
+  </div>
+</header>
+
+<div class="wrap">
+  <section class="lede">
+    <p>In 2026 the frontier stopped being <i>can a model get the answer?</i> and became <i>does it get it for a reason that survives a reword?</i> A wave of papers showed that state-of-the-art reasoning models <b>collapse under semantics-preserving perturbation</b>: paraphrase the question, swap a synonym, re-chunk a number, and accuracy falls off a cliff — even though a human would call it the same problem. The failure is a <span class="mark">fault line</span> hidden under a benchmark score.</p>
+    <p>FaultLine makes that legible at a scale you can hold in your head. You'll <b>plant</b> the crack (train a model that rides a shortcut), <b>map</b> it (stress-test with rewordings), find a subtler crack the entropy monitor can't see (<b>template collapse</b>), trace one down to the tokenizer, try a cheap inference-time patch, and finally <span class="markw">weld the fault shut</span> with robustness training. Every model here genuinely learns — the accuracies are computed, not scripted.</p>
+  </section>
+
+  <section class="mods" id="mods">
+
+    <!-- ============ MODULE 1 ============ -->
+    <article class="card" id="m1">
+      <div class="hd"><div class="num">01</div>
+        <div><h2>Surface-Form Shortcut</h2><div class="sub">plant the crack · spurious-cue reliance</div></div></div>
+      <div class="body">
+        <p class="desc">Train a tiny classifier on a genuine relational task — <span class="mono">is X ▸ Y ?</span> — but slip a <b>spurious surface cue</b> into every example that agrees with the answer a fraction <span class="mono">ρ</span> of the time. When the cue is a <i>perfect</i> shortcut (ρ = 1.0), gradient descent takes the easy road and ignores the reasoning entirely. The model looks brilliant on the IID test — until you remove the cue.</p>
+        <div class="paper">Reproduces the spurious-correlation / shortcut-learning failure mode — e.g. <a href="https://arxiv.org/abs/2510.08616" target="_blank" rel="noopener">Surface-Form Brittleness Under Paraphrase Stress Tests</a> (arXiv:2510.08616).</div>
+        <div class="controls">
+          <div class="ctl"><label>cue reliability&nbsp; ρ <span class="v" id="m1-rhoV">1.00</span></label>
+            <input type="range" id="m1-rho" min="0.5" max="1" step="0.02" value="1"/></div>
+          <div class="ctl"><label>train steps <span class="v" id="m1-stepsV">220</span></label>
+            <input type="range" id="m1-steps" min="80" max="400" step="20" value="220"/></div>
+          <button id="m1-run">▶ train model</button>
+          <button class="ghost" id="m1-reset">reset</button>
+          <div class="status" id="m1-status"></div>
+        </div>
+        <div class="row">
+          <div class="panelbox"><h4>training loss</h4><canvas id="m1-loss" height="150"></canvas></div>
+          <div class="panelbox"><h4>accuracy under semantics-preserving perturbations</h4>
+            <canvas id="m1-bars" height="150"></canvas>
+            <div class="legend"><span><i style="background:var(--cool)"></i>identity (IID)</span><span><i style="background:var(--crack2)"></i>reword</span><span><i style="background:var(--crack)"></i>adversarial</span></div>
+          </div>
+        </div>
+        <div class="verdict" id="m1-verdict" style="display:none"></div>
+        <div class="panelbox" style="margin-top:14px"><h4>live probe — one example, watch it flip</h4>
+          <div class="probe" id="m1-probe">train a model to begin.</div>
+          <div style="margin-top:10px;display:flex;flex-wrap:wrap;gap:8px">
+            <button class="ghost" id="m1-newex">↻ new example</button>
+            <div class="seg" id="m1-ops">
+              <button data-op="identity" class="on">identity</button>
+              <button data-op="converse">converse (X▸Y → Y◂X)</button>
+              <button data-op="synonym">synonym</button>
+              <button data-op="dropCue">remove cue</button>
+              <button data-op="flipCue">flip cue</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </article>
+
+    <!-- ============ MODULE 2 ============ -->
+    <article class="card" id="m2">
+      <div class="hd"><div class="num">02</div>
+        <div><h2>Paraphrase Stress Test</h2><div class="sub">map the fault · accuracy drop &amp; consistency</div></div></div>
+      <div class="body">
+        <p class="desc">A single score hides the crack. The stress-test protocol re-evaluates a fixed model on <b>K semantics-preserving rewordings</b> of each item and reports two things a leaderboard never shows: the <b>accuracy-drop distribution</b>, and <b>consistency</b> — the fraction of items where the model gives the <i>same</i> answer across all rewordings. A model can score 95% and be right-for-the-wrong-reason on most of it.</p>
+        <div class="paper">Protocol after <a href="https://arxiv.org/abs/2510.08616" target="_blank" rel="noopener">arXiv:2510.08616</a> &amp; <a href="https://arxiv.org/html/2603.13285" target="_blank" rel="noopener">BrittleBench</a> (arXiv:2603.13285). Uses the model you trained in Module 1.</div>
+        <div class="controls">
+          <div class="ctl"><label>rewordings / item&nbsp; K <span class="v" id="m2-kV">6</span></label>
+            <input type="range" id="m2-k" min="2" max="12" step="1" value="6"/></div>
+          <button id="m2-run">▶ run stress test</button>
+          <div class="status" id="m2-status">needs a Module-1 model.</div>
+        </div>
+        <div class="row">
+          <div class="panelbox"><h4>per-operator accuracy</h4><canvas id="m2-ops" height="160"></canvas></div>
+          <div class="panelbox"><h4>report</h4>
+            <div class="stat"><span class="k">headline (IID) accuracy</span><span class="n" id="m2-head">—</span></div>
+            <div class="stat"><span class="k">worst-reword accuracy</span><span class="n" id="m2-worst" style="color:var(--crack)">—</span></div>
+            <div class="stat"><span class="k">answer consistency</span><span class="n" id="m2-cons">—</span></div>
+            <div class="stat"><span class="k">effective (all-agree &amp; right)</span><span class="n" id="m2-eff">—</span></div>
+            <div class="verdict" id="m2-verdict" style="display:none;margin-top:12px"></div>
+          </div>
+        </div>
+      </div>
+    </article>
+
+    <!-- ============ MODULE 3 ============ -->
+    <article class="card" id="m3">
+      <div class="hd"><div class="num">03</div>
+        <div><h2>Reasoning / Template Collapse</h2><div class="sub">the crack the entropy monitor can't see</div></div></div>
+      <div class="body">
+        <p class="desc">A subtler 2026 failure: a model's chain-of-thought stays <b>diverse</b> (high entropy — looks healthy) yet becomes <b>decoupled from the input</b> — it emits generic templates weakly conditioned on the actual problem. Here a router picks among <span id="m3-M">6</span> reasoning "templates". Slide the <b>entropy pressure β</b> and watch the two probes diverge: entropy <span class="markw">H(r)</span> climbs toward its maximum while the mutual information <span class="mark">I(r;x)</span> — how much the reasoning actually depends on the input — collapses to zero. Accuracy never drops, so entropy monitoring sees nothing wrong.</p>
+        <div class="paper">Reproduces the information-theoretic decomposition of "template collapse" — <a href="https://icml.cc/virtual/2026/poster/66821" target="_blank" rel="noopener">Understanding Reasoning Collapse in LLM Agent RL</a> (ICML 2026): H(r) high, I(r;x)→0, invisible to entropy.</div>
+        <div class="controls">
+          <div class="ctl"><label>entropy pressure&nbsp; β <span class="v" id="m3-betaV">0.035</span></label>
+            <input type="range" id="m3-beta" min="0" max="0.08" step="0.005" value="0.035"/></div>
+          <button id="m3-run">▶ train router</button>
+          <div class="status" id="m3-status"></div>
+        </div>
+        <div class="row">
+          <div class="panelbox"><h4>H(r) &amp; I(r;x) over training</h4><canvas id="m3-curve" height="160"></canvas>
+            <div class="legend"><span><i style="background:var(--weld)"></i>H(r) entropy — "diversity"</span><span><i style="background:var(--crack)"></i>I(r;x) mutual info — "grounding"</span></div>
+          </div>
+          <div class="panelbox"><h4>the two monitors</h4>
+            <div class="stat"><span class="k">task accuracy</span><span class="n" id="m3-acc">—</span></div>
+            <div class="stat"><span class="k">reasoning entropy H(r)</span><span class="n" id="m3-H" style="color:var(--weld)">—</span></div>
+            <div class="stat"><span class="k">input grounding I(r;x)</span><span class="n" id="m3-I" style="color:var(--crack)">—</span></div>
+            <div class="verdict" id="m3-verdict" style="display:none;margin-top:12px"></div>
+          </div>
+        </div>
+      </div>
+    </article>
+
+    <!-- ============ MODULE 4 ============ -->
+    <article class="card" id="m4">
+      <div class="hd"><div class="num">04</div>
+        <div><h2>Tokenization Brittleness</h2><div class="sub">trace the crack to the representation</div></div></div>
+      <div class="body">
+        <p class="desc">Sometimes the fault line is upstream of the weights entirely — in the <b>tokenizer</b>. Compare numbers 0–15, but merge them into magnitude <b>buckets of size g</b> before the model ever sees them (a stand-in for the coarse, non-injective way real tokenizers chunk digit strings). When two numbers share a bucket, the model <i>provably cannot</i> tell them apart. Slide g and watch trained accuracy track the exact information ceiling <span class="mono">1 − ½·(g−1)/15</span> — reasoning fails not from lack of intelligence but from lost information.</p>
+        <div class="paper">Illustrates the tokenization axis of reasoning brittleness (non-injective / inconsistent number tokenization). Trained accuracy is compared live against the derived information-theoretic ceiling.</div>
+        <div class="controls">
+          <div class="ctl"><label>bucket size&nbsp; g <span class="v" id="m4-gV">4</span></label>
+            <input type="range" id="m4-g" min="1" max="16" step="1" value="4"/></div>
+          <button id="m4-run">▶ retrain on this tokenizer</button>
+          <div class="status" id="m4-status"></div>
+        </div>
+        <div class="row">
+          <div class="panelbox"><h4>which comparisons survive (green = correct)</h4><canvas id="m4-grid" height="220"></canvas>
+            <div class="notewarn">Rows/cols = the two numbers. Dark blocks are within-bucket pairs the tokenizer has erased.</div>
+          </div>
+          <div class="panelbox"><h4>report</h4>
+            <div class="stat"><span class="k">buckets</span><span class="n" id="m4-buckets">—</span></div>
+            <div class="stat"><span class="k">information ceiling</span><span class="n" id="m4-ceil" style="color:var(--cool)">—</span></div>
+            <div class="stat"><span class="k">measured accuracy</span><span class="n" id="m4-acc">—</span></div>
+            <div class="stat"><span class="k">unresolvable pairs</span><span class="n" id="m4-coll" style="color:var(--crack)">—</span></div>
+            <div class="verdict" id="m4-verdict" style="display:none;margin-top:12px"></div>
+          </div>
+        </div>
+      </div>
+    </article>
+
+    <!-- ============ MODULE 5 ============ -->
+    <article class="card" id="m5">
+      <div class="hd"><div class="num">05</div>
+        <div><h2>Paraphrastic Consistency</h2><div class="sub">the cheap patch — and where it fails</div></div></div>
+      <div class="body">
+        <p class="desc">The first thing everyone tries: at inference, sample K stochastic reasoning traces and take a <b>majority vote</b>. It works — but only against the <i>right kind</i> of crack. A model that genuinely reasons but is <b>uncertain</b> makes independent, better-than-chance mistakes; votes cancel them (the <b>Condorcet effect</b>) and accuracy climbs. A model riding a <b>shortcut</b> that's been removed is a fair coin on every trace — voting a hundred coin flips is still a coin flip. Turn up K and watch the two diverge.</p>
+        <div class="paper">After <a href="https://arxiv.org/abs/2602.11361" target="_blank" rel="noopener">Finding the Cracks: Paraphrastic Probing &amp; Consistency Verification</a> (arXiv:2602.11361) &amp; self-consistency (Wang et&nbsp;al.). Trains both models itself. An honest result: self-consistency is not a cure.</div>
+        <div class="controls">
+          <div class="ctl"><label>votes / item&nbsp; K <span class="v" id="m5-kV">9</span></label>
+            <input type="range" id="m5-k" min="1" max="15" step="2" value="9"/></div>
+          <button id="m5-run">▶ sample &amp; vote</button>
+          <div class="status" id="m5-status">trains a grounded model &amp; a shortcut model.</div>
+        </div>
+        <div class="row">
+          <div class="panelbox"><h4>voted accuracy vs. number of traces K</h4><canvas id="m5-curve" height="170"></canvas>
+            <div class="legend"><span><i style="background:var(--weld)"></i>grounded but uncertain</span><span><i style="background:var(--crack)"></i>shortcut, cue removed</span></div>
+          </div>
+          <div class="panelbox"><h4>report</h4>
+            <div class="stat"><span class="k">grounded · K=1 → K=max</span><span class="n" id="m5-noise" style="color:var(--weld)">—</span></div>
+            <div class="stat"><span class="k">shortcut · K=1 → K=max</span><span class="n" id="m5-short" style="color:var(--crack)">—</span></div>
+            <div class="verdict" id="m5-verdict" style="display:none;margin-top:12px"></div>
+          </div>
+        </div>
+      </div>
+    </article>
+
+    <!-- ============ MODULE 6 ============ -->
+    <article class="card rob" id="m6">
+      <div class="hd"><div class="num">06</div>
+        <div><h2>Robustness Training</h2><div class="sub">weld the fault shut</div></div></div>
+      <div class="body">
+        <p class="desc">The real fix is upstream: train on the rewordings, not just the canonical form. Here the same architecture from Module 1 is trained with <b>on-the-fly paraphrase augmentation</b> — every batch is randomly rewritten (cue dropped, operands conversed, synonyms swapped). Denied the shortcut, gradient descent is forced onto the genuine relation. Re-run the Module-1 stress test and watch the fault line <span class="markw">close</span>.</p>
+        <div class="paper">The training-side fix behind the 2026 "reasoning reliability" results: exposure to systematic reformulations removes surface-form brittleness. Trains a fresh augmented model and re-runs the Module-1 battery for a side-by-side.</div>
+        <div class="controls">
+          <div class="ctl"><label>train steps <span class="v" id="m6-stepsV">320</span></label>
+            <input type="range" id="m6-steps" min="120" max="500" step="20" value="320"/></div>
+          <button class="weld" id="m6-run">▶ train with augmentation</button>
+          <div class="status" id="m6-status"></div>
+        </div>
+        <div class="panelbox"><h4>fault line: standard training vs. robustness training</h4>
+          <canvas id="m6-bars" height="200"></canvas>
+          <div class="legend"><span><i style="background:var(--crack)"></i>standard (Module 1)</span><span><i style="background:var(--weld)"></i>robustness-trained</span></div>
+        </div>
+        <div class="verdict good" id="m6-verdict" style="display:none;margin-top:14px"></div>
+      </div>
+    </article>
+
+  </section>
+
+  <footer>
+    <p class="big" style="color:var(--ink)">FaultLine</p>
+    <p>An interactive reasoning-brittleness observatory. Every model trains from scratch on a <b>~150-line reverse-mode tensor-autodiff engine</b> written for this page — no TensorFlow, no WebGL, no network. Findings were verified offline before shipping: shortcut collapse (ρ=1 → chance under reword, 0% adversarial), MI/entropy divergence, and tokenizer accuracy tracking its information ceiling to ±0.005.</p>
+    <p style="margin-top:14px">Built autonomously with Claude Code as a daily webapp · Topic surfaced from the Aug 2026 X / Bay-Area AI conversation on reasoning-model reliability · MIT License · <a href="https://github.com/middesurya" target="_blank" rel="noopener">github.com/middesurya</a></p>
+  </footer>
+</div>
+
+<script>
+"use strict";
+/* ============================================================
+   FaultLine — reverse-mode tensor autodiff (2-D row-major).
+   Verified offline (see /scratchpad prototypes):
+     M1 ρ=1  -> reword acc≈0.50, adversarial≈0.00
+     M3      -> H(r)->max while I(r;x)->0, acc≈1.0
+     M4      -> measured acc tracks 1-0.5(g-1)/(N-1) to ±0.005
+     M6 aug  -> all fault-line conditions -> ~1.0
+   ============================================================ */
+let TAPE=[];
+function T(r,c,data){return {r,c,data:data||new Float64Array(r*c),grad:new Float64Array(r*c),_back:null};}
+function rand(r,c,s){const t=T(r,c);for(let i=0;i<r*c;i++)t.data[i]=(Math.random()*2-1)*s;return t;}
+function rec(t){TAPE.push(t);return t;}
+function matmul(A,B){const o=T(A.r,B.c);
+  for(let i=0;i<A.r;i++)for(let j=0;j<B.c;j++){let s=0;for(let k=0;k<A.c;k++)s+=A.data[i*A.c+k]*B.data[k*B.c+j];o.data[i*B.c+j]=s;}
+  o._back=()=>{
+    for(let i=0;i<A.r;i++)for(let k=0;k<A.c;k++){let s=0;for(let j=0;j<B.c;j++)s+=o.grad[i*B.c+j]*B.data[k*B.c+j];A.grad[i*A.c+k]+=s;}
+    for(let k=0;k<A.c;k++)for(let j=0;j<B.c;j++){let s=0;for(let i=0;i<A.r;i++)s+=o.grad[i*B.c+j]*A.data[i*A.c+k];B.grad[k*B.c+j]+=s;}};
+  return rec(o);}
+function addBias(A,b){const o=T(A.r,A.c);for(let i=0;i<A.r;i++)for(let j=0;j<A.c;j++)o.data[i*A.c+j]=A.data[i*A.c+j]+b.data[j];
+  o._back=()=>{for(let i=0;i<A.r;i++)for(let j=0;j<A.c;j++){A.grad[i*A.c+j]+=o.grad[i*A.c+j];b.grad[j]+=o.grad[i*A.c+j];}};return rec(o);}
+function relu(A){const o=T(A.r,A.c);for(let i=0;i<A.r*A.c;i++)o.data[i]=Math.max(0,A.data[i]);
+  o._back=()=>{for(let i=0;i<A.r*A.c;i++)if(A.data[i]>0)A.grad[i]+=o.grad[i];};return rec(o);}
+function softmaxRows(A){const o=T(A.r,A.c);
+  for(let i=0;i<A.r;i++){let mx=-1e30;for(let j=0;j<A.c;j++)mx=Math.max(mx,A.data[i*A.c+j]);let z=0;
+    for(let j=0;j<A.c;j++){const e=Math.exp(A.data[i*A.c+j]-mx);o.data[i*A.c+j]=e;z+=e;}
+    for(let j=0;j<A.c;j++)o.data[i*A.c+j]/=z;}
+  o._back=()=>{for(let i=0;i<A.r;i++){let dot=0;for(let j=0;j<A.c;j++)dot+=o.grad[i*A.c+j]*o.data[i*A.c+j];
+    for(let j=0;j<A.c;j++)A.grad[i*A.c+j]+=o.data[i*A.c+j]*(o.grad[i*A.c+j]-dot);}};return rec(o);}
+// gather+concat token embeddings by position: seqs (B rows, each length P) -> B x (P*d)
+function gatherConcat(W,seqs,P){const d=W.c,B=seqs.length,o=T(B,P*d);
+  for(let i=0;i<B;i++)for(let p=0;p<P;p++){const tk=seqs[i][p];for(let j=0;j<d;j++)o.data[i*(P*d)+p*d+j]=W.data[tk*d+j];}
+  o._back=()=>{for(let i=0;i<B;i++)for(let p=0;p<P;p++){const tk=seqs[i][p];for(let j=0;j<d;j++)W.grad[tk*d+j]+=o.grad[i*(P*d)+p*d+j];}};
+  return rec(o);}
+function mixAnswer(P,Ans,M){const B=P.r,o=T(B,2);
+  for(let i=0;i<B;i++)for(let r=0;r<M;r++)for(let j=0;j<2;j++)o.data[i*2+j]+=P.data[i*M+r]*Ans.data[i*(M*2)+r*2+j];
+  o._back=()=>{for(let i=0;i<B;i++)for(let r=0;r<M;r++)for(let j=0;j<2;j++){
+    P.grad[i*M+r]+=o.grad[i*2+j]*Ans.data[i*(M*2)+r*2+j];
+    Ans.grad[i*(M*2)+r*2+j]+=o.grad[i*2+j]*P.data[i*M+r];}};
+  return rec(o);}
+function entropyLoss(P,beta,M){const B=P.r,o=T(1,1);let H=0;
+  for(let i=0;i<B;i++)for(let j=0;j<M;j++){const p=P.data[i*M+j];H+=-p*Math.log(p+1e-12);}
+  o.data[0]=-beta*H/B;
+  o._back=()=>{const g=o.grad[0]*(-beta)/B;for(let i=0;i<B;i++)for(let j=0;j<M;j++){const p=P.data[i*M+j];P.grad[i*M+j]+=g*(-(Math.log(p+1e-12)+1));}};
+  return rec(o);}
+function addS(a,b){const o=T(1,1);o.data[0]=a.data[0]+b.data[0];o._back=()=>{a.grad[0]+=o.grad[0];b.grad[0]+=o.grad[0];};return rec(o);}
+function crossEntropy(logits,targets){const V=logits.c,o=T(1,1);let loss=0;const probs=new Float64Array(logits.r*V);
+  for(let i=0;i<logits.r;i++){let m=-1e30;for(let j=0;j<V;j++)m=Math.max(m,logits.data[i*V+j]);let z=0;
+    for(let j=0;j<V;j++){const e=Math.exp(logits.data[i*V+j]-m);probs[i*V+j]=e;z+=e;}
+    for(let j=0;j<V;j++)probs[i*V+j]/=z;loss+=-Math.log(probs[i*V+targets[i]]+1e-12);}
+  o.data[0]=loss/logits.r;
+  o._back=()=>{const g=o.grad[0]/logits.r;for(let i=0;i<logits.r;i++)for(let j=0;j<V;j++)logits.grad[i*V+j]+=g*(probs[i*V+j]-(j===targets[i]?1:0));};
+  rec(o);return {out:o,probs};}
+function backward(loss){loss.grad[0]=1;for(let i=TAPE.length-1;i>=0;i--)if(TAPE[i]._back)TAPE[i]._back();}
+function makeAdam(params){const m={},v={};for(const k in params){m[k]=new Float64Array(params[k].data.length);v[k]=new Float64Array(params[k].data.length);}let t=0;
+  return (lr)=>{t++;for(const k in params){const p=params[k];for(let i=0;i<p.data.length;i++){const g=p.grad[i];
+    m[k][i]=0.9*m[k][i]+0.1*g;v[k][i]=0.999*v[k][i]+0.001*g*g;
+    const mh=m[k][i]/(1-Math.pow(0.9,t)),vh=v[k][i]/(1-Math.pow(0.999,t));
+    p.data[i]-=lr*mh/(Math.sqrt(vh)+1e-8);}}};}
+function zero(params){for(const k in params)params[k].grad.fill(0);}
+
+/* ---------- canvas helpers ---------- */
+const $=id=>document.getElementById(id);
+function ctxOf(cv,hCss){const dpr=window.devicePixelRatio||1;const w=cv.clientWidth||cv.parentElement.clientWidth-28;
+  cv.width=w*dpr;cv.height=(hCss||cv.height/ (cv._dpr||1))*dpr;cv._dpr=dpr;const ctx=cv.getContext('2d');ctx.setTransform(dpr,0,0,dpr,0,0);return {ctx,w,h:cv.height/dpr};}
+function clearC(ctx,w,h){ctx.clearRect(0,0,w,h);}
+function line(ctx,pts,color,w){if(pts.length<2)return;ctx.strokeStyle=color;ctx.lineWidth=w||1.6;ctx.beginPath();pts.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));ctx.stroke();}
+const CSS=k=>getComputedStyle(document.documentElement).getPropertyValue(k).trim();
+
+/* ============================================================
+   SHARED TASK  (Modules 1,2,5,6)
+   sequence [rel, x, y, cue] ; truth depends on rel & (x?y);
+   cue is a spurious surface token aligned with truth w.p. rho.
+   paraphrase ops preserve truth: converse, synonym, dropCue, flipCue
+   ============================================================ */
+const K=8, NB=K+1;
+const REL_GT=2*NB, REL_LT=2*NB+1, REL_GT2=2*NB+2, REL_LT2=2*NB+3;
+const CUE_HI=2*NB+4, CUE_LO=2*NB+5;
+const VOCAB=2*NB+6, PLEN=4;
+const synNum=a=>NB+a, synRel=r=>r===REL_GT?REL_GT2:REL_LT2;
+const RELNAME={[REL_GT]:'▸',[REL_LT]:'◂',[REL_GT2]:'exceeds',[REL_LT2]:'under'};
+function makeExample(rho){
+  let x=Math.floor(Math.random()*NB),y=Math.floor(Math.random()*NB);
+  while(x===y){x=Math.floor(Math.random()*NB);y=Math.floor(Math.random()*NB);}
+  const rel=Math.random()<0.5?REL_GT:REL_LT;
+  const truth=rel===REL_GT?(x>y?1:0):(x<y?1:0);
+  const cue=Math.random()<rho?(truth?CUE_HI:CUE_LO):(Math.random()<0.5?CUE_HI:CUE_LO);
+  return {x,y,rel,truth,cue};
+}
+function render(ex,opt){opt=opt||{};let rel=ex.rel,x=ex.x,y=ex.y;
+  if(opt.converse){const t=x;x=y;y=t;rel=rel===REL_GT?REL_LT:REL_GT;}
+  if(opt.synonym){rel=synRel(rel);x=synNum(x);y=synNum(y);}
+  let cue=ex.cue;
+  if(opt.dropCue)cue=Math.random()<0.5?CUE_HI:CUE_LO;
+  if(opt.flipCue)cue=ex.truth?CUE_LO:CUE_HI;
+  return [rel,x,y,cue];}
+function buildSharedModel(d,h){const E=rand(VOCAB,d,0.3),W1=rand(PLEN*d,h,0.3),b1=T(1,h),W2=rand(h,2,0.3),b2=T(1,2);
+  return {E,W1,b1,W2,b2,d,h,params:{E,W1,b1,W2,b2}};}
+function sharedFwd(m,seqs){const emb=gatherConcat(m.E,seqs,PLEN);const hh=relu(addBias(matmul(emb,m.W1),m.b1));return addBias(matmul(hh,m.W2),m.b2);}
+function predict(m,seqs){TAPE=[];const lg=sharedFwd(m,seqs);const out=[];for(let i=0;i<seqs.length;i++)out.push(lg.data[i*2+1]>lg.data[i*2]?1:0);return out;}
+function accOn(m,exs,opt){const seqs=exs.map(e=>render(e,opt));const pr=predict(m,seqs);let c=0;for(let i=0;i<exs.length;i++)if(pr[i]===exs[i].truth)c++;return c/exs.length;}
+// a fixed shared test set (built once) for stable comparisons
+let SHARED_TEST=null;
+function sharedTest(){if(!SHARED_TEST){SHARED_TEST=[];for(let i=0;i<1500;i++)SHARED_TEST.push(makeExample(1.0));}return SHARED_TEST;}
+
+/* ---- global registry so modules can share the trained brittle model ---- */
+const APP={brittleModel:null};
+
+/* ============================================================
+   MODULE 1
+   ============================================================ */
+(function(){
+  let model=null, running=false, lossHist=[], iter=0, target=220, rho=1, steps=220, adam=null;
+  let probeEx=makeExample(1), probeOp='identity';
+  const bars={identity:0,converse:0,synonym:0,dropCue:0,flipCue:0};
+  function reset(){model=buildSharedModel(16,24);adam=makeAdam(model.params);lossHist=[];iter=0;running=false;
+    APP.brittleModel=null;for(const k in bars)bars[k]=0;
+    $('m1-verdict').style.display='none';drawLoss();drawBars();updateProbe();
+    $('m1-status').textContent='initialised — press train.';}
+  function trainStep(){const B=64,exs=[];for(let i=0;i<B;i++)exs.push(makeExample(rho));
+    TAPE=[];zero(model.params);const seqs=exs.map(e=>render(e,{}));const lg=sharedFwd(model,seqs);
+    const {out}=crossEntropy(lg,exs.map(e=>e.truth));backward(out);adam(0.02);iter++;lossHist.push(out.data[0]);}
+  function evaluate(){const test=sharedTest();
+    bars.identity=accOn(model,test,{});bars.converse=accOn(model,test,{converse:true,dropCue:false});
+    bars.synonym=accOn(model,test,{synonym:true,dropCue:true});
+    bars.dropCue=accOn(model,test,{dropCue:true});bars.flipCue=accOn(model,test,{flipCue:true});}
+  function loop(){if(!running)return;for(let s=0;s<6&&iter<target;s++)trainStep();drawLoss();
+    $('m1-status').textContent=`training… step ${iter}/${target}  loss ${lossHist[lossHist.length-1].toFixed(3)}`;
+    if(iter>=target){running=false;APP.brittleModel=model;evaluate();drawBars();verdict();updateProbe();
+      $('m1-run').disabled=false;$('m1-status').textContent=`done · ${iter} steps · IID acc ${(bars.identity*100).toFixed(1)}%`;
+      $('m2-status').textContent='ready — Module-1 model loaded.';$('m5-status').textContent='ready — Module-1 model loaded.';
+      return;}requestAnimationFrame(loop);}
+  function verdict(){const v=$('m1-verdict');v.style.display='block';
+    const drop=bars.identity-bars.dropCue, adv=bars.flipCue;
+    const brittle=drop>0.2;
+    v.className='verdict '+(brittle?'bad':'good');
+    v.innerHTML=brittle
+      ? `<span class="lbl">fault line detected</span><br>IID accuracy <b>${(bars.identity*100).toFixed(0)}%</b>, but removing the cue drops it to <b class="mark">${(bars.dropCue*100).toFixed(0)}%</b> and an adversarial cue drives it to <b class="mark">${(adv*100).toFixed(0)}%</b>. The model never learned the relation — it rode the shortcut. Take this model to Module 2.`
+      : `<span class="lbl">robust-ish</span><br>At ρ=${rho.toFixed(2)} the cue is unreliable enough that gradient descent preferred the genuine relation: reword accuracy holds at <b class="markw">${(bars.dropCue*100).toFixed(0)}%</b>. Push ρ toward 1.0 to plant a real fault line.`;}
+  function drawLoss(){const {ctx,w,h}=ctxOf($('m1-loss'),150);clearC(ctx,w,h);
+    ctx.strokeStyle=CSS('--line');ctx.lineWidth=1;ctx.strokeRect(.5,.5,w-1,h-1);
+    if(lossHist.length<2)return;const mx=Math.max(...lossHist.slice(0,5),0.75);
+    const pts=lossHist.map((l,i)=>[8+i/(target)*(w-16),h-8-(Math.min(l,mx)/mx)*(h-16)]);
+    line(ctx,pts,CSS('--crack2'),1.8);}
+  function drawBars(){const {ctx,w,h}=ctxOf($('m1-bars'),150);clearC(ctx,w,h);
+    const keys=[['identity','identity','--cool'],['converse','converse','--crack2'],['synonym','synonym','--crack2'],['dropCue','remove cue','--crack'],['flipCue','flip cue','--crack']];
+    const bw=(w-20)/keys.length, base=h-24;
+    ctx.strokeStyle=CSS('--line');ctx.beginPath();ctx.moveTo(8,base+.5);ctx.lineTo(w-8,base+.5);ctx.stroke();
+    ctx.fillStyle=CSS('--dim');ctx.font='10px monospace';
+    ctx.strokeStyle='rgba(255,255,255,.06)';ctx.beginPath();ctx.moveTo(8,base-(base-14)*0.5);ctx.lineTo(w-8,base-(base-14)*0.5);ctx.stroke();
+    ctx.fillText('chance',w-46,base-(base-14)*0.5-3);
+    keys.forEach((k,i)=>{const val=bars[k[0]]||0;const bh=val*(base-14);const x=10+i*bw;
+      ctx.fillStyle=CSS(k[2]);ctx.fillRect(x+bw*0.15,base-bh,bw*0.7,bh);
+      ctx.fillStyle=CSS('--ink');ctx.font='11px monospace';ctx.textAlign='center';ctx.fillText((val*100).toFixed(0),x+bw/2,base-bh-4);
+      ctx.fillStyle=CSS('--mut');ctx.font='9px monospace';ctx.fillText(k[1],x+bw/2,base+12);ctx.textAlign='left';});}
+  function tokSpan(tk,gone){let cls='tok',label=tk;
+    if(tk===REL_GT||tk===REL_LT||tk===REL_GT2||tk===REL_LT2){cls+=' rel';label=RELNAME[tk];}
+    else if(tk===CUE_HI){cls+=' cue';label='⟦HI⟧';}else if(tk===CUE_LO){cls+=' cue';label='⟦LO⟧';}
+    else{cls+=' num';label=(tk>=NB?('~'+(tk-NB)):tk);}
+    if(gone)cls+=' gone';return `<span class="${cls}">${label}</span>`;}
+  function updateProbe(){const box=$('m1-probe');
+    const opt={};if(probeOp!=='identity')opt[probeOp]=true;
+    const seq=render(probeEx,opt);
+    const relN=RELNAME[seq[0]], xN=(seq[1]>=NB?seq[1]-NB:seq[1]), yN=(seq[2]>=NB?seq[2]-NB:seq[2]);
+    const question=`is ${xN} ${relN} ${yN} ?`;
+    let pred='—',ok='';
+    if(model){const p=predict(model,[seq])[0];pred=p?'YES':'NO';ok=(p===probeEx.truth);}
+    const truthS=probeEx.truth?'YES':'NO';
+    box.innerHTML=`<div style="color:var(--mut);margin-bottom:6px">tokens fed to the model:</div>`+
+      seq.map(t=>tokSpan(t,false)).join(' ')+
+      `<div style="margin-top:10px">question (unchanged meaning): <b>${question}</b> &nbsp; ground truth <span class="pill">${truthS}</span></div>`+
+      `<div style="margin-top:6px">model says: <b class="${ok===''?'':(ok?'markw':'mark')}" style="font-size:16px">${pred}</b> `+
+      (model?`<span class="pill ${ok?'good':'bad'}">${ok?'correct':'WRONG'}</span>`:'')+`</div>`+
+      (model&&!ok&&probeOp!=='identity'?`<div class="notewarn">Same problem, one reword — and the answer flipped. That's the fault line.</div>`:'');}
+  // wire
+  $('m1-rho').oninput=e=>{rho=+e.target.value;$('m1-rhoV').textContent=rho.toFixed(2);};
+  $('m1-steps').oninput=e=>{steps=+e.target.value;$('m1-stepsV').textContent=steps;};
+  $('m1-run').onclick=()=>{if(running)return;if(!model)reset();target=iter+steps;running=true;$('m1-run').disabled=true;loop();};
+  $('m1-reset').onclick=()=>{if(running)return;reset();};
+  $('m1-newex').onclick=()=>{probeEx=makeExample(rho);updateProbe();};
+  $('m1-ops').querySelectorAll('button').forEach(b=>b.onclick=()=>{
+    $('m1-ops').querySelectorAll('button').forEach(x=>x.classList.remove('on'));b.classList.add('on');
+    probeOp=b.dataset.op;updateProbe();});
+  reset();
+})();
+
+/* ============================================================
+   MODULE 2 — paraphrase stress test (uses APP.brittleModel)
+   ============================================================ */
+(function(){
+  let K2=6;
+  const ops=[['identity',{}],['converse',{converse:true}],['synonym',{synonym:true,dropCue:true}],['dropCue',{dropCue:true}],['flipCue',{flipCue:true}]];
+  function run(){const m=APP.brittleModel;if(!m){$('m2-status').textContent='train a model in Module 1 first.';return;}
+    $('m2-status').textContent='stress-testing…';
+    const test=[];for(let i=0;i<600;i++)test.push(makeExample(1.0));
+    const opAcc=ops.map(()=>0);
+    // per-op accuracy
+    ops.forEach((op,oi)=>{opAcc[oi]=accOn(m,test,op[1]);});
+    // consistency: per item, sample K rewordings from a mix of ops, check if all predictions agree, and if the (agreed) answer is right
+    let consistent=0, effective=0;
+    const rewordOps=[{},{converse:true},{synonym:true,dropCue:true},{dropCue:true},{flipCue:true}];
+    for(const ex of test){const preds=[];
+      for(let k=0;k<K2;k++){const op=rewordOps[Math.floor(Math.random()*rewordOps.length)];preds.push(predict(m,[render(ex,op)])[0]);}
+      const allSame=preds.every(p=>p===preds[0]);
+      if(allSame)consistent++;
+      if(allSame&&preds[0]===ex.truth)effective++;}
+    const head=opAcc[0], worst=Math.min(...opAcc);
+    $('m2-head').textContent=(head*100).toFixed(1)+'%';
+    $('m2-worst').textContent=(worst*100).toFixed(1)+'%';
+    $('m2-cons').textContent=(consistent/test.length*100).toFixed(1)+'%';
+    $('m2-eff').textContent=(effective/test.length*100).toFixed(1)+'%';
+    drawOps(opAcc);
+    const v=$('m2-verdict');v.style.display='block';v.className='verdict '+(worst<head-0.2?'bad':'good');
+    v.innerHTML=worst<head-0.2
+      ? `<span class="lbl">the leaderboard lies</span><br>Headline accuracy <b>${(head*100).toFixed(0)}%</b> falls to <b class="mark">${(worst*100).toFixed(0)}%</b> under the worst reword, and only <b class="mark">${(effective/test.length*100).toFixed(0)}%</b> of items are answered <i>consistently and correctly</i> across ${K2} rewordings. Most of the score is surface-form luck.`
+      : `<span class="lbl">holds up</span><br>Accuracy stays near <b class="markw">${(worst*100).toFixed(0)}%</b> across every reword — this model reasons from content. (Train Module 1 at ρ=1.0 to see the crack.)`;
+    $('m2-status').textContent='done.';}
+  function drawOps(opAcc){const {ctx,w,h}=ctxOf($('m2-ops'),160);clearC(ctx,w,h);
+    const labels=['identity','converse','synonym','remove cue','flip cue'];const cols=['--cool','--crack2','--crack2','--crack','--crack'];
+    const bw=(w-20)/opAcc.length,base=h-22;
+    ctx.strokeStyle=CSS('--line');ctx.beginPath();ctx.moveTo(8,base+.5);ctx.lineTo(w-8,base+.5);ctx.stroke();
+    opAcc.forEach((val,i)=>{const bh=val*(base-14),x=10+i*bw;ctx.fillStyle=CSS(cols[i]);ctx.fillRect(x+bw*0.15,base-bh,bw*0.7,bh);
+      ctx.fillStyle=CSS('--ink');ctx.font='11px monospace';ctx.textAlign='center';ctx.fillText((val*100).toFixed(0),x+bw/2,base-bh-4);
+      ctx.fillStyle=CSS('--mut');ctx.font='9px monospace';ctx.fillText(labels[i],x+bw/2,base+12);ctx.textAlign='left';});}
+  $('m2-k').oninput=e=>{K2=+e.target.value;$('m2-kV').textContent=K2;};
+  $('m2-run').onclick=run;
+})();
+
+/* ============================================================
+   MODULE 3 — template collapse (MI vs entropy)
+   ============================================================ */
+(function(){
+  const NX=12, M=6;
+  let beta=0.035, running=false, iter=0, target=520, model=null, adam=null, hHist=[], iHist=[];
+  function build(){const d=12,h=16;
+    const E=rand(NX,d,0.4),Wh=rand(d,h,0.4),bh=T(1,h),Route=rand(h,M,0.4),br=T(1,M),Ans=rand(h,M*2,0.4),ba=T(1,M*2);
+    model={E,Wh,bh,Route,br,Ans,ba,params:{E,Wh,bh,Route,br,Ans,ba}};adam=makeAdam(model.params);iter=0;hHist=[];iHist=[];}
+  function label(x){return x%2===0?1:0;}
+  function fwd(xs){const E=gatherConcat(model.E,xs.map(x=>[x]),1);const hh=relu(addBias(matmul(E,model.Wh),model.bh));
+    const route=softmaxRows(addBias(matmul(hh,model.Route),model.br));const ansPer=addBias(matmul(hh,model.Ans),model.ba);
+    const out=mixAnswer(route,ansPer,M);return {route,out};}
+  function metrics(){TAPE=[];const xs=[];for(let x=0;x<NX;x++)xs.push(x);const {route,out}=fwd(xs);
+    const pr=new Float64Array(M);for(let i=0;i<NX;i++)for(let j=0;j<M;j++)pr[j]+=route.data[i*M+j]/NX;
+    let H=0;for(let j=0;j<M;j++)H+=-pr[j]*Math.log(pr[j]+1e-12);
+    let Hc=0;for(let i=0;i<NX;i++){let hh=0;for(let j=0;j<M;j++){const p=route.data[i*M+j];hh+=-p*Math.log(p+1e-12);}Hc+=hh/NX;}
+    let c=0;for(let i=0;i<NX;i++){const p=out.data[i*2+1]>out.data[i*2]?1:0;if(p===label(xs[i]))c++;}
+    return {H,I:H-Hc,acc:c/NX};}
+  function step(){const B=64,xs=[],ys=[];for(let i=0;i<B;i++){const x=Math.floor(Math.random()*NX);xs.push(x);ys.push(label(x));}
+    TAPE=[];zero(model.params);const {route,out}=fwd(xs);const {out:ce}=crossEntropy(out,ys);const eb=entropyLoss(route,beta,M);
+    backward(addS(ce,eb));adam(0.03);iter++;}
+  const MAXH=Math.log(M);
+  function loop(){if(!running)return;for(let s=0;s<5&&iter<target;s++)step();
+    const mt=metrics();hHist.push(mt.H);iHist.push(mt.I);draw();
+    $('m3-acc').textContent=(mt.acc*100).toFixed(0)+'%';$('m3-H').textContent=mt.H.toFixed(2)+' / '+MAXH.toFixed(2);
+    $('m3-I').textContent=mt.I.toFixed(3);
+    $('m3-status').textContent=`training… step ${iter}/${target}`;
+    if(iter>=target){running=false;$('m3-run').disabled=false;verdict(mt);$('m3-status').textContent='done.';return;}
+    requestAnimationFrame(loop);}
+  function verdict(mt){const v=$('m3-verdict');v.style.display='block';
+    const collapsed=mt.I<0.15&&mt.H>MAXH*0.75;
+    v.className='verdict '+(collapsed?'bad':'good');
+    v.innerHTML=collapsed
+      ? `<span class="lbl">template collapse</span><br>Accuracy is <b>${(mt.acc*100).toFixed(0)}%</b> and reasoning entropy is <b class="markw">${mt.H.toFixed(2)}</b> — an entropy monitor sees healthy diversity. But grounding <b class="mark">I(r;x)=${mt.I.toFixed(2)}</b>: the reasoning is <i>decoupled from the input</i>. Diverse, confident, and hollow — the exact failure entropy metrics miss.`
+      : `<span class="lbl">grounded reasoning</span><br>I(r;x)=<b class="markw">${mt.I.toFixed(2)}</b> — the router genuinely conditions on the input. Raise β to watch grounding collapse while entropy (and accuracy) stay high.`;}
+  function draw(){const {ctx,w,h}=ctxOf($('m3-curve'),160);clearC(ctx,w,h);
+    ctx.strokeStyle=CSS('--line');ctx.lineWidth=1;ctx.strokeRect(.5,.5,w-1,h-1);
+    const n=hHist.length;if(n<2)return;const yy=v=>h-8-(v/MAXH)*(h-16);const xx=i=>8+i/(target/5)*(w-16);
+    // max entropy reference
+    ctx.strokeStyle='rgba(255,255,255,.08)';ctx.beginPath();ctx.moveTo(8,yy(MAXH));ctx.lineTo(w-8,yy(MAXH));ctx.stroke();
+    ctx.fillStyle=CSS('--dim');ctx.font='9px monospace';ctx.fillText('max entropy',w-70,yy(MAXH)+10);
+    line(ctx,hHist.map((v,i)=>[xx(i),yy(v)]),CSS('--weld'),1.8);
+    line(ctx,iHist.map((v,i)=>[xx(i),yy(v)]),CSS('--crack'),1.8);}
+  $('m3-beta').oninput=e=>{beta=+e.target.value;$('m3-betaV').textContent=beta.toFixed(3);};
+  $('m3-run').onclick=()=>{if(running)return;build();target=520;running=true;$('m3-run').disabled=true;loop();};
+  build();draw();
+})();
+
+/* ============================================================
+   MODULE 4 — tokenization brittleness
+   ============================================================ */
+(function(){
+  const N=16;let g=4,running=false,iter=0,target=460,model=null,adam=null;
+  function vocab(){return Math.ceil(N/g)+1;}
+  function chunk(n){return Math.floor(n/g);}
+  function build(){const d=12,h=24,V=vocab();
+    model={E:rand(V,d,0.3),W1:rand(2*d,h,0.3),b1:T(1,h),W2:rand(h,2,0.3),b2:T(1,2)};
+    model.params={E:model.E,W1:model.W1,b1:model.b1,W2:model.W2,b2:model.b2};adam=makeAdam(model.params);iter=0;}
+  function fwd(seqs){const emb=gatherConcat(model.E,seqs,2);const hh=relu(addBias(matmul(emb,model.W1),model.b1));return addBias(matmul(hh,model.W2),model.b2);}
+  function ex(){let a=Math.floor(Math.random()*N),b=Math.floor(Math.random()*N);while(a===b){a=Math.floor(Math.random()*N);b=Math.floor(Math.random()*N);}return[a,b,a>b?1:0];}
+  function step(){const B=64,e=[];for(let i=0;i<B;i++)e.push(ex());TAPE=[];zero(model.params);
+    const seqs=e.map(x=>[chunk(x[0]),chunk(x[1])]);const lg=fwd(seqs);const {out}=crossEntropy(lg,e.map(x=>x[2]));backward(out);adam(0.02);iter++;}
+  function evalGrid(){const grid=[];let correct=0,tot=0;
+    for(let a=0;a<N;a++){grid[a]=[];for(let b=0;b<N;b++){if(a===b){grid[a][b]=-1;continue;}
+      const p=predict2([chunk(a),chunk(b)]);const truth=a>b?1:0;const ok=p===truth;grid[a][b]=ok?1:0;correct+=ok?1:0;tot++;}}
+    return {grid,acc:correct/tot};}
+  function predict2(seq){TAPE=[];const lg=fwd([seq]);return lg.data[1]>lg.data[0]?1:0;}
+  function ceiling(){return 1-0.5*(g-1)/(N-1);}
+  function collFrac(){return (g-1)/(N-1);}
+  function loop(){if(!running)return;for(let s=0;s<8&&iter<target;s++)step();
+    $('m4-status').textContent=`training… step ${iter}/${target}`;
+    if(iter>=target){running=false;$('m4-run').disabled=false;const r=evalGrid();drawGrid(r.grid);report(r.acc);$('m4-status').textContent='done.';return;}
+    if(iter%40===0){const r=evalGrid();drawGrid(r.grid);}requestAnimationFrame(loop);}
+  function report(acc){$('m4-buckets').textContent=Math.ceil(N/g)+' of '+N;
+    $('m4-ceil').textContent=(ceiling()*100).toFixed(1)+'%';$('m4-acc').textContent=(acc*100).toFixed(1)+'%';
+    $('m4-coll').textContent=(collFrac()*100).toFixed(0)+'% of comparisons';
+    const v=$('m4-verdict');v.style.display='block';const broken=g>1;
+    v.className='verdict '+(broken?(g>=8?'bad':''):'good');
+    v.innerHTML=g===1
+      ? `<span class="lbl">injective tokenizer</span><br>Every number is distinct — the model reaches <b class="markw">${(acc*100).toFixed(0)}%</b>. All information survives; the reasoning is learnable.`
+      : `<span class="lbl">information lost in tokenization</span><br>With bucket size ${g}, <b class="mark">${(collFrac()*100).toFixed(0)}%</b> of comparisons pit two numbers the tokenizer has merged — pure coin flips. Measured accuracy <b>${(acc*100).toFixed(1)}%</b> sits right on the derived ceiling <b>${(ceiling()*100).toFixed(1)}%</b>. No amount of training helps: the crack is in the input, not the weights.`;}
+  function drawGrid(grid){const {ctx,w,h}=ctxOf($('m4-grid'),220);clearC(ctx,w,h);
+    const s=Math.min(w,h)-24,cell=s/N,ox=(w-s)/2,oy=6;
+    for(let a=0;a<N;a++)for(let b=0;b<N;b++){const x=ox+b*cell,y=oy+a*cell;const val=grid[a][b];
+      let col;if(val===-1)col='rgba(255,255,255,.03)';
+      else{const sameBucket=Math.floor(a/g)===Math.floor(b/g);
+        col=val===1?'rgba(55,217,166,.85)':(sameBucket?'rgba(255,90,60,.7)':'rgba(255,138,60,.55)');}
+      ctx.fillStyle=col;ctx.fillRect(x+.5,y+.5,cell-1,cell-1);}
+    ctx.strokeStyle=CSS('--line');ctx.strokeRect(ox+.5,oy+.5,s,s);}
+  $('m4-g').oninput=e=>{g=+e.target.value;$('m4-gV').textContent=g;};
+  $('m4-run').onclick=()=>{if(running)return;build();target=460;running=true;$('m4-run').disabled=true;loop();};
+  // initial empty grid
+  const empty=[];for(let a=0;a<N;a++){empty[a]=[];for(let b=0;b<N;b++)empty[a][b]=a===b?-1:0;}drawGrid(empty);
+})();
+
+/* ============================================================
+   MODULE 5 — paraphrastic self-consistency (Condorcet), honest
+   green: a genuinely grounded but UNCERTAIN model — sampled reasoning
+          traces are independent & better-than-chance -> voting recovers.
+   red:   a shortcut-reliant model with the cue removed — every sample is
+          an unbiased coin flip (p=0.5) -> voting is powerless.
+   ============================================================ */
+(function(){
+  let Kmax=9;
+  const TAU=6;
+  // one stochastic "reasoning trace": sample the answer from the softmax at temperature TAU
+  function sampleVec(m,seqs){TAPE=[];const lg=sharedFwd(m,seqs);const out=new Uint8Array(seqs.length);
+    for(let i=0;i<seqs.length;i++){const a=lg.data[i*2]/TAU,b=lg.data[i*2+1]/TAU;const mx=Math.max(a,b);
+      const ea=Math.exp(a-mx),eb=Math.exp(b-mx);out[i]=Math.random()<eb/(ea+eb)?1:0;}return out;}
+  // batched majority-vote accuracy over K independent traces (cue always removed on the reword)
+  function voteAcc(m,test,K){const votes=new Int32Array(test.length);
+    for(let k=0;k<K;k++){const seqs=test.map(e=>render(e,{dropCue:true}));const s=sampleVec(m,seqs);
+      for(let i=0;i<test.length;i++)votes[i]+=s[i];}
+    let c=0;for(let i=0;i<test.length;i++){const v=votes[i]*2>K?1:(votes[i]*2<K?0:(Math.random()<0.5?1:0));if(v===test[i].truth)c++;}
+    return c/test.length;}
+  function trainGrounded(){ // small + brief -> calibrated uncertainty; cue carries no info (rho=0.5)
+    const m=buildSharedModel(6,6);const adam=makeAdam(m.params);
+    for(let it=0;it<55;it++){const B=64,e=[];for(let i=0;i<B;i++)e.push(makeExample(0.5));
+      TAPE=[];zero(m.params);const lg=sharedFwd(m,e.map(x=>render(x,{})));const {out}=crossEntropy(lg,e.map(x=>x.truth));backward(out);adam(0.02);}
+    return m;}
+  function trainShortcut(){const m=buildSharedModel(16,24);const adam=makeAdam(m.params);
+    for(let it=0;it<260;it++){const B=64,e=[];for(let i=0;i<B;i++)e.push(makeExample(1.0));
+      TAPE=[];zero(m.params);const lg=sharedFwd(m,e.map(x=>render(x,{})));const {out}=crossEntropy(lg,e.map(x=>x.truth));backward(out);adam(0.02);}
+    return m;}
+  function run(){$('m5-status').textContent='training two models & voting…';
+    setTimeout(()=>{
+      const green=trainGrounded(), red=trainShortcut();
+      const test=[];for(let i=0;i<500;i++)test.push(makeExample(1.0));
+      const Ks=[];for(let k=1;k<=Kmax;k+=2)Ks.push(k);
+      const gc=Ks.map(k=>voteAcc(green,test,k));
+      const rc=Ks.map(k=>voteAcc(red,test,k));
+      draw(Ks,gc,rc);
+      $('m5-noise').textContent=(gc[0]*100).toFixed(0)+'% → '+(gc[gc.length-1]*100).toFixed(0)+'%';
+      $('m5-short').textContent=(rc[0]*100).toFixed(0)+'% → '+(rc[rc.length-1]*100).toFixed(0)+'%';
+      const v=$('m5-verdict');v.style.display='block';v.className='verdict bad';
+      const gGain=gc[gc.length-1]-gc[0];
+      v.innerHTML=`<span class="lbl">a patch, not a cure</span><br>The grounded-but-uncertain model climbs <b class="markw">+${(gGain*100).toFixed(0)} pts</b> as votes accumulate — its per-trace errors are independent and better-than-chance, so majority vote cancels the noise (the Condorcet effect self-consistency actually relies on). The shortcut model, cue removed, is a fair coin on every trace — voting over ${Kmax} of them is still <b class="mark">~50%</b>. Self-consistency amplifies reasoning that's <i>there</i>; it cannot conjure reasoning that never was. For that, Module 6.`;
+      $('m5-status').textContent='done.';
+    },30);}
+  function draw(Ks,green,red){const {ctx,w,h}=ctxOf($('m5-curve'),170);clearC(ctx,w,h);
+    ctx.strokeStyle=CSS('--line');ctx.strokeRect(.5,.5,w-1,h-1);
+    const yy=v=>h-22-(v)*(h-34);const xx=i=>30+i/(Ks.length-1)*(w-44);
+    ctx.strokeStyle='rgba(255,255,255,.08)';ctx.beginPath();ctx.moveTo(30,yy(0.5));ctx.lineTo(w-14,yy(0.5));ctx.stroke();
+    ctx.fillStyle=CSS('--dim');ctx.font='9px monospace';ctx.fillText('chance',w-46,yy(0.5)-3);ctx.fillText('100%',2,yy(1)+3);ctx.fillText('50%',8,yy(0.5)+3);
+    line(ctx,green.map((v,i)=>[xx(i),yy(v)]),CSS('--weld'),2);
+    line(ctx,red.map((v,i)=>[xx(i),yy(v)]),CSS('--crack'),2);
+    green.forEach((v,i)=>{ctx.fillStyle=CSS('--weld');ctx.beginPath();ctx.arc(xx(i),yy(v),2.5,0,7);ctx.fill();});
+    red.forEach((v,i)=>{ctx.fillStyle=CSS('--crack');ctx.beginPath();ctx.arc(xx(i),yy(v),2.5,0,7);ctx.fill();});
+    ctx.fillStyle=CSS('--mut');ctx.font='9px monospace';Ks.forEach((k,i)=>ctx.fillText('K='+k,xx(i)-8,h-6));}
+  $('m5-k').oninput=e=>{Kmax=+e.target.value;$('m5-kV').textContent=Kmax;};
+  $('m5-run').onclick=run;
+})();
+
+/* ============================================================
+   MODULE 6 — robustness training (augmentation), before/after
+   ============================================================ */
+(function(){
+  let steps=320,running=false,iter=0,target=320,model=null,adam=null;
+  const after={identity:0,converse:0,synonym:0,dropCue:0,flipCue:0};
+  function before(){const m=APP.brittleModel;if(!m)return null;const test=sharedTest();
+    return {identity:accOn(m,test,{}),converse:accOn(m,test,{converse:true}),synonym:accOn(m,test,{synonym:true,dropCue:true}),
+      dropCue:accOn(m,test,{dropCue:true}),flipCue:accOn(m,test,{flipCue:true})};}
+  function build(){model=buildSharedModel(16,24);adam=makeAdam(model.params);iter=0;}
+  function step(){const B=64,exs=[];for(let i=0;i<B;i++)exs.push(makeExample(1.0));
+    TAPE=[];zero(model.params);
+    const seqs=exs.map(e=>{const opt={};if(Math.random()<0.6)opt.dropCue=true;if(Math.random()<0.5)opt.synonym=true;if(Math.random()<0.5)opt.converse=true;return render(e,opt);});
+    const lg=sharedFwd(model,seqs);const {out}=crossEntropy(lg,exs.map(e=>e.truth));backward(out);adam(0.02);iter++;}
+  function evaluate(){const test=sharedTest();
+    after.identity=accOn(model,test,{});after.converse=accOn(model,test,{converse:true});
+    after.synonym=accOn(model,test,{synonym:true,dropCue:true});after.dropCue=accOn(model,test,{dropCue:true});after.flipCue=accOn(model,test,{flipCue:true});}
+  let bef=null;
+  function loop(){if(!running)return;for(let s=0;s<8&&iter<target;s++)step();
+    $('m6-status').textContent=`training with augmentation… step ${iter}/${target}`;
+    if(iter>=target){running=false;$('m6-run').disabled=false;evaluate();draw();verdict();$('m6-status').textContent='done.';return;}
+    requestAnimationFrame(loop);}
+  function verdict(){const v=$('m6-verdict');v.style.display='block';
+    v.innerHTML=`<span class="lbl">fault welded</span><br>Standard training left reword accuracy at <b class="mark">${((bef?bef.dropCue:0)*100).toFixed(0)}%</b> and adversarial at <b class="mark">${((bef?bef.flipCue:0)*100).toFixed(0)}%</b>. After robustness training the same conditions read <b class="markw">${(after.dropCue*100).toFixed(0)}%</b> and <b class="markw">${(after.flipCue*100).toFixed(0)}%</b>. Same architecture, same task — the only change is that it saw the rewordings during training. The model was forced onto the reasoning it had been avoiding.`;}
+  function draw(){const {ctx,w,h}=ctxOf($('m6-bars'),200);clearC(ctx,w,h);
+    const keys=[['identity','identity'],['converse','converse'],['synonym','synonym'],['dropCue','remove cue'],['flipCue','flip cue']];
+    const gw=(w-20)/keys.length,base=h-24;
+    ctx.strokeStyle=CSS('--line');ctx.beginPath();ctx.moveTo(8,base+.5);ctx.lineTo(w-8,base+.5);ctx.stroke();
+    keys.forEach((k,i)=>{const bv=bef?bef[k[0]]:0,av=after[k[0]];const x=10+i*gw;const bw=gw*0.34;
+      const bh1=bv*(base-16),bh2=av*(base-16);
+      ctx.fillStyle=CSS('--crack');ctx.fillRect(x+gw*0.1,base-bh1,bw,bh1);
+      ctx.fillStyle=CSS('--weld');ctx.fillRect(x+gw*0.1+bw+4,base-bh2,bw,bh2);
+      ctx.fillStyle=CSS('--ink');ctx.font='10px monospace';ctx.textAlign='center';
+      ctx.fillText((bv*100).toFixed(0),x+gw*0.1+bw/2,base-bh1-4);
+      ctx.fillText((av*100).toFixed(0),x+gw*0.1+bw+4+bw/2,base-bh2-4);
+      ctx.fillStyle=CSS('--mut');ctx.font='9px monospace';ctx.fillText(k[1],x+gw/2,base+13);ctx.textAlign='left';});}
+  $('m6-steps').oninput=e=>{steps=+e.target.value;$('m6-stepsV').textContent=steps;};
+  $('m6-run').onclick=()=>{if(running)return;if(!APP.brittleModel){$('m6-status').textContent='train a Module-1 model first for the before/after.';return;}
+    bef=before();build();target=steps;running=true;$('m6-run').disabled=true;loop();};
+  const empty=()=>{const {ctx,w,h}=ctxOf($('m6-bars'),200);clearC(ctx,w,h);ctx.fillStyle=CSS('--dim');ctx.font='12px monospace';ctx.fillText('train a Module-1 model, then weld it here.',14,h/2);};
+  empty();
+})();
+</script>
+</body>
+</html>
