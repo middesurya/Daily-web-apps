@@ -4,7 +4,7 @@
 > and o1‑style reasoning models — live in your browser. From‑scratch, gradient‑checked,
 > zero dependencies.
 
-**[▶ Live demo](https://daily-webapp-2026-08-16-grpolab.vercel.app)** · single `index.html`, no build step, nothing leaves your machine.
+Single `index.html`, no build step, nothing leaves your machine — open the file or serve the folder on any static host.
 
 ![overview](https://img.shields.io/badge/algorithm-GRPO-57d1ff) ![rlvr](https://img.shields.io/badge/paradigm-RLVR-7cff9b) ![deps](https://img.shields.io/badge/dependencies-0-b98cff)
 
@@ -93,4 +93,4 @@ node -e 'const {GRPOTrainer,gradCheck}=require("./src/engine.js");
 
 ## License
 
-MIT © 2026 Surya Midde. Part of the [daily‑webapp](https://github.com/middesurya?tab=repositories&q=daily-webapp) series — a new production‑ready POC built from trending ideas every day.
+MIT © 2026 Surya Midde. Part of the daily‑webapp series — a new production‑ready POC built from trending ideas every day.
