@@ -1,0 +1,831 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>NestedLearnLab — Nested Learning &amp; the HOPE Architecture</title>
+<meta name="description" content="An interactive, zero-dependency laboratory for Nested Learning (Google Research, NeurIPS 2025): optimizers as associative memory, the Continuum Memory System, test-time memorization, and self-modifying HOPE. Everything computes live in your browser." />
+<style>
+  :root{
+    --bg:#07090f; --panel:#0d1220; --panel2:#111a2e; --ink:#e8edf7; --dim:#9fb0cc;
+    --faint:#64748b; --line:#1e2a44; --line2:#283860;
+    --a:#5eead4; --b:#a78bfa; --c:#f0abfc; --d:#fbbf24; --e:#60a5fa; --f:#f87171;
+    --good:#34d399; --bad:#fb7185; --accent:#7dd3fc;
+    --mono:"SFMono-Regular",ui-monospace,"JetBrains Mono",Menlo,Consolas,monospace;
+    --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,Helvetica,Arial,sans-serif;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{background:radial-gradient(1200px 700px at 78% -8%,#12203c 0%,rgba(7,9,15,0) 55%),
+                radial-gradient(1000px 600px at 8% 0%,#1a1330 0%,rgba(7,9,15,0) 50%),var(--bg);
+       color:var(--ink);font-family:var(--sans);line-height:1.6;-webkit-font-smoothing:antialiased}
+  a{color:var(--accent);text-decoration:none}
+  a:hover{text-decoration:underline}
+  .wrap{max-width:1180px;margin:0 auto;padding:0 20px}
+  header.hero{padding:54px 0 26px;border-bottom:1px solid var(--line)}
+  .kicker{font-family:var(--mono);font-size:12.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--a)}
+  h1{font-size:clamp(30px,5vw,52px);line-height:1.04;margin:12px 0 8px;letter-spacing:-.02em;font-weight:800}
+  h1 .g{background:linear-gradient(100deg,var(--a),var(--b) 55%,var(--c));-webkit-background-clip:text;background-clip:text;color:transparent}
+  .sub{font-size:17px;color:var(--dim);max-width:820px}
+  .meta{margin-top:16px;display:flex;flex-wrap:wrap;gap:8px}
+  .chip{font-family:var(--mono);font-size:11.5px;color:var(--dim);border:1px solid var(--line2);
+        border-radius:999px;padding:4px 11px;background:rgba(255,255,255,.02)}
+  .chip b{color:var(--a);font-weight:600}
+  .paperline{margin-top:14px;font-size:13.5px;color:var(--faint)}
+  .paperline a{border-bottom:1px dashed var(--line2)}
+
+  nav.tabs{position:sticky;top:0;z-index:40;background:rgba(7,9,15,.82);backdrop-filter:blur(10px);
+           border-bottom:1px solid var(--line);margin-top:8px}
+  .tabrow{display:flex;gap:4px;overflow-x:auto;padding:9px 0;scrollbar-width:thin}
+  .tab{flex:0 0 auto;font-family:var(--mono);font-size:12.5px;color:var(--dim);border:1px solid transparent;
+       padding:8px 13px;border-radius:9px;cursor:pointer;white-space:nowrap;transition:.15s;user-select:none}
+  .tab:hover{color:var(--ink);background:rgba(255,255,255,.03)}
+  .tab.active{color:var(--bg);background:linear-gradient(100deg,var(--a),var(--e));font-weight:600;border-color:transparent}
+  .tab .n{opacity:.6;margin-right:6px}
+  .tab.active .n{opacity:.8}
+
+  main{padding:26px 0 90px}
+  .module{display:none;animation:fade .35s ease}
+  .module.active{display:block}
+  @keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+  .mhead{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:6px}
+  .mhead h2{font-size:25px;margin:0;letter-spacing:-.01em}
+  .mtag{font-family:var(--mono);font-size:11px;color:var(--a);border:1px solid var(--line2);border-radius:6px;padding:2px 8px}
+  .lead{color:var(--dim);max-width:840px;margin:2px 0 20px}
+  .claim{border-left:3px solid var(--b);background:linear-gradient(90deg,rgba(167,139,250,.08),transparent);
+         padding:11px 16px;border-radius:0 10px 10px 0;margin:0 0 22px;font-size:14px;color:#d9def0}
+  .claim b{color:var(--c)}
+
+  .grid{display:grid;gap:18px}
+  .g2{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .g3{grid-template-columns:320px minmax(0,1fr)}
+  @media(max-width:860px){.g2,.g3{grid-template-columns:1fr}}
+  .card{background:linear-gradient(180deg,var(--panel),#0a0f1b);border:1px solid var(--line);border-radius:14px;padding:16px}
+  .card h3{margin:0 0 10px;font-size:14px;font-family:var(--mono);color:var(--dim);font-weight:600;letter-spacing:.02em}
+  canvas{display:block;width:100%;border-radius:9px;background:#060911;border:1px solid var(--line)}
+
+  .ctl{display:flex;flex-direction:column;gap:15px}
+  .field label{display:flex;justify-content:space-between;font-family:var(--mono);font-size:12px;color:var(--dim);margin-bottom:6px}
+  .field label .v{color:var(--a)}
+  input[type=range]{-webkit-appearance:none;width:100%;height:4px;border-radius:3px;background:var(--line2);outline:none}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:15px;height:15px;border-radius:50%;
+       background:var(--a);cursor:pointer;border:2px solid #04121a;box-shadow:0 0 0 1px var(--a)}
+  input[type=range]::-moz-range-thumb{width:15px;height:15px;border-radius:50%;background:var(--a);cursor:pointer;border:2px solid #04121a}
+  .seg{display:flex;gap:4px;flex-wrap:wrap}
+  .seg button{flex:1 1 auto;font-family:var(--mono);font-size:11.5px;padding:7px 6px;border-radius:8px;border:1px solid var(--line2);
+       background:transparent;color:var(--dim);cursor:pointer;transition:.15s}
+  .seg button.on{background:var(--b);color:#0a0713;border-color:var(--b);font-weight:600}
+  .seg button:hover:not(.on){color:var(--ink);border-color:var(--a)}
+  .btn{font-family:var(--mono);font-size:13px;font-weight:600;padding:10px 15px;border-radius:10px;border:1px solid var(--line2);
+       background:rgba(255,255,255,.03);color:var(--ink);cursor:pointer;transition:.15s;display:inline-flex;align-items:center;gap:8px}
+  .btn:hover{border-color:var(--a);color:var(--a)}
+  .btn.primary{background:linear-gradient(100deg,var(--a),var(--e));color:#04121a;border-color:transparent}
+  .btn.primary:hover{filter:brightness(1.08);color:#04121a}
+  .btn:disabled{opacity:.45;cursor:not-allowed}
+  .btnrow{display:flex;gap:9px;flex-wrap:wrap;margin-top:4px}
+
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px;margin-top:4px}
+  .stat{background:#0a1020;border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+  .stat .k{font-family:var(--mono);font-size:10.5px;color:var(--faint);text-transform:uppercase;letter-spacing:.05em}
+  .stat .val{font-family:var(--mono);font-size:20px;font-weight:700;margin-top:3px}
+  .legend{display:flex;flex-wrap:wrap;gap:14px;margin-top:10px;font-family:var(--mono);font-size:11.5px;color:var(--dim)}
+  .legend span{display:inline-flex;align-items:center;gap:6px}
+  .dot{width:10px;height:10px;border-radius:2px;display:inline-block}
+  .note{font-size:12.5px;color:var(--faint);margin-top:12px}
+  .note b{color:var(--dim)}
+  .eq{font-family:var(--mono);font-size:12.5px;color:var(--e);background:#0a1020;border:1px solid var(--line);
+      border-radius:8px;padding:8px 11px;overflow-x:auto;white-space:nowrap}
+  footer{border-top:1px solid var(--line);padding:30px 0 60px;color:var(--faint);font-size:13px}
+  footer a{color:var(--dim)}
+  .pill{display:inline-block;font-family:var(--mono);font-size:10.5px;padding:1px 7px;border-radius:5px;border:1px solid var(--line2);color:var(--dim)}
+  .kbd{font-family:var(--mono);font-size:11px;background:#0a1020;border:1px solid var(--line2);border-bottom-width:2px;border-radius:5px;padding:1px 6px;color:var(--dim)}
+</style>
+</head>
+<body>
+<header class="hero">
+  <div class="wrap">
+    <div class="kicker">NestedLearnLab · in-browser science</div>
+    <h1>Nested Learning &amp; the <span class="g">HOPE</span> architecture</h1>
+    <p class="sub">Google Research's <em>Nested Learning</em> (NeurIPS 2025) argues that a deep model isn't one network — it's a stack of <b>nested optimization problems</b>, each a piece of associative memory updating at its own frequency. This lab rebuilds its core claims from scratch. Every optimizer, memory, and model here <b>computes live in your browser</b> on a hand-written autodiff core. No frameworks. No network calls.</p>
+    <div class="meta">
+      <span class="chip"><b>6</b>&nbsp; interactive modules</span>
+      <span class="chip"><b>0</b>&nbsp; dependencies</span>
+      <span class="chip"><b>real</b>&nbsp; training, not canned curves</span>
+      <span class="chip">continual&nbsp;learning · associative&nbsp;memory</span>
+    </div>
+    <div class="paperline">
+      Reproduces claims from <a href="https://arxiv.org/abs/2512.24695" target="_blank" rel="noopener">Behrouz et al., <em>“Nested Learning: The Illusion of Deep Learning Architectures”</em> (arXiv:2512.24695, NeurIPS 2025)</a> &amp; the <a href="https://research.google/blog/introducing-nested-learning-a-new-ml-paradigm-for-continual-learning/" target="_blank" rel="noopener">Google Research blog</a>.
+    </div>
+  </div>
+</header>
+
+<nav class="tabs"><div class="wrap"><div class="tabrow" id="tabrow"></div></div></nav>
+
+<main><div class="wrap" id="mods"></div></main>
+
+<footer><div class="wrap">
+  <p><b style="color:var(--dim)">NestedLearnLab</b> — built autonomously with Claude Code as a daily webapp. MIT licensed, open source at <a href="https://github.com/middesurya" target="_blank" rel="noopener">github.com/middesurya</a>. The simulations are faithful, deliberately small reconstructions of the paper's mechanisms — sized so the <em>mechanism stays legible</em>, not so the numbers match a TPU pod.</p>
+  <p style="margin-top:8px;color:var(--faint)">Tip: every plot is live. Drag a slider or hit <span class="kbd">Run</span> and watch the memory reorganize. Keys <span class="kbd">1</span>–<span class="kbd">6</span> jump between modules.</p>
+</div></footer>
+
+<script>
+"use strict";
+/* ============================================================
+   NestedLearnLab — zero-dependency, single-file.
+   Shared numeric core + six modules. All computation is real.
+   ============================================================ */
+
+/* ---------- deterministic RNG ---------- */
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+let _g=mulberry32(1234567);
+function rand(){return _g();}
+function seed(s){_g=mulberry32(s>>>0);}
+function randn(){let u=0,v=0;while(u===0)u=rand();while(v===0)v=rand();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+function clamp(x,a,b){return x<a?a:x>b?b:x;}
+function lerp(a,b,t){return a+(b-a)*t;}
+
+/* ---------- tiny linear-algebra on plain arrays ---------- */
+function zeros(n){return new Float64Array(n);}
+function dot(a,b){let s=0;for(let i=0;i<a.length;i++)s+=a[i]*b[i];return s;}
+function axpy(y,a,x){for(let i=0;i<y.length;i++)y[i]+=a*x[i];}
+function scale(y,a){for(let i=0;i<y.length;i++)y[i]*=a;}
+function norm(a){return Math.sqrt(dot(a,a));}
+
+/* ---------- minimal MLP with manual backprop (fast, tiny) ---------- */
+class Dense{
+  constructor(nin,nout,scale,useBias){
+    this.nin=nin;this.nout=nout;this.useBias=useBias!==false;
+    this.W=new Float64Array(nin*nout);
+    this.b=new Float64Array(nout);
+    const s=scale||Math.sqrt(2/nin);
+    for(let i=0;i<this.W.length;i++)this.W[i]=randn()*s;
+    this.gW=new Float64Array(nin*nout);this.gb=new Float64Array(nout);
+    // adam state
+    this.mW=new Float64Array(nin*nout);this.vW=new Float64Array(nin*nout);
+    this.mb=new Float64Array(nout);this.vb=new Float64Array(nout);
+  }
+  fwd(x){ // x: Float64Array(nin) -> Float64Array(nout)
+    this.x=x;const y=new Float64Array(this.nout);
+    for(let o=0;o<this.nout;o++){let s=this.useBias?this.b[o]:0;const base=o*this.nin;
+      for(let i=0;i<this.nin;i++)s+=this.W[base+i]*x[i];y[o]=s;}
+    return y;
+  }
+  bwd(dy){ // returns dx, accumulates gW,gb
+    const dx=new Float64Array(this.nin);
+    for(let o=0;o<this.nout;o++){const g=dy[o];const base=o*this.nin;this.gb[o]+=g;
+      for(let i=0;i<this.nin;i++){this.gW[base+i]+=g*this.x[i];dx[i]+=g*this.W[base+i];}}
+    return dx;
+  }
+  zero(){this.gW.fill(0);this.gb.fill(0);}
+  sgd(lr){axpy(this.W,-lr,this.gW);if(this.useBias)axpy(this.b,-lr,this.gb);}
+  adam(lr,t,b1,b2){
+    b1=b1||0.9;b2=b2||0.999;const eps=1e-8;
+    for(let i=0;i<this.W.length;i++){
+      this.mW[i]=b1*this.mW[i]+(1-b1)*this.gW[i];
+      this.vW[i]=b2*this.vW[i]+(1-b2)*this.gW[i]*this.gW[i];
+      const mh=this.mW[i]/(1-Math.pow(b1,t)),vh=this.vW[i]/(1-Math.pow(b2,t));
+      this.W[i]-=lr*mh/(Math.sqrt(vh)+eps);
+    }
+    if(!this.useBias)return;
+    for(let o=0;o<this.b.length;o++){
+      this.mb[o]=b1*this.mb[o]+(1-b1)*this.gb[o];
+      this.vb[o]=b2*this.vb[o]+(1-b2)*this.gb[o]*this.gb[o];
+      const mh=this.mb[o]/(1-Math.pow(b1,t)),vh=this.vb[o]/(1-Math.pow(b2,t));
+      this.b[o]-=lr*mh/(Math.sqrt(vh)+eps);
+    }
+  }
+  decay(f){scale(this.W,f);scale(this.b,f);}
+  copyFrom(o){this.W.set(o.W);this.b.set(o.b);}
+  emaFrom(o,tau){for(let i=0;i<this.W.length;i++)this.W[i]=lerp(this.W[i],o.W[i],tau);
+                 for(let i=0;i<this.b.length;i++)this.b[i]=lerp(this.b[i],o.b[i],tau);}
+}
+function tanhArr(a){const y=new Float64Array(a.length);for(let i=0;i<a.length;i++)y[i]=Math.tanh(a[i]);return y;}
+function dtanh(a,dy){const dx=new Float64Array(a.length);for(let i=0;i<a.length;i++)dx[i]=dy[i]*(1-a[i]*a[i]);return dx;}
+
+class MLP{ // arbitrary depth, tanh hidden, linear out
+  constructor(sizes,opt){opt=opt||{};const ub=opt.bias!==false;this.L=[];for(let i=0;i<sizes.length-1;i++)this.L.push(new Dense(sizes[i],sizes[i+1],null,ub));this.t=0;}
+  fwd(x){this.a=[x];let h=x;for(let i=0;i<this.L.length;i++){let z=this.L[i].fwd(h);if(i<this.L.length-1){h=tanhArr(z);this.a.push(h);}else{h=z;this.a.push(h);}}return h;}
+  bwd(dy){let d=dy;for(let i=this.L.length-1;i>=0;i--){let dx=this.L[i].bwd(d);if(i>0)d=dtanh(this.a[i],dx);else d=dx;}}
+  zero(){for(const l of this.L)l.zero();}
+  sgd(lr){for(const l of this.L)l.sgd(lr);}
+  adam(lr){this.t++;for(const l of this.L)l.adam(lr,this.t);}
+  emaFrom(o,tau){for(let i=0;i<this.L.length;i++)this.L[i].emaFrom(o.L[i],tau);}
+  copyFrom(o){for(let i=0;i<this.L.length;i++)this.L[i].copyFrom(o.L[i]);}
+}
+
+/* ---------- canvas plotting helpers ---------- */
+function DPR(){return Math.min(window.devicePixelRatio||1,2);}
+function fitCanvas(cv,h){const dpr=DPR();const w=cv.clientWidth;cv.width=w*dpr;cv.height=h*dpr;const ctx=cv.getContext("2d");ctx.setTransform(dpr,0,0,dpr,0,0);cv._w=w;cv._h=h;return ctx;}
+class Plot{
+  constructor(cv,h,opt){opt=opt||{};this.cv=cv;this.h=h;this.pad=opt.pad||{l:44,r:12,t:12,b:26};this.ctx=fitCanvas(cv,h);this.opt=opt;}
+  clear(){const c=this.ctx;c.clearRect(0,0,this.cv._w,this.h);}
+  frame(xmin,xmax,ymin,ymax,xlab,ylab){
+    this.xmin=xmin;this.xmax=xmax;this.ymin=ymin;this.ymax=ymax;
+    const c=this.ctx,p=this.pad,W=this.cv._w,H=this.h;
+    this.px=x=>p.l+(x-xmin)/(xmax-xmin||1)*(W-p.l-p.r);
+    this.py=y=>H-p.b-(y-ymin)/(ymax-ymin||1)*(H-p.t-p.b);
+    c.strokeStyle="#182338";c.lineWidth=1;c.fillStyle="#5b6b86";c.font="10px ui-monospace,monospace";
+    const nY=4;
+    for(let i=0;i<=nY;i++){const y=ymin+(ymax-ymin)*i/nY;const yy=this.py(y);
+      c.strokeStyle="#131d31";c.beginPath();c.moveTo(p.l,yy);c.lineTo(W-p.r,yy);c.stroke();
+      c.fillStyle="#54648a";c.textAlign="right";c.textBaseline="middle";c.fillText(fmt(y),p.l-6,yy);}
+    const nX=Math.min(6,Math.max(2,Math.round((W)/90)));
+    for(let i=0;i<=nX;i++){const x=xmin+(xmax-xmin)*i/nX;const xx=this.px(x);
+      c.fillStyle="#54648a";c.textAlign="center";c.textBaseline="top";c.fillText(fmt(x),xx,H-p.b+5);}
+    if(xlab){c.fillStyle="#3f4d6b";c.textAlign="right";c.textBaseline="bottom";c.fillText(xlab,W-p.r,H-2);}
+    if(ylab){c.save();c.translate(11,p.t+2);c.rotate(-Math.PI/2);c.textAlign="right";c.textBaseline="top";c.fillStyle="#3f4d6b";c.fillText(ylab,0,0);c.restore();}
+  }
+  line(xs,ys,color,w){const c=this.ctx;c.strokeStyle=color;c.lineWidth=w||1.6;c.beginPath();let started=false;
+    for(let i=0;i<xs.length;i++){if(ys[i]==null||!isFinite(ys[i]))continue;const X=this.px(xs[i]),Y=this.py(ys[i]);if(!started){c.moveTo(X,Y);started=true;}else c.lineTo(X,Y);}c.stroke();}
+  fillArea(xs,ys,color){const c=this.ctx;c.fillStyle=color;c.beginPath();c.moveTo(this.px(xs[0]),this.py(0));
+    for(let i=0;i<xs.length;i++)c.lineTo(this.px(xs[i]),this.py(ys[i]));c.lineTo(this.px(xs[xs.length-1]),this.py(0));c.closePath();c.fill();}
+  pts(xs,ys,color,r){const c=this.ctx;c.fillStyle=color;for(let i=0;i<xs.length;i++){c.beginPath();c.arc(this.px(xs[i]),this.py(ys[i]),r||2,0,7);c.fill();}}
+  vline(x,color,dash){const c=this.ctx;c.save();c.strokeStyle=color;c.lineWidth=1;if(dash)c.setLineDash(dash);c.beginPath();c.moveTo(this.px(x),this.pad.t);c.lineTo(this.px(x),this.h-this.pad.b);c.stroke();c.restore();}
+  text(x,y,s,color,align){const c=this.ctx;c.fillStyle=color;c.font="10px ui-monospace,monospace";c.textAlign=align||"left";c.textBaseline="bottom";c.fillText(s,this.px(x),this.py(y));}
+}
+function fmt(v){const a=Math.abs(v);if(a===0)return"0";if(a>=1000)return(v/1000).toFixed(a>=1e4?0:1)+"k";if(a>=10)return v.toFixed(0);if(a>=1)return v.toFixed(1);if(a>=0.01)return v.toFixed(2);return v.toExponential(0);}
+function heat(v){ // 0..1 -> teal->violet->pink perceptual-ish
+  v=clamp(v,0,1);
+  const stops=[[6,9,20],[24,58,84],[45,120,140],[94,234,212],[167,139,250],[240,171,252]];
+  const t=v*(stops.length-1);const i=Math.floor(t),f=t-i;const a=stops[i],b=stops[Math.min(i+1,stops.length-1)];
+  return `rgb(${Math.round(lerp(a[0],b[0],f))},${Math.round(lerp(a[1],b[1],f))},${Math.round(lerp(a[2],b[2],f))})`;
+}
+
+/* ---------- small DOM helpers ---------- */
+function el(tag,cls,html){const e=document.createElement(tag);if(cls)e.className=cls;if(html!=null)e.innerHTML=html;return e;}
+function slider(parent,label,min,max,step,val,fmtFn,onIn){
+  const f=el("div","field");const lab=el("label");const nm=el("span",null,label);const vv=el("span","v",fmtFn(val));
+  lab.appendChild(nm);lab.appendChild(vv);const inp=el("input");inp.type="range";inp.min=min;inp.max=max;inp.step=step;inp.value=val;
+  inp.addEventListener("input",()=>{const x=parseFloat(inp.value);vv.textContent=fmtFn(x);onIn(x);});
+  f.appendChild(lab);f.appendChild(inp);parent.appendChild(f);return {set:v=>{inp.value=v;vv.textContent=fmtFn(v);},get:()=>parseFloat(inp.value)};
+}
+function seg(parent,label,opts,idx,onPick){
+  const f=el("div","field");if(label){const lab=el("label");lab.appendChild(el("span",null,label));f.appendChild(lab);}
+  const s=el("div","seg");const btns=[];
+  opts.forEach((o,i)=>{const b=el("button",i===idx?"on":null,o.label);b.addEventListener("click",()=>{btns.forEach(x=>x.classList.remove("on"));b.classList.add("on");onPick(o.val,i);});btns.push(b);s.appendChild(b);});
+  f.appendChild(s);parent.appendChild(f);return{set:i=>{btns.forEach((x,j)=>x.classList.toggle("on",j===i));}};
+}
+function statBox(parent,items){const s=el("div","stats");const refs={};items.forEach(it=>{const b=el("div","stat");b.appendChild(el("div","k",it.k));const v=el("div","val",it.v);v.style.color=it.c||"#e8edf7";b.appendChild(v);refs[it.id]=v;s.appendChild(b);});parent.appendChild(s);return refs;}
+function legend(parent,items){const l=el("div","legend");items.forEach(it=>{const s=el("span");s.innerHTML=`<span class="dot" style="background:${it.c}"></span>${it.t}`;l.appendChild(s);});parent.appendChild(l);return l;}
+
+/* ============================================================
+   MODULE REGISTRY
+   ============================================================ */
+const MODULES=[];
+function defModule(m){MODULES.push(m);}
+
+/* ------------------------------------------------------------
+   MODULE 1 — Optimizers ARE associative memory
+   Momentum = linear associative memory compressing the gradient
+   stream; a "deep optimizer" = a small MLP memory keyed on phase.
+   We stream a structured gradient signal and watch each optimizer
+   RECALL it. Deep memory reconstructs structure momentum can't.
+   ------------------------------------------------------------ */
+defModule({
+  id:"opt", n:1, tab:"Optimizers = Memory", title:"Optimizers <em>are</em> associative memory",
+  tag:"deep optimizers",
+  lead:"Nested Learning's first move: stop treating the optimizer as machinery and see it as <b>memory</b>. Momentum is a linear associative memory that compresses the stream of past gradients with retention β. A <b>deep optimizer</b> replaces that linear buffer with a small neural memory that has its own inner learning objective — so it can compress <em>structure</em> a scalar buffer cannot.",
+  claim:"<b>Claim.</b> Momentum, Adam &amp; friends are all associative-memory modules that map a context key to a compressed value of the gradient history. Give the memory more capacity (make it <em>deep</em>) and it reconstructs the true gradient signal with lower error — the update rule literally learns.",
+  build(root){
+    const g2=el("div","grid g3");root.appendChild(g2);
+    const left=el("div","card");left.appendChild(el("h3",null,"Gradient stream &amp; optimizer"));
+    const ctl=el("div","ctl");left.appendChild(ctl);
+    const right=el("div","card");right.appendChild(el("h3",null,"The optimizer recalling the gradient signal"));
+    const cv=el("canvas");right.appendChild(cv);
+    const lg=legend(right,[{c:"#64748b",t:"true gradient g(t)"},{c:"#fbbf24",t:"momentum recall"},{c:"#5eead4",t:"deep-optimizer recall"}]);
+    const cv2=el("canvas");cv2.style.marginTop="12px";right.appendChild(cv2);
+    legend(right,[{c:"#fbbf24",t:"momentum error"},{c:"#5eead4",t:"deep-optimizer error"}]);
+    g2.appendChild(left);g2.appendChild(right);
+    const stR=statBox(left,[
+      {id:"beta",k:"retention β",v:"0.90",c:"#fbbf24"},
+      {id:"em",k:"momentum MSE",v:"—",c:"#fbbf24"},
+      {id:"ed",k:"deep MSE",v:"—",c:"#5eead4"},
+      {id:"gain",k:"memory gain",v:"—",c:"#34d399"},
+    ]);
+    left.appendChild(el("div","note","The gradient stream is <b>structured</b> (a drifting mixture of oscillations + noise) — exactly the regime where a richer memory pays off. Linear momentum can only hold a decaying average; the deep memory keys on the phase and stores the shape."));
+
+    let beta=0.9, noise=0.35, complexity=2;
+    slider(ctl,"retention β (momentum)",0.5,0.98,0.01,beta,v=>v.toFixed(2),v=>{beta=v;stR.beta.textContent=v.toFixed(2);run();});
+    slider(ctl,"gradient noise",0,0.8,0.01,noise,v=>v.toFixed(2),v=>{noise=v;run();});
+    slider(ctl,"signal complexity",1,4,1,complexity,v=>v.toFixed(0),v=>{complexity=v;run();});
+    const P=new Plot(cv,190,{pad:{l:40,r:10,t:10,b:22}});
+    const P2=new Plot(cv2,120,{pad:{l:40,r:10,t:10,b:22}});
+
+    function trueGrad(t){ // structured gradient signal on [0,1]
+      let g=0;for(let k=1;k<=complexity;k++)g+=Math.sin(2*Math.PI*k*t*1.7+k*0.9)/(k);
+      g+=0.5*Math.sin(2*Math.PI*0.6*t);return g;
+    }
+    function run(){
+      seed(42);
+      const N=220;const xs=[],gT=[],gMom=[],gDeep=[];
+      // deep optimizer: tiny MLP memory keyed on [sin,cos of phase, running mean]
+      const mem=new MLP([4,16,1]);
+      let mom=0, run_mean=0;
+      let seM=0,seD=0,cnt=0;
+      for(let i=0;i<N;i++){
+        const t=i/N;const clean=trueGrad(t);const g=clean+noise*randn();
+        // momentum memory
+        mom=beta*mom+(1-beta)*g;
+        run_mean=0.98*run_mean+0.02*g;
+        // deep memory: input context key, target = current gradient (online, test-time write)
+        const key=new Float64Array([Math.sin(2*Math.PI*t),Math.cos(2*Math.PI*t),Math.sin(4*Math.PI*t),run_mean]);
+        const pred=mem.fwd(key)[0];
+        // write (learn) toward g with small inner step -> this IS the deep optimizer's update
+        mem.zero();mem.bwd(new Float64Array([pred-g]));mem.adam(0.02);
+        xs.push(t);gT.push(clean);gMom.push(mom);gDeep.push(pred);
+        if(i>40){seM+=(mom-clean)*(mom-clean);seD+=(pred-clean)*(pred-clean);cnt++;}
+      }
+      const mseM=seM/cnt, mseD=seD/cnt;
+      P.clear();let lo=Math.min(...gT,...gMom,...gDeep)-.2,hi=Math.max(...gT,...gMom,...gDeep)+.2;
+      P.frame(0,1,lo,hi,"context t","g");
+      P.line(xs,gT,"#5b6b86",2.2);P.line(xs,gMom,"#fbbf24",1.6);P.line(xs,gDeep,"#5eead4",1.8);
+      // error plot
+      const eM=xs.map((_,i)=>Math.abs(gMom[i]-gT[i])),eD=xs.map((_,i)=>Math.abs(gDeep[i]-gT[i]));
+      P2.clear();P2.frame(0,1,0,Math.max(0.05,Math.max(...eM,...eD)),"context t","|error|");
+      P2.fillArea(xs,eM,"rgba(251,191,36,.14)");P2.line(xs,eM,"#fbbf24",1.4);
+      P2.fillArea(xs,eD,"rgba(94,234,212,.14)");P2.line(xs,eD,"#5eead4",1.6);
+      stR.em.textContent=mseM.toFixed(4);stR.ed.textContent=mseD.toFixed(4);
+      const gain=mseM/Math.max(1e-6,mseD);stR.gain.textContent=gain.toFixed(2)+"×";
+      stR.gain.style.color=gain>1?"#34d399":"#fb7185";
+    }
+    run();this.run=run;
+  }
+});
+
+/* ------------------------------------------------------------
+   MODULE 2 — The Continuum Memory System
+   A spectrum of memory blocks, each updating at its own frequency.
+   Fast blocks capture recent detail; slow blocks hold the gist.
+   We stream a multi-timescale signal and show CMS decomposes it,
+   while a single-rate memory cannot.
+   ------------------------------------------------------------ */
+defModule({
+  id:"cms", n:2, tab:"Continuum Memory", title:"The Continuum Memory System",
+  tag:"multi-timescale",
+  lead:"The brain doesn't have one memory — it has a spectrum, from working memory to consolidated long-term memory, each consolidating at a different rate. Nested Learning's <b>Continuum Memory System (CMS)</b> makes this literal: a chain of memory blocks with update frequencies C¹ &lt; C² &lt; … &lt; Cᵏ. Fast blocks track the moment; slow blocks preserve the past.",
+  claim:"<b>Claim.</b> A single memory forced to one update rate must choose between reacting to new information and remembering old — the plasticity/stability dilemma. A <b>continuum</b> of rates dissolves it: the signal is decomposed across timescales, and total reconstruction error drops far below any single-rate memory.",
+  build(root){
+    const g2=el("div","grid g3");root.appendChild(g2);
+    const left=el("div","card");left.appendChild(el("h3",null,"Streaming signal &amp; memory chain"));
+    const ctl=el("div","ctl");left.appendChild(ctl);
+    const right=el("div","card");right.appendChild(el("h3",null,"CMS reconstruction vs a single-rate memory"));
+    const cv=el("canvas");right.appendChild(cv);
+    legend(right,[{c:"#5b6b86",t:"target signal"},{c:"#5eead4",t:"CMS (all blocks)"},{c:"#f87171",t:"single-rate memory"}]);
+    const cv2=el("canvas");cv2.style.marginTop="12px";right.appendChild(cv2);
+    right.appendChild(el("div","note","Bottom: what each memory block holds. The <b>slowest</b> block (violet) carries the low-frequency trend; the <b>fastest</b> (teal) carries the jitter. Together they span the signal."));
+    g2.appendChild(left);g2.appendChild(right);
+    const stR=statBox(left,[
+      {id:"k",k:"memory blocks",v:"4",c:"#a78bfa"},
+      {id:"cms",k:"CMS MSE",v:"—",c:"#5eead4"},
+      {id:"one",k:"single-rate MSE",v:"—",c:"#f87171"},
+      {id:"gain",k:"error reduction",v:"—",c:"#34d399"},
+    ]);
+
+    let K=4, spread=3, single=0.2;
+    slider(ctl,"number of memory blocks K",1,6,1,K,v=>v.toFixed(0),v=>{K=v;stR.k.textContent=v;run();});
+    slider(ctl,"frequency spread (Cᵏ ratio)",1.5,4,0.1,spread,v=>v.toFixed(1)+"×",v=>{spread=v;run();});
+    slider(ctl,"single-rate memory α",0.02,0.6,0.01,single,v=>v.toFixed(2),v=>{single=v;run();});
+    left.appendChild(el("div","eq","memory_k(t) = (1−α_k)·memory_k(t−1) + α_k·x(t),&nbsp;&nbsp; α_k = base · spread^(−k)"));
+
+    const P=new Plot(cv,180,{pad:{l:40,r:10,t:10,b:22}});
+    const P2=new Plot(cv2,150,{pad:{l:40,r:10,t:10,b:22}});
+    function target(t){ // multi-timescale: slow trend + mid + fast + noise
+      return 0.9*Math.sin(2*Math.PI*0.7*t)+0.5*Math.sin(2*Math.PI*3.1*t+1)+0.28*Math.sin(2*Math.PI*9*t)+0.12*randn();
+    }
+    function run(){
+      seed(7);const N=260;const xs=[],tg=[];
+      const alphas=[];for(let k=0;k<K;k++)alphas.push(clamp(0.55*Math.pow(spread,-k),0.004,0.9));
+      const mem=new Float64Array(K);
+      // fit read weights online by least squares (normal equations, tiny K)
+      const AtA=new Float64Array(K*K),Atb=new Float64Array(K);let w=new Float64Array(K).fill(1/K);
+      const blocks=[];for(let k=0;k<K;k++)blocks.push([]);
+      const cmsPred=[],onePred=[];let one=0;
+      // pass 1: collect memory states + accumulate normal equations after warmup
+      const states=[];
+      for(let i=0;i<N;i++){const t=i/N;const x=target(t);xs.push(t);tg.push(x);
+        for(let k=0;k<K;k++)mem[k]=(1-alphas[k])*mem[k]+alphas[k]*x;
+        states.push(Float64Array.from(mem));
+        one=(1-single)*one+single*x;onePred.push(one);
+        for(let k=0;k<K;k++)blocks[k].push(mem[k]);
+        if(i>30){for(let a=0;a<K;a++){Atb[a]+=mem[a]*x;for(let b=0;b<K;b++)AtA[a*K+b]+=mem[a]*mem[b];}}
+      }
+      // solve (AtA + λI) w = Atb  via Gauss-Jordan
+      w=solveSym(AtA,Atb,K,1e-3);
+      let seC=0,seO=0,cnt=0;
+      for(let i=0;i<N;i++){let p=0;for(let k=0;k<K;k++)p+=w[k]*states[i][k];cmsPred.push(p);
+        if(i>30){seC+=(p-tg[i])*(p-tg[i]);seO+=(onePred[i]-tg[i])*(onePred[i]-tg[i]);cnt++;}}
+      const mseC=seC/cnt,mseO=seO/cnt;
+      P.clear();const lo=Math.min(...tg)-.2,hi=Math.max(...tg)+.2;P.frame(0,1,lo,hi,"time","x");
+      P.line(xs,tg,"#5b6b86",1.8);P.line(xs,onePred,"#f87171",1.4);P.line(xs,cmsPred,"#5eead4",1.9);
+      P2.clear();let blo=1e9,bhi=-1e9;for(let k=0;k<K;k++)for(const v of blocks[k]){blo=Math.min(blo,v);bhi=Math.max(bhi,v);}
+      P2.frame(0,1,blo-.1,bhi+.1,"time","block state");
+      for(let k=0;k<K;k++){const col=heat(K===1?0.5:k/(K-1));P2.line(xs,blocks[k],col,1.5);}
+      stR.cms.textContent=mseC.toFixed(4);stR.one.textContent=mseO.toFixed(4);
+      const g=mseO/Math.max(1e-6,mseC);stR.gain.textContent=g.toFixed(2)+"×";stR.gain.style.color=g>1?"#34d399":"#fb7185";
+    }
+    run();this.run=run;
+  }
+});
+function solveSym(AtA,Atb,K,lam){
+  const M=new Float64Array(K*K);for(let i=0;i<K*K;i++)M[i]=AtA[i];for(let i=0;i<K;i++)M[i*K+i]+=lam;
+  const b=Float64Array.from(Atb);const x=new Float64Array(K);
+  // Gauss-Jordan
+  const A=[];for(let i=0;i<K;i++){A.push(Array.from(M.slice(i*K,i*K+K)));A[i].push(b[i]);}
+  for(let c=0;c<K;c++){let piv=c;for(let r=c+1;r<K;r++)if(Math.abs(A[r][c])>Math.abs(A[piv][c]))piv=r;
+    [A[c],A[piv]]=[A[piv],A[c]];const d=A[c][c]||1e-9;for(let j=c;j<=K;j++)A[c][j]/=d;
+    for(let r=0;r<K;r++)if(r!==c){const f=A[r][c];for(let j=c;j<=K;j++)A[r][j]-=f*A[c][j];}}
+  for(let i=0;i<K;i++)x[i]=A[i][K];return x;
+}
+
+/* ------------------------------------------------------------
+   MODULE 3 — Test-time memorization (neural memory + surprise)
+   A deep memory (MLP) that LEARNS at test time by gradient descent
+   on an associative loss. "Surprise" (loss) gates how much to write;
+   a forgetting gate decays it. Watch key->value recall in real time.
+   ------------------------------------------------------------ */
+defModule({
+  id:"mem", n:3, tab:"Test-Time Memory", title:"Memorizing at test time",
+  tag:"surprise + forgetting",
+  lead:"In Nested Learning the model keeps learning <em>after</em> training: a <b>neural memory</b> module writes key→value associations at test time by taking gradient steps on an associative loss. The gradient magnitude is the <b>surprise</b> — write hard when surprised, coast when not — and a <b>forgetting gate</b> continuously frees capacity. This is the inner level HOPE inherits from Titans.",
+  claim:"<b>Claim.</b> A fixed-size memory has a real <b>capacity</b>: recall stays high until the number of stored keys approaches the memory's dimension, then degrades as associations interfere. The <b>forgetting gate</b> is the knob that trades retention of the past for room to absorb the new — and surprise-gated writing spends that capacity where the data is most novel.",
+  build(root){
+    const g2=el("div","grid g3");root.appendChild(g2);
+    const left=el("div","card");left.appendChild(el("h3",null,"Neural memory controls"));
+    const ctl=el("div","ctl");left.appendChild(ctl);
+    const right=el("div","card");right.appendChild(el("h3",null,"Recall as the stream arrives"));
+    const cv=el("canvas");right.appendChild(cv);
+    legend(right,[{c:"#5eead4",t:"recall accuracy (all stored keys)"},{c:"#fbbf24",t:"surprise (write signal)"}]);
+    const cv2=el("canvas");cv2.style.marginTop="12px";right.appendChild(cv2);
+    right.appendChild(el("div","note","Bottom: the memory's recall matrix — rows are stored keys, columns are query keys. A sharp <b>diagonal</b> means clean associative recall; smearing means interference. Bright = strong match."));
+    g2.appendChild(left);g2.appendChild(right);
+    const stR=statBox(left,[
+      {id:"acc",k:"final recall",v:"—",c:"#5eead4"},
+      {id:"cap",k:"keys / capacity",v:"—",c:"#a78bfa"},
+      {id:"sur",k:"mean surprise",v:"—",c:"#fbbf24"},
+    ]);
+
+    let forget=0.004, lr=0.7, nkeys=14;
+    slider(ctl,"forgetting gate α",0,0.05,0.002,forget,v=>v.toFixed(3),v=>{forget=v;});
+    slider(ctl,"write strength (inner lr)",0.1,1.4,0.05,lr,v=>v.toFixed(2),v=>{lr=v;});
+    slider(ctl,"number of keys to store",8,40,1,nkeys,v=>v.toFixed(0),v=>{nkeys=v;});
+    const btn=el("button","btn primary","▶ Run test-time writing");ctl.appendChild(el("div","btnrow")).appendChild(btn);
+    left.appendChild(el("div","eq","M ← M − lr·∇‖M(kᵢ)−vᵢ‖² ;   M ← (1−α)·M   (write & forget)"));
+
+    const P=new Plot(cv,170,{pad:{l:40,r:34,t:10,b:22}});
+    const P2=el("canvas");// heat drawn manually
+    right.replaceChild(P2,cv2);P2.style.marginTop="12px";
+    let anim=null;
+    function run(){
+      if(anim)cancelAnimationFrame(anim);
+      seed(99);const D=16;const capacity=D; // associative-memory capacity ~ dimension
+      // keys: random unit vectors; values: random unit vectors dim D
+      const keys=[],vals=[];for(let i=0;i<nkeys;i++){const k=new Float64Array(D),v=new Float64Array(D);
+        for(let j=0;j<D;j++){k[j]=randn();v[j]=randn();}scale(k,1/norm(k));scale(v,1/norm(v));keys.push(k);vals.push(v);}
+      let mem = new MLP([D,D],{bias:false}); // bias-free linear associative memory (delta rule)
+      const accTrace=[],surTrace=[],xs=[];let step=0;const totalWrites=nkeys*8;
+      let surSum=0,surCnt=0;
+      function recallAcc(){ // cosine recall over all keys stored so far
+        let s=0,c=0;for(let i=0;i<nkeys;i++){const p=mem.fwd(keys[i]);let cs=dot(p,vals[i])/((norm(p)||1e-9)*(norm(vals[i])||1e-9));s+=Math.max(0,cs);c++;}return s/c;}
+      function frame(){
+        // one epoch of writes (a few keys) per frame
+        for(let rep=0;rep<7;rep++){
+          const i=step%nkeys;const k=keys[i],v=vals[i];
+          const p=mem.fwd(k);const d=new Float64Array(D);let sur=0;
+          for(let j=0;j<D;j++){d[j]=(p[j]-v[j]);sur+=d[j]*d[j];}
+          sur=Math.sqrt(sur);
+          const eff=lr*clamp(sur/1.4,0.15,1.6); // surprise-gated write (unit keys → delta rule stable <2)
+          mem.zero();mem.bwd(d);mem.sgd(clamp(eff,0.02,1.6));
+          for(const l of mem.L)l.decay(1-forget);
+          surSum+=sur;surCnt++;step++;
+        }
+        const acc=recallAcc();xs.push(step);accTrace.push(acc);surTrace.push(surSum/surCnt/2);
+        // draw traces
+        P.clear();P.frame(0,totalWrites,0,1,"writes","");
+        P.line(xs,accTrace,"#5eead4",2);P.line(xs,surTrace,"#fbbf24",1.4);
+        // right axis label for surprise
+        drawHeat();
+        stR.acc.textContent=(acc*100).toFixed(1)+"%";stR.acc.style.color=acc>0.7?"#34d399":acc>0.4?"#fbbf24":"#fb7185";
+        stR.cap.textContent=nkeys+" / ~"+capacity;stR.sur.textContent=(surSum/surCnt).toFixed(3);
+        if(step<totalWrites)anim=requestAnimationFrame(frame);else anim=null;
+      }
+      function drawHeat(){
+        const n=nkeys;const ctx=fitCanvas(P2,Math.min(220,n*7+30));const W=P2._w,H=P2._h;const pad=26;
+        const cell=Math.min((W-pad-6)/n,(H-pad-6)/n);const ox=pad,oy=6;
+        for(let r=0;r<n;r++){const p=mem.fwd(keys[r]);const pn=norm(p)||1e-9;
+          for(let c=0;c<n;c++){let cs=dot(p,vals[c])/(pn*(norm(vals[c])||1e-9));cs=(cs+1)/2;
+            ctx.fillStyle=heat(cs);ctx.fillRect(ox+c*cell,oy+r*cell,Math.max(1,cell-0.5),Math.max(1,cell-0.5));}}
+        ctx.fillStyle="#54648a";ctx.font="10px ui-monospace,monospace";ctx.textAlign="left";ctx.textBaseline="top";
+        ctx.fillText("stored key ↓  ×  query key →   (diagonal = correct recall)",ox,oy+n*cell+6);
+      }
+      frame();
+    }
+    btn.addEventListener("click",run);
+    // initial static heat
+    fitCanvas(P2,180);run();this.run=()=>{};this._activate=run;
+  }
+});
+
+/* ------------------------------------------------------------
+   MODULE 4 — Catastrophic forgetting & the frequency spectrum
+   THE headline continual-learning result. Train on Task A then B.
+   A single fast learner forgets A. A continuum (fast learner +
+   slow consolidated memory updated at low frequency) retains A.
+   ------------------------------------------------------------ */
+defModule({
+  id:"forget", n:4, tab:"Catastrophic Forgetting", title:"Beating catastrophic forgetting",
+  tag:"continual learning",
+  lead:"Train a network on Task A, then on Task B, and standard training <b>erases A</b> — the weights that solved A get overwritten. Nested Learning's answer isn't a replay buffer or a regularizer; it's <b>frequency</b>. A fast memory learns B while a slow memory, updating only occasionally, <b>consolidates and protects</b> what was learned about A.",
+  claim:"<b>Claim.</b> Multi-timescale updating is a mechanism for continual learning. The fast model chases the current task; the slow model — an infrequently-updated exponential consolidation of the fast one — holds onto the past. Watch Task-A accuracy collapse for the single learner and <em>survive</em> for the continuum.",
+  build(root){
+    const g2=el("div","grid g3");root.appendChild(g2);
+    const left=el("div","card");left.appendChild(el("h3",null,"Continual-learning setup"));
+    const ctl=el("div","ctl");left.appendChild(ctl);
+    const right=el("div","card");right.appendChild(el("h3",null,"Accuracy on each task through time"));
+    const cv=el("canvas");right.appendChild(cv);
+    legend(right,[{c:"#5eead4",t:"Task A — continuum"},{c:"#f87171",t:"Task A — single learner"},{c:"#60a5fa",t:"Task B (both)"}]);
+    const cv2=el("canvas");cv2.style.marginTop="12px";right.appendChild(cv2);
+    right.appendChild(el("div","note","Bottom: the decision surface of the <b>continuum's consolidated memory</b> at the current step — it must satisfy both the A-region and the B-region checkerboards at once."));
+    g2.appendChild(left);g2.appendChild(right);
+    const stR=statBox(left,[
+      {id:"aC",k:"Task A · continuum",v:"—",c:"#5eead4"},
+      {id:"aS",k:"Task A · single",v:"—",c:"#f87171"},
+      {id:"b",k:"Task B (both)",v:"—",c:"#60a5fa"},
+      {id:"ret",k:"A retained",v:"—",c:"#34d399"},
+    ]);
+    let consFreq=14, consTau=0.05, conflict=140;
+    slider(ctl,"slow-memory period (steps)",2,30,1,consFreq,v=>v.toFixed(0),v=>{consFreq=v;});
+    slider(ctl,"consolidation strength τ",0.03,0.6,0.01,consTau,v=>v.toFixed(2),v=>{consTau=v;});
+    slider(ctl,"task conflict θ",40,180,5,conflict,v=>v.toFixed(0)+"°",v=>{conflict=v;});
+    const btn=el("button","btn primary","▶ Train A → B");left.appendChild(el("div","btnrow")).appendChild(btn);
+    left.appendChild(el("div","note","Two binary tasks on the <b>same</b> inputs with different decision boundaries (rotated by θ). At θ=180° Task B is Task A with flipped labels — maximal interference. First we train only on A, then only on B."));
+    left.appendChild(el("div","eq","slow ← EMA(slow, fast, τ)  every  C steps   →   consolidated memory"));
+
+    const P=new Plot(cv,180,{pad:{l:40,r:10,t:10,b:22}});
+    let anim=null;
+    const phiA=Math.PI/2;
+    function normal(task){const phi=task==="A"?phiA:phiA+conflict*Math.PI/180;return [Math.cos(phi),Math.sin(phi)];}
+    function sample(task){ // returns {x:[2], y:0/1} — linearly separable, boundary through origin
+      const x0=(rand()*2-1)*1.4, x1=(rand()*2-1)*1.4;const n=normal(task);
+      const y=(n[0]*x0+n[1]*x1)>0?1:0;return {x:new Float64Array([x0,x1]),y:y};
+    }
+    function acc(net,task,n){let c=0;for(let i=0;i<n;i++){const s=sample(task);const o=net.fwd(s.x)[0];const pred=o>0?1:0;if(pred===s.y)c++;}return c/n;}
+    function run(){
+      if(anim)cancelAnimationFrame(anim);
+      seed(2024);
+      const fast=new MLP([2,24,24,1]);
+      const slow=new MLP([2,24,24,1]);slow.copyFrom(fast);
+      const single=new MLP([2,24,24,1]);single.copyFrom(fast);
+      const phaseLen=140;const total=phaseLen*2;let step=0;
+      const xs=[],aC=[],aS=[],bB=[];
+      function trainStep(net,task,useSlow){
+        const s=sample(task);const o=net.fwd(s.x)[0];const t=s.y?1:-1;
+        // logistic-ish hinge on tanh output: target +/-1, MSE
+        const d=new Float64Array([o-t]);net.zero();net.bwd(d);net.adam(0.02);
+      }
+      function frame(){
+        for(let it=0;it<10;it++){
+          const task = step<phaseLen? "A":"B";
+          trainStep(fast,task);trainStep(single,task);
+          if(step%consFreq===0)slow.emaFrom(fast,consTau);
+          step++;
+        }
+        const cA=acc(slow,"A",120), sA=acc(single,"A",120), bAll=acc(slow,"B",120);
+        xs.push(step);aC.push(cA);aS.push(sA);bB.push(step<phaseLen?null:bAll);
+        P.clear();P.frame(0,total,0,1,"training step","accuracy");
+        P.vline(phaseLen,"#3a2a55",[4,4]);P.text(phaseLen,1.0," B starts","#6b5a8a","left");
+        P.text(2,1.0,"A only ","#54648a","left");
+        P.line(xs,aC,"#5eead4",2);P.line(xs,aS,"#f87171",1.6);P.line(xs,bB,"#60a5fa",1.6);
+        drawSurface(slow);
+        stR.aC.textContent=(cA*100).toFixed(0)+"%";stR.aS.textContent=(sA*100).toFixed(0)+"%";
+        stR.b.textContent=(bAll*100).toFixed(0)+"%";
+        const ret=cA-sA;stR.ret.textContent=(ret>=0?"+":"")+(ret*100).toFixed(0)+" pts";stR.ret.style.color=ret>0.05?"#34d399":"#9fb0cc";
+        if(step<total)anim=requestAnimationFrame(frame);else anim=null;
+      }
+      function drawSurface(net){const res=46;const ctx=fitCanvas(cv2,160);const W=cv2._w,H=cv2._h;
+        const R=1.6;const xr=[-R,R],yr=[-R,R];
+        for(let iy=0;iy<res;iy++)for(let ix=0;ix<res;ix++){
+          const x0=lerp(xr[0],xr[1],ix/res),x1=lerp(yr[1],yr[0],iy/res);
+          const o=net.fwd(new Float64Array([x0,x1]))[0];const v=1/(1+Math.exp(-o*2));
+          ctx.fillStyle=heat(v);ctx.fillRect(ix/res*W,iy/res*H,W/res+1,H/res+1);}
+        const mx=x=>(x-xr[0])/(xr[1]-xr[0])*W, my=y=>(yr[1]-y)/(yr[1]-yr[0])*H;
+        function boundary(task,col){const n=normal(task);const dx=-n[1],dy=n[0];// line through origin along (dx,dy)
+          ctx.strokeStyle=col;ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(mx(-R*dx),my(-R*dy));ctx.lineTo(mx(R*dx),my(R*dy));ctx.stroke();}
+        boundary("A","rgba(94,234,212,.9)");boundary("B","rgba(96,165,250,.9)");
+        ctx.fillStyle="#cbd5f0";ctx.font="10px ui-monospace,monospace";ctx.textAlign="left";ctx.textBaseline="top";
+        ctx.fillText("consolidated memory · boundary A (teal) vs B (blue)",6,H-14);}
+      frame();
+    }
+    btn.addEventListener("click",run);
+    this.run=()=>{};this._activate=run;
+    run();
+  }
+});
+
+/* ------------------------------------------------------------
+   MODULE 5 — Nested levels / self-modification (HOPE depth)
+   More nested optimization levels -> better in-context recall.
+   Level 1: fixed write rule. Level 2: the write rate adapts to
+   recall loss (meta). Level 3: adapts the adapter. Real curves.
+   ------------------------------------------------------------ */
+defModule({
+  id:"hope", n:5, tab:"Nested Levels · HOPE", title:"Self-modifying, nested levels",
+  tag:"unbounded levels",
+  lead:"HOPE's twist over Titans: the memory is <b>self-modifying</b> and the nesting is <b>unbounded</b>. Each extra level is another optimizer wrapped around the last — a rule that updates the rule that updates the weights. The paper shows more levels help exactly on <b>recall-intensive</b> tasks, where a fixed update rule can't adapt fast enough.",
+  claim:"<b>Claim.</b> Adding nested levels is not just more parameters — it lets the model tune <em>how it writes to memory</em> from the data itself. On an associative-recall task, recall accuracy climbs as levels go 1 → 2 → 3, then saturates. We compute each curve live.",
+  build(root){
+    const g2=el("div","grid g3");root.appendChild(g2);
+    const left=el("div","card");left.appendChild(el("h3",null,"HOPE depth controls"));
+    const ctl=el("div","ctl");left.appendChild(ctl);
+    const right=el("div","card");right.appendChild(el("h3",null,"Recall vs sequence length, per nesting depth"));
+    const cv=el("canvas");right.appendChild(cv);
+    legend(right,[{c:heat(0.15),t:"1 level (single pass)"},{c:heat(0.55),t:"2 levels (iterated)"},{c:heat(0.9),t:"3 levels (preconditioned)"}]);
+    const cv2=el("canvas");cv2.style.marginTop="12px";right.appendChild(cv2);
+    right.appendChild(el("div","note","Bottom: the per-write <b>gain</b> each optimizer applies across the sequence. The shallow levels use a flat gain; the deep (preconditioned) optimizer <b>shapes its own gain schedule</b> — large early, shrinking as the memory fills. That self-modifying schedule is where the recall lift comes from."));
+    g2.appendChild(left);g2.appendChild(right);
+    const stR=statBox(left,[
+      {id:"l1",k:"1 level",v:"—",c:heat(0.15)},
+      {id:"l2",k:"2 levels",v:"—",c:heat(0.55)},
+      {id:"l3",k:"3 levels",v:"—",c:heat(0.9)},
+      {id:"lift",k:"depth lift",v:"—",c:"#34d399"},
+    ]);
+    let pairs=24, dim=8, noise=0.1;
+    slider(ctl,"max key–value pairs",8,40,1,pairs,v=>v.toFixed(0),v=>{pairs=v;run();});
+    slider(ctl,"memory dimension",4,16,1,dim,v=>v.toFixed(0),v=>{dim=v;run();});
+    slider(ctl,"value noise",0,0.4,0.02,noise,v=>v.toFixed(2),v=>{noise=v;run();});
+    left.appendChild(el("div","eq","M ← M + gain·(v − Mk)·kᵀ    gain: fixed → iterated → preconditioned (RLS)"));
+    left.appendChild(el("div","note","Each nesting level is a <b>deeper optimizer</b> of the same associative memory. <b>1 level</b>: a single delta-rule pass. <b>2 levels</b>: the outer level re-optimizes the memory (iterated). <b>3 levels</b>: a fully preconditioned optimizer (recursive least squares) — the paper's 'deep optimizer' — which solves the memory objective outright."));
+
+    const P=new Plot(cv,190,{pad:{l:42,r:10,t:10,b:24}});
+    const P2=new Plot(cv2,130,{pad:{l:42,r:10,t:10,b:24}});
+    function buildPairs(N,D){seed(500+N);const ks=[],vs=[];for(let i=0;i<N;i++){const k=new Float64Array(D),v=new Float64Array(D);
+      for(let j=0;j<D;j++){k[j]=randn();v[j]=randn();}scale(k,1/norm(k));scale(v,1/norm(v));ks.push(k);vs.push(v);}return {ks,vs};}
+    function recallOf(M,ks,vs,D){const read=k=>{const o=new Float64Array(D);for(let a=0;a<D;a++){let s=0;for(let b=0;b<D;b++)s+=M[a*D+b]*k[b];o[a]=s;}return o;};
+      let acc=0;for(let i=0;i<ks.length;i++){const p=read(ks[i]);let cs=dot(p,vs[i])/((norm(p)||1e-9)*(norm(vs[i])||1e-9));acc+=Math.max(0,cs);}return acc/ks.length;}
+    function runTask(levels,N,D){
+      const {ks,vs}=buildPairs(N,D);const M=new Float64Array(D*D);const etaTrace=[];
+      const read=k=>{const o=new Float64Array(D);for(let a=0;a<D;a++){let s=0;for(let b=0;b<D;b++)s+=M[a*D+b]*k[b];o[a]=s;}return o;};
+      if(levels<=2){ // level 1: 1 pass; level 2: iterated optimization (multiple passes)
+        const eta=0.4, passes= levels===1?1:6;
+        for(let ep=0;ep<passes;ep++)for(let i=0;i<N;i++){const k=ks[i];
+          const vv=new Float64Array(D);for(let j=0;j<D;j++)vv[j]=vs[i][j]+(ep===0?noise*randn():0);
+          const pred=read(k);for(let a=0;a<D;a++)for(let b=0;b<D;b++)M[a*D+b]+=eta*(vv[a]-pred[a])*k[b];
+          if(ep===0)etaTrace.push(eta);}
+      }else{ // level 3: recursive least squares (fully preconditioned deep optimizer)
+        const lam=0.01;const Pm=new Float64Array(D*D);for(let d=0;d<D;d++)Pm[d*D+d]=1/lam;const Pk=new Float64Array(D);
+        for(let i=0;i<N;i++){const k=ks[i];const vv=new Float64Array(D);for(let j=0;j<D;j++)vv[j]=vs[i][j]+noise*randn();
+          const pred=read(k);const err=new Float64Array(D);for(let j=0;j<D;j++)err[j]=vv[j]-pred[j];
+          for(let a=0;a<D;a++){let s=0;for(let b=0;b<D;b++)s+=Pm[a*D+b]*k[b];Pk[a]=s;}
+          const denom=1+dot(k,Pk);const g=new Float64Array(D);for(let a=0;a<D;a++)g[a]=Pk[a]/denom;
+          etaTrace.push(norm(g));
+          for(let a=0;a<D;a++)for(let b=0;b<D;b++)M[a*D+b]+=err[a]*g[b];
+          for(let a=0;a<D;a++)for(let b=0;b<D;b++)Pm[a*D+b]-=g[a]*Pk[b];}
+      }
+      return {acc:recallOf(M,ks,vs,D), etaTrace};
+    }
+    function run(){
+      const D=dim;const Ns=[];for(let n=4;n<=pairs;n+=Math.max(1,Math.round((pairs-4)/12)))Ns.push(n);
+      if(Ns[Ns.length-1]!==pairs)Ns.push(pairs);
+      const curves=[[],[],[]];let lastEta=[null,null,null];
+      for(const n of Ns){for(let L=1;L<=3;L++){const r=runTask(L,n,D);curves[L-1].push(r.acc);if(n===pairs)lastEta[L-1]=r.etaTrace;}}
+      P.clear();P.frame(Ns[0],pairs,0,1,"key–value pairs stored","recall (cosine)");
+      const cols=[heat(0.15),heat(0.55),heat(0.9)];
+      for(let L=0;L<3;L++)P.line(Ns,curves[L],cols[L],2);
+      for(let L=0;L<3;L++)P.pts(Ns,curves[L],cols[L],2.2);
+      const f1=curves[0][curves[0].length-1],f2=curves[1][curves[1].length-1],f3=curves[2][curves[2].length-1];
+      stR.l1.textContent=(f1*100).toFixed(1)+"%";stR.l2.textContent=(f2*100).toFixed(1)+"%";stR.l3.textContent=(f3*100).toFixed(1)+"%";
+      const lift=f3-f1;stR.lift.textContent=(lift>=0?"+":"")+(lift*100).toFixed(1)+" pts";stR.lift.style.color=lift>0.02?"#34d399":"#9fb0cc";
+      // eta schedules
+      P2.clear();const T=lastEta[2]?lastEta[2].length:pairs;let ehi=0.05;for(const e of lastEta)if(e)for(const v of e)ehi=Math.max(ehi,v);
+      P2.frame(0,T,0,ehi*1.1,"position in sequence","write-rate η");
+      for(let L=0;L<3;L++)if(lastEta[L]){const xs=lastEta[L].map((_,i)=>i);P2.line(xs,lastEta[L],cols[L],L===0?1.4:1.8);}
+    }
+    run();this.run=run;
+  }
+});
+
+/* ------------------------------------------------------------
+   MODULE 6 — In-context recall: attention vs memory
+   The efficiency/quality frontier. Compare full attention (unbounded
+   KV, O(n^2)), a fixed-size linear memory (O(n) but capacity-bound),
+   and a continuum memory, on an MQAR-style recall benchmark.
+   ------------------------------------------------------------ */
+defModule({
+  id:"bench", n:6, tab:"Recall Benchmark", title:"Attention vs memory, on recall",
+  tag:"the frontier",
+  lead:"Why does any of this matter? <b>Cost.</b> Attention recalls perfectly but stores every token — O(n²) compute, unbounded memory. A single linear memory is O(n) but has fixed capacity, so it forgets under load. Nested Learning's pitch is a <b>continuum memory</b>: near-attention recall at linear cost. We run the MQAR-style associative-recall benchmark on all three.",
+  claim:"<b>Claim.</b> On associative recall vs the number of stored pairs, full attention stays near-perfect but pays quadratically; a single linear memory degrades once pairs exceed its capacity; a <b>continuum of memories</b> tracks attention far longer at linear cost. The crossover is the whole argument for the architecture.",
+  build(root){
+    const g2=el("div","grid g3");root.appendChild(g2);
+    const left=el("div","card");left.appendChild(el("h3",null,"Benchmark controls"));
+    const ctl=el("div","ctl");left.appendChild(ctl);
+    const right=el("div","card");right.appendChild(el("h3",null,"Recall accuracy vs number of stored pairs"));
+    const cv=el("canvas");right.appendChild(cv);
+    legend(right,[{c:"#60a5fa",t:"full attention · O(n²)"},{c:"#f87171",t:"linear memory · O(n)"},{c:"#5eead4",t:"continuum memory · O(n)"}]);
+    const cv2=el("canvas");cv2.style.marginTop="12px";right.appendChild(cv2);
+    right.appendChild(el("div","note","Bottom: relative <b>compute cost</b> per mechanism as sequence length grows (log scale) — attention's quadratic wall is why linear-cost memory that still recalls is worth chasing."));
+    g2.appendChild(left);g2.appendChild(right);
+    const stR=statBox(left,[
+      {id:"att",k:"attention @ max",v:"—",c:"#60a5fa"},
+      {id:"lin",k:"linear @ max",v:"—",c:"#f87171"},
+      {id:"cms",k:"continuum @ max",v:"—",c:"#5eead4"},
+      {id:"cross",k:"linear crossover",v:"—",c:"#fbbf24"},
+    ]);
+    let maxPairs=60, dim=16, blocks=4, temp=8;
+    slider(ctl,"max key–value pairs",20,120,1,maxPairs,v=>v.toFixed(0),v=>{maxPairs=v;run();});
+    slider(ctl,"key/value dimension",8,32,1,dim,v=>v.toFixed(0),v=>{dim=v;run();});
+    slider(ctl,"continuum blocks",1,6,1,blocks,v=>v.toFixed(0),v=>{blocks=v;run();});
+    slider(ctl,"attention sharpness",2,20,1,temp,v=>v.toFixed(0),v=>{temp=v;run();});
+    left.appendChild(el("div","note","<b>Attention</b> reads via softmax over all stored keys. <b>Linear memory</b> is one delta-rule matrix (fixed capacity). <b>Continuum</b> splits writes across K memories with staggered decay so different keys live at different rates."));
+
+    const P=new Plot(cv,200,{pad:{l:44,r:10,t:10,b:24}});
+    const P2=new Plot(cv2,130,{pad:{l:44,r:10,t:12,b:24}});
+    function makePairs(N,D){seed(31+N);const ks=[],vs=[];for(let i=0;i<N;i++){const k=new Float64Array(D),v=new Float64Array(D);
+      for(let j=0;j<D;j++){k[j]=randn();v[j]=randn();}scale(k,1/norm(k));scale(v,1/norm(v));ks.push(k);vs.push(v);}return{ks,vs};}
+    function attnRecall(ks,vs,D,tau){ // softmax attention over stored keys
+      let acc=0;const N=ks.length;
+      for(let q=0;q<N;q++){const scores=new Float64Array(N);let mx=-1e9;
+        for(let i=0;i<N;i++){scores[i]=dot(ks[q],ks[i])*tau;if(scores[i]>mx)mx=scores[i];}
+        let Z=0;for(let i=0;i<N;i++){scores[i]=Math.exp(scores[i]-mx);Z+=scores[i];}
+        const out=new Float64Array(D);for(let i=0;i<N;i++){const w=scores[i]/Z;for(let j=0;j<D;j++)out[j]+=w*vs[i][j];}
+        let cs=dot(out,vs[q])/((norm(out)||1e-9)*(norm(vs[q])||1e-9));acc+=Math.max(0,cs);}
+      return acc/N;
+    }
+    function linRecall(ks,vs,D,leak,K){ // K continuum blocks (K=1 -> plain linear memory)
+      // retention rho_k: fast block (k=0) leaks most; slow blocks retain nearly everything
+      const decs=[];for(let k=0;k<K;k++)decs.push(1-leak*Math.pow(2.4,-k));
+      const Ms=[];for(let k=0;k<K;k++)Ms.push(new Float64Array(D*D));
+      const N=ks.length;const eta=1.0;
+      for(let i=0;i<N;i++){const k=ks[i],v=vs[i];
+        for(let b=0;b<K;b++){const M=Ms[b];const dc=decs[b];
+          // read
+          const p=new Float64Array(D);for(let a=0;a<D;a++){let s=0;for(let c=0;c<D;c++)s+=M[a*D+c]*k[c];p[a]=s;}
+          // decay + delta write
+          for(let a=0;a<D;a++)for(let c=0;c<D;c++)M[a*D+c]=dc*M[a*D+c]+eta/K*(v[a]-p[a])*k[c];}}
+      // recall: sum reads across blocks
+      let acc=0;for(let q=0;q<N;q++){const out=new Float64Array(D);
+        for(let b=0;b<K;b++){const M=Ms[b];for(let a=0;a<D;a++){let s=0;for(let c=0;c<D;c++)s+=M[a*D+c]*ks[q][c];out[a]+=s;}}
+        let cs=dot(out,vs[q])/((norm(out)||1e-9)*(norm(vs[q])||1e-9));acc+=Math.max(0,cs);}
+      return acc/N;
+    }
+    function run(){
+      const D=dim;const Ns=[];const stepN=Math.max(2,Math.round(maxPairs/16));
+      for(let n=6;n<=maxPairs;n+=stepN)Ns.push(n);if(Ns[Ns.length-1]!==maxPairs)Ns.push(maxPairs);
+      const A=[],Lm=[],Cm=[];
+      for(const n of Ns){const {ks,vs}=makePairs(n,D);
+        A.push(attnRecall(ks,vs,D,temp));
+        Lm.push(linRecall(ks,vs,D,0.012,1));
+        Cm.push(linRecall(ks,vs,D,0.012,blocks));}
+      P.clear();P.frame(Ns[0],maxPairs,0,1,"stored key–value pairs","recall accuracy");
+      P.line(Ns,A,"#60a5fa",2.2);P.line(Ns,Lm,"#f87171",2);P.line(Ns,Cm,"#5eead4",2.2);
+      P.pts(Ns,A,"#60a5fa",2);P.pts(Ns,Lm,"#f87171",2);P.pts(Ns,Cm,"#5eead4",2);
+      stR.att.textContent=(A[A.length-1]*100).toFixed(0)+"%";
+      stR.lin.textContent=(Lm[Lm.length-1]*100).toFixed(0)+"%";
+      stR.cms.textContent=(Cm[Cm.length-1]*100).toFixed(0)+"%";
+      // crossover: first N where linear recall drops below 0.6
+      let cx="—";for(let i=0;i<Ns.length;i++)if(Lm[i]<0.6){cx=Ns[i]+" pairs";break;}stR.cross.textContent=cx;
+      // cost plot (log)
+      P2.clear();const cost=Ns.map(n=>n*n),lin=Ns.map(n=>n*blocks*8),linc=Ns.map(n=>n*8);
+      const allc=[...cost,...lin,...linc];const hi=Math.log10(Math.max(...allc)),lo=Math.log10(Math.max(1,Math.min(...allc)));
+      P2.frame(Ns[0],maxPairs,lo,hi,"pairs","log₁₀ cost");
+      P2.line(Ns,cost.map(c=>Math.log10(c)),"#60a5fa",2);
+      P2.line(Ns,lin.map(c=>Math.log10(c)),"#5eead4",2);
+      P2.line(Ns,linc.map(c=>Math.log10(c)),"#f87171",1.6);
+    }
+    run();this.run=run;
+  }
+});
+
+/* ============================================================
+   APP SHELL — tabs, routing, lazy build
+   ============================================================ */
+const tabrow=document.getElementById("tabrow");
+const modsWrap=document.getElementById("mods");
+const built=new Set();let current=null;
+MODULES.forEach((m,i)=>{
+  const t=el("div","tab"+(i===0?" active":""));t.innerHTML=`<span class="n">${m.n}</span>${m.tab}`;
+  t.addEventListener("click",()=>activate(m.id));tabrow.appendChild(t);m._tab=t;
+  const sec=el("section","module"+(i===0?" active":""));sec.id="mod-"+m.id;
+  const head=el("div","mhead");head.innerHTML=`<h2>${m.title}</h2><span class="mtag">${m.tag}</span>`;
+  sec.appendChild(head);
+  sec.appendChild(el("p","lead",m.lead));
+  sec.appendChild(el("div","claim",m.claim));
+  const body=el("div");sec.appendChild(body);m._body=body;
+  modsWrap.appendChild(sec);m._sec=sec;
+});
+function buildIfNeeded(m){if(built.has(m.id))return;try{m.build(m._body);}catch(e){m._body.innerHTML='<div class="card" style="color:var(--bad)">Module error: '+e.message+'</div>';console.error(e);}built.add(m.id);}
+function activate(id){
+  const m=MODULES.find(x=>x.id===id);if(!m)return;current=id;
+  MODULES.forEach(x=>{x._tab.classList.toggle("active",x.id===id);x._sec.classList.toggle("active",x.id===id);});
+  buildIfNeeded(m);
+  if(m._activate){try{m._activate();}catch(e){console.error(e);}}
+  window.scrollTo({top:0,behavior:"smooth"});
+}
+// build first module immediately
+buildIfNeeded(MODULES[0]);
+// keyboard nav
+window.addEventListener("keydown",e=>{if(e.target.tagName==="INPUT")return;const n=parseInt(e.key);if(n>=1&&n<=MODULES.length)activate(MODULES[n-1].id);});
+// re-fit canvases on resize (rebuild active module lightly)
+let rt;window.addEventListener("resize",()=>{clearTimeout(rt);rt=setTimeout(()=>{const m=MODULES.find(x=>x.id===current)||MODULES[0];if(m&&built.has(m.id)){try{(m._activate||m.run||function(){})();}catch(e){}}},200);});
+</script>
+</body>
+</html>
