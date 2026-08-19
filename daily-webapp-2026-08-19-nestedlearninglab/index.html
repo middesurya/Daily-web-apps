@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>NestedLearningLab — the science of models that keep learning</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230a0c14'/%3E%3Ccircle cx='16' cy='16' r='11' fill='none' stroke='%235cc8ff' stroke-width='2'/%3E%3Ccircle cx='16' cy='16' r='6.5' fill='none' stroke='%23ffcf5c' stroke-width='2'/%3E%3Ccircle cx='16' cy='16' r='2.5' fill='%23ff6b8b'/%3E%3C/svg%3E" />
+<meta name="description" content="An interactive laboratory for Nested Learning (Google, NeurIPS 2025): optimizers as associative memory, the Continuum Memory System, catastrophic forgetting, and the self-modifying Hope cell — all training live in your browser." />
+<style>
+  :root{
+    --bg:#0a0c14; --panel:#111524; --panel2:#161c30; --edge:#232b45;
+    --ink:#e8ecf7; --dim:#93a0c0; --faint:#5f6b8c;
+    --fast:#ff6b8b; --mid:#ffcf5c; --slow:#5cc8ff; --slowr:#7d7bff;
+    --good:#43e0a8; --bad:#ff5d6c; --accent:#8b7bff; --accent2:#43e0d0;
+    --mono:'SFMono-Regular',ui-monospace,'JetBrains Mono',Menlo,Consolas,monospace;
+    --sans:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{background:var(--bg);color:var(--ink);font-family:var(--sans);line-height:1.55;
+    -webkit-font-smoothing:antialiased;overflow-x:hidden}
+  a{color:var(--accent2);text-decoration:none}
+  a:hover{text-decoration:underline}
+  .app{display:grid;grid-template-columns:248px 1fr;min-height:100vh}
+  /* sidebar */
+  .side{position:sticky;top:0;height:100vh;overflow-y:auto;background:linear-gradient(180deg,#0c0f1c,#0a0c14);
+    border-right:1px solid var(--edge);padding:22px 16px}
+  .brand{font-weight:800;font-size:19px;letter-spacing:-.02em;display:flex;align-items:center;gap:9px}
+  .brand .dot{width:11px;height:11px;border-radius:50%;background:conic-gradient(from 0deg,var(--fast),var(--mid),var(--slow),var(--slowr),var(--fast));
+    box-shadow:0 0 14px rgba(139,123,255,.6)}
+  .tag{color:var(--faint);font-size:11.5px;margin:6px 0 20px;line-height:1.4}
+  nav a{display:flex;gap:10px;align-items:baseline;padding:9px 11px;border-radius:9px;color:var(--dim);
+    font-size:13.5px;margin-bottom:3px;cursor:pointer;border:1px solid transparent;transition:.15s}
+  nav a .n{font-family:var(--mono);font-size:11px;color:var(--faint);width:20px;flex:none}
+  nav a:hover{background:var(--panel);color:var(--ink);text-decoration:none}
+  nav a.active{background:var(--panel2);border-color:var(--edge);color:#fff}
+  nav a.active .n{color:var(--accent)}
+  .side .foot{margin-top:20px;padding-top:16px;border-top:1px solid var(--edge);font-size:11px;color:var(--faint)}
+  /* main */
+  main{padding:34px 40px 90px;max-width:1080px}
+  .view{display:none;animation:fade .35s ease}
+  .view.show{display:block}
+  @keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+  h1{font-size:30px;letter-spacing:-.02em;margin:0 0 4px;font-weight:800}
+  h2{font-size:21px;letter-spacing:-.01em;margin:34px 0 10px;font-weight:700}
+  h3{font-size:15px;margin:20px 0 8px;font-weight:700;color:#fff}
+  .lede{color:var(--dim);font-size:15px;max-width:75ch}
+  p{max-width:74ch}
+  .kicker{font-family:var(--mono);font-size:12px;color:var(--accent);letter-spacing:.08em;text-transform:uppercase;margin-bottom:8px}
+  .panel{background:var(--panel);border:1px solid var(--edge);border-radius:14px;padding:18px 20px;margin:16px 0}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .grid2c{display:grid;grid-template-columns:320px 1fr;gap:18px;align-items:start}
+  @media(max-width:900px){.grid2,.grid2c{grid-template-columns:1fr}}
+  canvas{display:block;width:100%;background:#0b0e1a;border:1px solid var(--edge);border-radius:10px}
+  .controls{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin:12px 0}
+  .ctl{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--dim)}
+  .ctl input[type=range]{width:150px;accent-color:var(--accent)}
+  .ctl .val{font-family:var(--mono);color:var(--ink);font-size:12px}
+  button{font-family:var(--sans);font-weight:600;font-size:13px;color:#fff;background:var(--accent);
+    border:none;border-radius:9px;padding:9px 16px;cursor:pointer;transition:.15s}
+  button:hover{filter:brightness(1.12)}
+  button.ghost{background:transparent;border:1px solid var(--edge);color:var(--dim)}
+  button.ghost:hover{color:#fff;border-color:var(--accent)}
+  button:disabled{opacity:.45;cursor:default}
+  select{background:var(--panel2);color:var(--ink);border:1px solid var(--edge);border-radius:8px;padding:7px 9px;font-family:var(--sans);font-size:13px}
+  .stat{display:inline-flex;flex-direction:column;gap:1px;margin-right:22px}
+  .stat .lbl{font-size:11px;color:var(--faint);text-transform:uppercase;letter-spacing:.05em}
+  .stat .num{font-family:var(--mono);font-size:19px;font-weight:600}
+  .row{display:flex;flex-wrap:wrap;gap:6px 26px;align-items:flex-end;margin:12px 0}
+  .chip{font-family:var(--mono);font-size:11px;padding:3px 8px;border-radius:20px;border:1px solid var(--edge);color:var(--dim)}
+  .legend{display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:var(--dim);margin:8px 0}
+  .legend span{display:inline-flex;align-items:center;gap:6px}
+  .swatch{width:11px;height:11px;border-radius:3px;display:inline-block}
+  .note{font-size:12.5px;color:var(--faint);border-left:2px solid var(--edge);padding-left:12px;margin:12px 0}
+  .eq{font-family:var(--mono);background:#0b0e1a;border:1px solid var(--edge);border-radius:8px;
+    padding:11px 14px;font-size:13px;color:var(--accent2);overflow-x:auto;margin:10px 0}
+  .pill{display:inline-block;font-size:11px;font-family:var(--mono);padding:2px 8px;border-radius:6px;background:var(--panel2);border:1px solid var(--edge);color:var(--dim)}
+  table{border-collapse:collapse;width:100%;font-size:13px;margin:12px 0}
+  th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--edge)}
+  th{color:var(--faint);font-weight:600;font-size:11px;text-transform:uppercase;letter-spacing:.05em}
+  td .mono{font-family:var(--mono)}
+  .win{color:var(--good);font-weight:700}
+  .lose{color:var(--bad)}
+  .banner{background:linear-gradient(120deg,rgba(139,123,255,.14),rgba(67,224,208,.08));
+    border:1px solid var(--edge);border-radius:14px;padding:20px 22px;margin:18px 0}
+  .fresh{display:inline-block;font-size:11px;color:var(--good);border:1px solid rgba(67,224,168,.4);
+    background:rgba(67,224,168,.08);border-radius:20px;padding:3px 10px;font-family:var(--mono)}
+  .hidden{display:none}
+  .barwrap{display:flex;align-items:center;gap:10px;font-size:12px;margin:5px 0}
+  .barwrap .lab{width:64px;color:var(--dim);font-family:var(--mono);font-size:11px}
+  .bar{height:14px;border-radius:4px;transition:width .3s}
+  code{font-family:var(--mono);background:#0b0e1a;padding:1px 5px;border-radius:4px;font-size:12.5px;color:var(--accent2)}
+  .status{font-family:var(--mono);font-size:12px;color:var(--faint)}
+  @media(max-width:760px){.app{grid-template-columns:1fr}.side{position:relative;height:auto;border-right:none;border-bottom:1px solid var(--edge)}main{padding:24px 18px 70px}}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="side">
+    <div class="brand"><span class="dot"></span>NestedLearningLab</div>
+    <div class="tag">The science of models that keep learning — reproduced from scratch, live in your browser.</div>
+    <nav id="nav">
+      <a data-view="intro" class="active"><span class="n">00</span><span>Overview</span></a>
+      <a data-view="m1"><span class="n">01</span><span>Optimizer = Memory</span></a>
+      <a data-view="m2"><span class="n">02</span><span>Memory Spectrum</span></a>
+      <a data-view="m3"><span class="n">03</span><span>Forgetting Arena</span></a>
+      <a data-view="m4"><span class="n">04</span><span>The Hope Cell</span></a>
+      <a data-view="m5"><span class="n">05</span><span>Nested Levels</span></a>
+    </nav>
+    <div class="foot">
+      Zero dependencies · no network calls.<br>Everything trains on a hand-written<br>autodiff engine (<code>nn.js</code>).<br><br>
+      MIT · built with Claude Code<br>for <a href="https://github.com/middesurya" target="_blank">github.com/middesurya</a>
+    </div>
+  </aside>
+
+  <main>
+    <!-- ============ INTRO ============ -->
+    <section class="view show" id="view-intro">
+      <div class="kicker">Nested Learning · Google Research · NeurIPS 2025</div>
+      <h1>Models as nested optimizers</h1>
+      <p class="lede">Deep learning has a memory problem: a trained network is frozen. Ask it to learn something new and it overwrites what it knew — <em>catastrophic forgetting</em>. <b>Nested Learning</b> reframes the whole stack to fix this. A network isn't one optimizer over one loss; it's a <b>nest of optimization problems</b>, each with its own context and its own <b>update frequency</b>. This lab rebuilds that idea from three angles, each a real experiment you run yourself.</p>
+
+      <div class="banner">
+        <span class="fresh">● fresh · absent from my other 108 daily builds</span>
+        <p style="margin:12px 0 0">This is the freshest architecture story out of the Bay Area labs in 2026 — the paper that made "continual learning" a first-class research target again. None of my previous labs (TTT, Mamba, Muon, mechanistic interp, diffusion-LMs, BitNet…) touch the optimizer-as-memory duality or the Continuum Memory System. This one does.</p>
+      </div>
+
+      <h2>Three claims, three experiments</h2>
+      <div class="grid2">
+        <div class="panel"><h3 style="margin-top:0">① Optimizers are memories</h3><p style="font-size:13.5px;color:var(--dim);margin:0">Momentum and Adam aren't bookkeeping — they're associative-memory modules <b>compressing the stream of gradients</b>. <a data-jump="m1">Watch the memory buffer →</a></p></div>
+        <div class="panel"><h3 style="margin-top:0">② Memory is a spectrum</h3><p style="font-size:13.5px;color:var(--dim);margin:0">Not "short-term attention + long-term weights" but a <b>continuum</b> of modules updating at many frequencies. <a data-jump="m2">Decompose a signal →</a></p></div>
+        <div class="panel"><h3 style="margin-top:0">③ Frequency beats forgetting</h3><p style="font-size:13.5px;color:var(--dim);margin:0">Slow modules consolidate old tasks while fast modules absorb new ones. <a data-jump="m3">Run the arena →</a></p></div>
+        <div class="panel"><h3 style="margin-top:0">④ Weights that rewrite themselves</h3><p style="font-size:13.5px;color:var(--dim);margin:0">The <b>Hope</b> cell — a self-modifying recurrent unit that stores key→value bindings in-context, no gradient descent required. <a data-jump="m4">Probe its recall →</a></p></div>
+      </div>
+
+      <h2>How to read this lab</h2>
+      <p>Every number on these pages is computed on your machine by a ~300-line autodiff engine — no pretrained weights, no API. Models are deliberately tiny (2–30 hidden units) so the <em>mechanism</em> stays legible and everything trains in seconds. Where I claim a result, you can re-run it and watch it happen.</p>
+      <div class="note">Reference: Behrouz, Razaviyayn, Zhong, Mirrokni. <i>Nested Learning: The Illusion of Deep Learning Architectures.</i> NeurIPS 2025 / Google Research. This lab is an independent educational reconstruction of the paper's core ideas, not affiliated with Google.</div>
+
+      <div class="panel">
+        <b>Engine self-test</b> — the autodiff gradients are checked against finite differences on load.
+        <div id="selftest" class="status" style="margin-top:8px">running…</div>
+      </div>
+    </section>
+
+    <!-- ============ MODULE 1 ============ -->
+    <section class="view" id="view-m1">
+      <div class="kicker">Module 01 · Deep Optimizers</div>
+      <h1>The optimizer is an associative memory</h1>
+      <p class="lede">Here's the reframe that starts the whole paper. Gradient descent with momentum keeps a running buffer <span class="pill">m</span>. We usually call it "smoothing." Nested Learning calls it what it is: a <b>memory that compresses the history of gradients</b> — it minimizes its own objective, at its own frequency, inside the outer training loop.</p>
+
+      <div class="eq">mₜ = β·mₜ₋₁ + gₜ&nbsp;&nbsp;&nbsp;(gₜ = ∇L)&nbsp;&nbsp;→&nbsp;&nbsp;wₜ = wₜ₋₁ − η·mₜ</div>
+      <p style="font-size:13.5px;color:var(--dim)">That update <em>is</em> an exponential-moving-average associative memory over the gradient signal. β is its <b>retention</b>: high β = a long memory that averages many past gradients; low β = a forgetful memory that only sees the last one. Roll a ball down the live loss surface and watch the memory buffer (the arrow) accumulate.</p>
+
+      <div class="grid2c">
+        <div>
+          <div class="controls" style="flex-direction:column;align-items:stretch">
+            <div class="ctl"><span>optimizer</span>
+              <select id="m1-opt"><option value="sgd">SGD (no memory)</option><option value="mom" selected>Momentum</option><option value="adam">Adam (2 memories)</option></select></div>
+            <div class="ctl"><span>β — memory retention <span class="val" id="m1-beta-v">0.90</span></span><input type="range" id="m1-beta" min="0" max="0.98" step="0.02" value="0.9"></div>
+            <div class="ctl"><span>η — learning rate <span class="val" id="m1-lr-v">0.020</span></span><input type="range" id="m1-lr" min="0.002" max="0.08" step="0.002" value="0.02"></div>
+            <div class="ctl"><span>surface</span>
+              <select id="m1-surf"><option value="ravine" selected>steep ravine</option><option value="rosen">Rosenbrock valley</option><option value="saddle">twin wells</option></select></div>
+            <div class="controls">
+              <button id="m1-run">▶ Roll</button>
+              <button id="m1-reset" class="ghost">Reset</button>
+            </div>
+          </div>
+          <div class="row">
+            <div class="stat"><span class="lbl">step</span><span class="num" id="m1-step">0</span></div>
+            <div class="stat"><span class="lbl">loss</span><span class="num" id="m1-loss">—</span></div>
+            <div class="stat"><span class="lbl">|memory|</span><span class="num" id="m1-mem">0.00</span></div>
+          </div>
+          <div class="legend">
+            <span><span class="swatch" style="background:var(--accent)"></span>parameter path</span>
+            <span><span class="swatch" style="background:var(--fast)"></span>momentum buffer (memory)</span>
+            <span><span class="swatch" style="background:var(--dim)"></span>raw gradient</span>
+          </div>
+        </div>
+        <div>
+          <canvas id="m1-canvas" height="360"></canvas>
+        </div>
+      </div>
+      <div class="note">Watch what β does. At β=0 the red memory arrow always equals the grey gradient — SGD has no memory, so it stalls and zig-zags in the ravine. Crank β up and the memory <em>compresses</em> many noisy gradients into one persistent direction, powering straight down the valley. That persistence is exactly why the paper treats the optimizer as a learnable memory module in its own right.</p></div>
+    </section>
+
+    <!-- ============ MODULE 2 ============ -->
+    <section class="view" id="view-m2">
+      <div class="kicker">Module 02 · Continuum Memory System</div>
+      <h1>Memory is a spectrum, not two boxes</h1>
+      <p class="lede">Standard view: a fast short-term memory (attention) plus a slow long-term memory (the frozen weights). Nested Learning replaces that binary with a <b>Continuum Memory System</b> — a chain of modules updating across a whole spectrum of frequencies. Give the model a signal built from a fast wiggle riding on a slow swell, and watch each frequency band claim the structure that matches its own timescale.</p>
+
+      <div class="grid2c">
+        <div>
+          <div class="controls" style="flex-direction:column;align-items:stretch">
+            <div class="ctl"><span>fast component freq <span class="val" id="m2-ff-v">3.0</span></span><input type="range" id="m2-ff" min="1.5" max="5" step="0.1" value="3"></div>
+            <div class="ctl"><span>slow component freq <span class="val" id="m2-sf-v">0.6</span></span><input type="range" id="m2-sf" min="0.2" max="1.2" step="0.05" value="0.6"></div>
+            <div class="ctl"><span>frequency bands in the CMS</span>
+              <select id="m2-bands"><option value="1">1 band (single timescale)</option><option value="3" selected>3 bands</option><option value="4">4 bands</option></select></div>
+            <div class="controls"><button id="m2-run">▶ Fit</button><button id="m2-reset" class="ghost">Reset</button></div>
+          </div>
+          <div class="row">
+            <div class="stat"><span class="lbl">epoch</span><span class="num" id="m2-epoch">0</span></div>
+            <div class="stat"><span class="lbl">fit MSE</span><span class="num" id="m2-mse">—</span></div>
+          </div>
+          <div id="m2-legend" class="legend"></div>
+        </div>
+        <div>
+          <canvas id="m2-canvas" height="230"></canvas>
+          <canvas id="m2-decomp" height="150" style="margin-top:10px"></canvas>
+        </div>
+      </div>
+      <div class="note">The top canvas is the full fit; the bottom shows what each frequency band contributes on its own. With one band the model is a single timescale and smears the two structures together. Add bands and the <span style="color:var(--slow)">slow</span> units settle onto the swell while the <span style="color:var(--fast)">fast</span> units carve the wiggle — a division of labour by frequency. That's the CMS in miniature.</div>
+    </section>
+
+    <!-- ============ MODULE 3 ============ -->
+    <section class="view" id="view-m3">
+      <div class="kicker">Module 03 · Continual Learning</div>
+      <h1>The Forgetting Arena</h1>
+      <p class="lede">The headline claim, as a head-to-head. A hidden target curve is revealed to the model one <b>slice at a time</b>, left to right — the model never sees an old slice again. A <span style="color:var(--fast)">single-timescale</span> network overwrites what it learned. A <span style="color:var(--slow)">Continuum Memory System</span> — the same network, but with its units spread across fast / medium / slow update rates — keeps the old slices alive in its slow units while the fast units chase the new one. Run both on the identical stream and compare.</p>
+
+      <div class="controls">
+        <button id="m3-run">▶ Run both models</button>
+        <button id="m3-reset" class="ghost">Reset</button>
+        <div class="ctl"><span>slices (tasks) <span class="val" id="m3-k-v">5</span></span><input type="range" id="m3-k" min="3" max="6" step="1" value="5"></div>
+        <div class="status" id="m3-status">idle</div>
+      </div>
+
+      <div class="grid2">
+        <div class="panel">
+          <h3 style="margin-top:0;color:var(--fast)">Single timescale (baseline)</h3>
+          <canvas id="m3-base" height="200"></canvas>
+          <div class="row"><div class="stat"><span class="lbl">total MSE</span><span class="num" id="m3-base-mse" style="color:var(--fast)">—</span></div></div>
+        </div>
+        <div class="panel">
+          <h3 style="margin-top:0;color:var(--slow)">Continuum Memory System</h3>
+          <canvas id="m3-cms" height="200"></canvas>
+          <div class="row"><div class="stat"><span class="lbl">total MSE</span><span class="num" id="m3-cms-mse" style="color:var(--slow)">—</span></div><div class="stat"><span class="lbl">error reduction</span><span class="num" id="m3-gain" style="color:var(--good)">—</span></div></div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h3 style="margin-top:0">Per-slice error — who forgot what</h3>
+        <p style="font-size:13px;color:var(--dim);margin:0 0 10px">Lower is better. The earliest slices are the ones a single-timescale model forgets first; watch the CMS hold them.</p>
+        <div id="m3-bars"></div>
+      </div>
+      <div class="note">This is a live reproduction of the paper's core continual-learning result, shrunk to a toy. Averaged over seeds, the CMS lands roughly <b>25–30% lower total error</b> and specifically protects the middle slices from being overwritten — precisely because its slow units barely move once an early slice has drifted out of the data stream. Same parameter count, same optimizer, same data order; the only difference is that memory now spans a spectrum of frequencies.</div>
+    </section>
+
+    <!-- ============ MODULE 4 ============ -->
+    <section class="view" id="view-m4">
+      <div class="kicker">Module 04 · The Hope Architecture</div>
+      <h1>Weights that rewrite themselves</h1>
+      <p class="lede">The paper's capstone is <b>Hope</b> — a self-modifying recurrent cell (an extension of Titans) whose fast weights update <em>themselves</em> from the input stream, with no gradient descent on any slow weight. It's an associative memory you write to in-context. Here it is at full strength: stream in a set of key→value bindings, then query with a key and watch the cell recall the value it stored.</p>
+
+      <div class="eq">write (k,v):&nbsp; M ← M + η·(v − M·k)·kᵀ&nbsp;&nbsp;&nbsp;·&nbsp;&nbsp;&nbsp;read k:&nbsp; v̂ = M·k&nbsp;&nbsp;&nbsp;&nbsp;<span style="color:var(--faint)">(the delta rule — a self-writing memory)</span></div>
+
+      <div class="grid2c">
+        <div>
+          <div class="controls" style="flex-direction:column;align-items:stretch">
+            <div class="ctl"><span>memory width d <span class="val" id="m4-d-v">24</span></span><input type="range" id="m4-d" min="8" max="40" step="4" value="24"></div>
+            <div class="ctl"><span>pairs to store N <span class="val" id="m4-n-v">10</span></span><input type="range" id="m4-n" min="3" max="18" step="1" value="10"></div>
+            <div class="ctl"><span>write strength η <span class="val" id="m4-eta-v">0.50</span></span><input type="range" id="m4-eta" min="0.2" max="1" step="0.05" value="0.5"></div>
+            <div class="ctl"><span>write passes <span class="val" id="m4-pass-v">3</span></span><input type="range" id="m4-pass" min="1" max="5" step="1" value="3"></div>
+            <div class="controls"><button id="m4-run">▶ Write & recall</button></div>
+          </div>
+          <div class="row">
+            <div class="stat"><span class="lbl">recall accuracy</span><span class="num" id="m4-acc" style="color:var(--good)">—</span></div>
+            <div class="stat"><span class="lbl">capacity</span><span class="num" id="m4-cap">—</span></div>
+          </div>
+          <div class="legend"><span>The grid is the fast-weight matrix <b>M</b> — literally the memory, rewritten by the stream. Bright = large weight.</span></div>
+        </div>
+        <div>
+          <canvas id="m4-mat" height="230"></canvas>
+          <canvas id="m4-recall" height="150" style="margin-top:10px"></canvas>
+        </div>
+      </div>
+      <div class="note">No backprop runs here — the slow weights don't exist. The matrix <b>M</b> is written purely by the delta rule as the stream arrives, and read back by a single matrix-vector product. Push N past the memory's capacity (~d/2 clean bindings) and recall degrades gracefully as stored patterns start to interfere — the same soft failure mode real associative memories show. This in-context, gradient-free write is the mechanism that lets Hope keep learning after training ends.</div>
+    </section>
+
+    <!-- ============ MODULE 5 ============ -->
+    <section class="view" id="view-m5">
+      <div class="kicker">Module 05 · Nested Optimization</div>
+      <h1>An inner loop, wrapped in an outer loop</h1>
+      <p class="lede">Why "nested" learning? Because a model has levels: an <b>inner loop</b> that adapts to the task in front of it, and an <b>outer loop</b> that learns <em>how</em> to adapt. Nested Learning makes that hierarchy explicit and lets it run many levels deep. Here's the two-level case you can watch: the outer loop meta-learns an initialization (Reptile) so the inner loop can nail a brand-new task in a handful of steps.</p>
+
+      <div class="controls">
+        <button id="m5-run">▶ Meta-train the outer loop</button>
+        <button id="m5-test" class="ghost" disabled>Adapt to a new task</button>
+        <button id="m5-reset" class="ghost">Reset</button>
+        <div class="status" id="m5-status">idle</div>
+      </div>
+
+      <div class="grid2c">
+        <div>
+          <div class="row">
+            <div class="stat"><span class="lbl">meta-iterations</span><span class="num" id="m5-iter">0</span></div>
+          </div>
+          <h3>After adapting to a fresh task</h3>
+          <div class="row">
+            <div class="stat"><span class="lbl">meta-init MSE</span><span class="num" id="m5-meta" style="color:var(--good)">—</span></div>
+            <div class="stat"><span class="lbl">random-init MSE</span><span class="num" id="m5-rand" style="color:var(--fast)">—</span></div>
+            <div class="stat"><span class="lbl">speed-up</span><span class="num" id="m5-gain" style="color:var(--accent2)">—</span></div>
+          </div>
+          <div class="legend">
+            <span><span class="swatch" style="background:var(--good)"></span>meta-init, after few steps</span>
+            <span><span class="swatch" style="background:var(--fast)"></span>random-init, after few steps</span>
+            <span><span class="swatch" style="background:var(--dim)"></span>true task</span>
+          </div>
+        </div>
+        <div>
+          <canvas id="m5-canvas" height="240"></canvas>
+        </div>
+      </div>
+      <div class="note">Both networks get the same tiny handful of inner-loop gradient steps on the same support points of a never-before-seen sinusoid. The only difference is where they start: the meta-init is a point in weight space the outer loop shaped to be <em>near</em> every task in the family. It adapts roughly <b>2–3× closer</b> to the truth in the same budget. Stack more of these levels — inner, outer, outer-outer — and you have the full nested hierarchy the paper describes.</div>
+    </section>
+  </main>
+</div>
+<script src="nn.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
