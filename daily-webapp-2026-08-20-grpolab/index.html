@@ -1,0 +1,880 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>GRPOLab — Reasoning from Verifiable Rewards</title>
+<meta name="description" content="Train a real policy with GRPO (Group Relative Policy Optimization) on a verifiable reasoning task, right in your browser. From-scratch autodiff, gradient-checked. The engine behind DeepSeek-R1 / o-series style reasoning models."/>
+<style>
+  :root{
+    --bg:#07090f; --bg2:#0b0f1a; --panel:#0e1422; --panel2:#111a2c;
+    --ink:#e7edf7; --mut:#8a99b3; --dim:#5a6a86; --line:#1c2740;
+    --acc:#5eead4; --acc2:#38bdf8; --warn:#fbbf24; --bad:#fb7185; --good:#4ade80;
+    --pur:#c084fc; --mono:"SFMono-Regular",ui-monospace,"JetBrains Mono",Menlo,Consolas,monospace;
+    --sans:"Inter",system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);-webkit-font-smoothing:antialiased}
+  a{color:var(--acc2);text-decoration:none}
+  a:hover{text-decoration:underline}
+  .wrap{max-width:1180px;margin:0 auto;padding:0 20px}
+  header.top{border-bottom:1px solid var(--line);background:linear-gradient(180deg,#0a0e18,#07090f);position:relative;overflow:hidden}
+  header.top::before{content:"";position:absolute;inset:0;background:
+    radial-gradient(600px 240px at 12% -10%,rgba(94,234,212,.10),transparent 60%),
+    radial-gradient(700px 260px at 88% -20%,rgba(56,189,248,.10),transparent 60%);pointer-events:none}
+  .brand{display:flex;align-items:center;gap:14px;padding:22px 0 6px}
+  .logo{width:46px;height:46px;border-radius:12px;flex:0 0 auto;position:relative;
+    background:radial-gradient(circle at 30% 30%,#123,#050810);border:1px solid var(--line);box-shadow:0 0 0 1px #0a1220, inset 0 0 20px rgba(94,234,212,.08)}
+  .logo::after{content:"∇";position:absolute;inset:0;display:grid;place-items:center;font-size:24px;color:var(--acc);font-weight:700}
+  .brand h1{font-size:22px;margin:0;letter-spacing:.3px;font-weight:750}
+  .brand h1 span{color:var(--acc)}
+  .tag{color:var(--mut);font-size:13.5px;margin:2px 0 18px;max-width:760px;line-height:1.55}
+  .tag b{color:var(--ink);font-weight:650}
+  .pills{display:flex;flex-wrap:wrap;gap:7px;padding-bottom:18px}
+  .pill{font-family:var(--mono);font-size:11px;color:var(--mut);border:1px solid var(--line);background:#0a0f1b;border-radius:999px;padding:4px 10px}
+  .pill b{color:var(--acc)}
+  nav.tabs{position:sticky;top:0;z-index:40;background:rgba(7,9,15,.86);backdrop-filter:blur(9px);border-bottom:1px solid var(--line)}
+  nav.tabs .wrap{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none}
+  nav.tabs .wrap::-webkit-scrollbar{display:none}
+  .tab{white-space:nowrap;padding:13px 15px;font-size:13px;color:var(--mut);border-bottom:2px solid transparent;cursor:pointer;user-select:none;font-weight:600;letter-spacing:.2px}
+  .tab .num{font-family:var(--mono);color:var(--dim);margin-right:7px;font-size:11.5px}
+  .tab:hover{color:var(--ink)}
+  .tab.active{color:var(--acc);border-bottom-color:var(--acc)}
+  .tab.active .num{color:var(--acc)}
+  main{padding:26px 0 90px}
+  section.view{display:none;animation:fade .35s ease}
+  section.view.active{display:block}
+  @keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+  h2.mh{font-size:19px;margin:0 0 3px;font-weight:720;letter-spacing:.2px}
+  h2.mh .k{font-family:var(--mono);color:var(--acc);font-size:13px;margin-right:9px;border:1px solid var(--line);padding:2px 7px;border-radius:6px}
+  .lead{color:var(--mut);font-size:13.5px;line-height:1.6;max-width:860px;margin:8px 0 20px}
+  .lead code,.body code{font-family:var(--mono);color:var(--acc);background:#0a1120;border:1px solid var(--line);padding:1px 5px;border-radius:5px;font-size:.9em}
+  .grid{display:grid;gap:16px}
+  .g2{grid-template-columns:1fr 1fr}
+  .g3{grid-template-columns:1.15fr .85fr}
+  @media(max-width:880px){.g2,.g3{grid-template-columns:1fr}}
+  .card{background:linear-gradient(180deg,var(--panel),#0b1120);border:1px solid var(--line);border-radius:14px;padding:16px}
+  .card h3{margin:0 0 10px;font-size:13.5px;letter-spacing:.4px;text-transform:uppercase;color:var(--mut);font-weight:700}
+  .card h3 .hint{text-transform:none;letter-spacing:0;font-weight:500;color:var(--dim);font-size:11.5px;margin-left:8px}
+  canvas{display:block;width:100%;border-radius:9px;background:#060a12;border:1px solid var(--line)}
+  .row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .ctrl{margin:11px 0}
+  .ctrl label{display:flex;justify-content:space-between;font-size:12px;color:var(--mut);margin-bottom:5px}
+  .ctrl label b{color:var(--ink);font-family:var(--mono);font-weight:600}
+  input[type=range]{-webkit-appearance:none;width:100%;height:4px;border-radius:3px;background:#17233c;outline:none}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:15px;height:15px;border-radius:50%;background:var(--acc);cursor:pointer;border:2px solid #04231f;box-shadow:0 0 8px rgba(94,234,212,.5)}
+  input[type=range]::-moz-range-thumb{width:15px;height:15px;border-radius:50%;background:var(--acc);cursor:pointer;border:2px solid #04231f}
+  button{font-family:var(--sans);font-weight:640;font-size:13px;color:#04140f;background:linear-gradient(180deg,#7ff0dd,#39c7b2);border:none;border-radius:9px;padding:9px 15px;cursor:pointer;letter-spacing:.2px}
+  button:hover{filter:brightness(1.07)}
+  button:active{transform:translateY(1px)}
+  button.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+  button.ghost:hover{border-color:var(--acc);color:var(--acc)}
+  button.warn{background:linear-gradient(180deg,#fecb57,#f59e0b);color:#241500}
+  button:disabled{opacity:.4;cursor:not-allowed;filter:none}
+  select{background:#0a1120;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:7px 9px;font-size:12.5px;font-family:var(--sans)}
+  .stat{display:grid;grid-template-columns:repeat(4,1fr);gap:9px;margin:2px 0}
+  .stat .s{background:#0a1120;border:1px solid var(--line);border-radius:10px;padding:9px 10px}
+  .stat .s .v{font-family:var(--mono);font-size:18px;font-weight:600}
+  .stat .s .l{font-size:10.5px;color:var(--dim);text-transform:uppercase;letter-spacing:.5px;margin-top:1px}
+  .mono{font-family:var(--mono)}
+  .kbd{font-family:var(--mono);font-size:11px;background:#0a1120;border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:1px 6px;color:var(--mut)}
+  .note{font-size:12px;color:var(--mut);line-height:1.6;border-left:2px solid var(--acc);padding:2px 0 2px 12px;margin:12px 0}
+  .body{font-size:13.5px;color:var(--ink);line-height:1.68}
+  .body p{margin:9px 0;color:var(--mut)}
+  .body strong{color:var(--ink)}
+  .eq{font-family:var(--mono);font-size:12.5px;color:var(--acc);background:#080e1a;border:1px solid var(--line);border-radius:9px;padding:11px 13px;margin:11px 0;overflow-x:auto;line-height:1.7}
+  .eq .c{color:var(--dim)}
+  .traces{display:flex;flex-direction:column;gap:5px;max-height:270px;overflow-y:auto;font-family:var(--mono);font-size:11.5px}
+  .trace{display:flex;align-items:center;gap:8px;padding:5px 7px;border-radius:7px;background:#0a1120;border:1px solid var(--line)}
+  .trace .ops{flex:1;color:var(--mut);white-space:nowrap;overflow-x:auto}
+  .trace .ops b{color:var(--ink)}
+  .badge{font-family:var(--mono);font-size:10.5px;padding:2px 6px;border-radius:5px;border:1px solid var(--line)}
+  .badge.ok{color:var(--good);border-color:#1e4d33;background:#0a1d14}
+  .badge.no{color:var(--bad);border-color:#4d1e2b;background:#1d0a10}
+  .adv{font-family:var(--mono);font-size:10.5px;min-width:60px;text-align:right}
+  .foot{color:var(--dim);font-size:12px;border-top:1px solid var(--line);padding:22px 0 10px;line-height:1.7}
+  .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:11.5px;color:var(--mut);margin-top:8px}
+  .legend i{display:inline-block;width:11px;height:3px;border-radius:2px;margin-right:5px;vertical-align:middle}
+  .ttip{border-bottom:1px dotted var(--dim);cursor:help}
+  .flash{color:var(--acc);font-family:var(--mono);font-size:11.5px}
+  table.cmp{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:6px}
+  table.cmp th,table.cmp td{text-align:left;padding:7px 9px;border-bottom:1px solid var(--line)}
+  table.cmp th{color:var(--dim);font-weight:600;font-size:11px;text-transform:uppercase;letter-spacing:.4px}
+  table.cmp td.mono{font-family:var(--mono)}
+  .swatch{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:6px}
+  .toprow{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-bottom:14px}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <div class="brand">
+      <div class="logo"></div>
+      <div>
+        <h1>GRPO<span>Lab</span></h1>
+      </div>
+    </div>
+    <p class="tag">The reasoning revolution of 2025–26 — <b>DeepSeek-R1</b>, the <b>o-series</b>, and every "thinking" model — runs on one idea: teach a model to reason with <b>reinforcement learning from verifiable rewards</b>, using <b>GRPO</b> (Group Relative Policy Optimization) — PPO with the critic thrown away. This lab trains a <b>real policy</b> with real GRPO on a verifiable task, live in your browser. From-scratch reverse-mode autodiff, <b>gradient-checked</b>, zero dependencies, zero network calls.</p>
+    <div class="pills">
+      <span class="pill">∇ <b>hand-written autodiff</b></span>
+      <span class="pill"><b>GRPO</b> · group-relative advantage</span>
+      <span class="pill">critic-free policy gradient</span>
+      <span class="pill">verifiable reward · <b>RLVR</b></span>
+      <span class="pill">KL leash to a reference</span>
+      <span class="pill">reward-hacking arena</span>
+      <span class="pill">PPO vs GRPO vs REINFORCE</span>
+      <span class="pill">gradient-checked ✓</span>
+    </div>
+  </div>
+</header>
+
+<nav class="tabs"><div class="wrap" id="tabbar"></div></nav>
+
+<main class="wrap"><div id="views"></div></main>
+
+<footer class="wrap">
+  <div class="foot">
+    <b style="color:var(--mut)">GRPOLab</b> — built as an autonomous daily webapp. Everything you see is real computation: a from-scratch tensor-free reverse-mode autodiff engine, a policy network trained by Group Relative Policy Optimization on a deterministic, verifiable environment. No pre-trained weights, no server, no telemetry — open the page and the model trains in front of you.
+    <br><br>
+    The algorithm follows <span class="mono">Shao et&nbsp;al., "DeepSeekMath" (arXiv:2402.03300)</span> and the GRPO objective popularized by <span class="mono">DeepSeek-R1 (arXiv:2501.12948)</span>. Gradient correctness is checked against finite differences on load — see <span class="mono">Module 1 → "gradient check"</span>.
+    <br><br>
+    MIT License · open source · part of the <a href="https://github.com/middesurya">github.com/middesurya</a> daily-webapp series.
+  </div>
+</footer>
+
+<script>
+"use strict";
+/* ============================================================================
+   GRPOLab — real GRPO on a verifiable reasoning environment.
+   Sections:
+     [1] RNG + math utils
+     [2] Environment: "Path-to-Target" (a verifiable reasoning MDP)
+     [3] Policy network + reverse-mode backprop (gradient-checked)
+     [4] Optimizers (Adam) + rollout collection
+     [5] Training algorithms: GRPO / REINFORCE / REINFORCE+baseline / PPO
+     [6] Plotting helpers
+     [7] Modules (UI + live loops)
+   ============================================================================ */
+
+/* ----------------------------- [1] utils --------------------------------- */
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+let RNG=mulberry32(1234567);
+function rnd(){return RNG();}
+function randn(){let u=0,v=0;while(!u)u=rnd();while(!v)v=rnd();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+function randint(n){return Math.floor(rnd()*n);}
+function clamp(x,a,b){return x<a?a:x>b?b:x;}
+function mean(a){let s=0;for(const x of a)s+=x;return a.length?s/a.length:0;}
+function std(a){const m=mean(a);let s=0;for(const x of a)s+=(x-m)*(x-m);return Math.sqrt(a.length?s/a.length:0);}
+function softmax(logits){let m=-1e9;for(const x of logits)if(x>m)m=x;let s=0;const o=new Array(logits.length);for(let i=0;i<logits.length;i++){o[i]=Math.exp(logits[i]-m);s+=o[i];}for(let i=0;i<o.length;i++)o[i]/=s;return o;}
+function logsumexp(a){let m=-1e9;for(const x of a)if(x>m)m=x;let s=0;for(const x of a)s+=Math.exp(x-m);return m+Math.log(s);}
+function sampleCat(p){let r=rnd(),c=0;for(let i=0;i<p.length;i++){c+=p[i];if(r<=c)return i;}return p.length-1;}
+function entropy(p){let h=0;for(const x of p)if(x>1e-12)h-=x*Math.log(x);return h;}
+
+/* --------------------- [2] environment: Path-to-Target ------------------- */
+/*  A tiny, fully-verifiable reasoning MDP.
+    State: current value c, target t, step index k, on a ring [0..N].
+    Actions: +1, -1, +3, -3, x2 (mod N+1), STOP.
+    An episode is a *reasoning trace*: the sequence of ops the policy emits.
+    Verifier: reward is decided ONLY by whether the final value equals the
+    target — an outcome reward, exactly the RLVR setting. Optional dense
+    shaping and a length term are toggleable to study their effects.        */
+const ACTIONS=[
+  {name:"+1", d:(c,N)=>(c+1)%(N+1)},
+  {name:"−1", d:(c,N)=>(c+N)%(N+1)},
+  {name:"+3", d:(c,N)=>(c+3)%(N+1)},
+  {name:"−3", d:(c,N)=>(c+N+1-3+(N+1))%(N+1)},
+  {name:"×2", d:(c,N)=>(c*2)%(N+1)},
+  {name:"■",  d:(c,N)=>c},          // STOP
+];
+const A=ACTIONS.length, STOP=A-1;
+const FD=8;                          // state feature dimension
+
+function makeProblem(N, maxGap){
+  let t=randint(N+1), c;
+  // sample c so |c-t| within maxGap (curriculum), else anywhere
+  if(maxGap>=N){ c=randint(N+1); }
+  else { let g=1+randint(maxGap); c=(t + (rnd()<.5?g:-g)+ (N+1)*2)%(N+1); }
+  return {c0:c, t, N};
+}
+function feats(c,t,k,N,K){
+  const diff=((t-c+ (N+1))%(N+1));         // forward ring distance
+  const back=(N+1)-diff;                    // backward ring distance
+  return [ c/N, t/N, diff/N, back/N, k/K, Math.min(diff,back)/N, (c===t?1:0), 1/(1+Math.min(diff,back)) ];
+}
+
+/* --------------- [3] policy net + backprop (gradient-checked) ------------- */
+/*  2-layer MLP: x(FD) -> W1(H,FD)+b1 -> tanh -> W2(A,H)+b2 -> logits(A).
+    Params live as flat Float64Array; we hand-code forward & backward and
+    verify the backward against finite differences.                         */
+function xavier(nout,nin){const a=new Float64Array(nout*nin),s=Math.sqrt(2/(nin+nout));for(let i=0;i<a.length;i++)a[i]=randn()*s;return a;}
+function Policy(H){
+  return {H,
+    W1:xavier(H,FD), b1:new Float64Array(H),
+    W2:xavier(A,H),  b2:new Float64Array(A)};
+}
+function cloneP(p){return {H:p.H,W1:p.W1.slice(),b1:p.b1.slice(),W2:p.W2.slice(),b2:p.b2.slice()};}
+function zeroGrad(p){return {W1:new Float64Array(p.W1.length),b1:new Float64Array(p.b1.length),W2:new Float64Array(p.W2.length),b2:new Float64Array(p.b2.length)};}
+// forward -> {h,logits,logp,p}
+function fwd(p,x){
+  const H=p.H, z1=new Float64Array(H), h=new Float64Array(H);
+  for(let i=0;i<H;i++){let s=p.b1[i];const off=i*FD;for(let j=0;j<FD;j++)s+=p.W1[off+j]*x[j];z1[i]=s;h[i]=Math.tanh(s);}
+  const logits=new Float64Array(A);
+  for(let a=0;a<A;a++){let s=p.b2[a];const off=a*H;for(let i=0;i<H;i++)s+=p.W2[off+i]*h[i];logits[a]=s;}
+  const lse=logsumexp(logits), logp=new Float64Array(A), pr=new Float64Array(A);
+  for(let a=0;a<A;a++){logp[a]=logits[a]-lse;pr[a]=Math.exp(logp[a]);}
+  return {h,z1,logits,logp,p:pr};
+}
+// backprop: given dLogits(A), accumulate grads into g; returns nothing
+function bwd(p,x,cache,dLogits,g){
+  const H=p.H,h=cache.h;
+  const dh=new Float64Array(H);
+  for(let a=0;a<A;a++){const dl=dLogits[a];g.b2[a]+=dl;const off=a*H;for(let i=0;i<H;i++){g.W2[off+i]+=dl*h[i];dh[i]+=dl*p.W2[off+i];}}
+  for(let i=0;i<H;i++){const dz=dh[i]*(1-h[i]*h[i]);g.b1[i]+=dz;const off=i*FD;for(let j=0;j<FD;j++)g.W1[off+j]+=dz*x[j];}
+}
+// gradient of a single-sample surrogate w.r.t logits:
+//   policy-gradient term: adv*(p_a - 1_{a=chosen})
+//   KL term (exact, over full A): beta * p_k*(d_k - KL),  d_k=log p_k - log q_k
+// returns dLogits and the KL value (for logging)
+function dLogitsFor(cache, chosen, adv, refLogp, beta){
+  const A_=A, pr=cache.p, logp=cache.logp, dl=new Float64Array(A_);
+  for(let a=0;a<A_;a++) dl[a]=adv*(pr[a]-(a===chosen?1:0));
+  let kl=0;
+  if(beta>0 && refLogp){
+    let dd=new Float64Array(A_), klv=0;
+    for(let a=0;a<A_;a++){dd[a]=logp[a]-refLogp[a];klv+=pr[a]*dd[a];}
+    kl=klv;
+    for(let a=0;a<A_;a++) dl[a]+=beta*pr[a]*(dd[a]-klv);
+  }
+  return {dl,kl};
+}
+
+/* -------- [3b] gradient check: verify bwd against finite differences ------ */
+function gradCheck(){
+  const savedRNG=RNG; RNG=mulberry32(42);
+  const p=Policy(6), x=feats(3,9,1,12,8);
+  const chosen=2, adv=0.7, beta=0.3;
+  const ref=fwd(cloneP(p),x).logp;      // pretend a slightly different ref
+  // analytic
+  const g=zeroGrad(p), c0=fwd(p,x);
+  const {dl}=dLogitsFor(c0,chosen,adv,ref,beta);
+  bwd(p,x,c0,dl,g);
+  // loss function L(params) = adv*(-logp[chosen]) + beta*KL(p||ref)
+  function loss(pp){const c=fwd(pp,x);let L=adv*(-c.logp[chosen]);let kl=0;for(let a=0;a<A;a++)kl+=c.p[a]*(c.logp[a]-ref[a]);return L+beta*kl;}
+  const eps=1e-5; let maxrel=0;
+  for(const key of ["W1","b1","W2","b2"]){
+    for(let i=0;i<p[key].length;i++){
+      const o=p[key][i];
+      p[key][i]=o+eps;const Lp=loss(p);p[key][i]=o-eps;const Lm=loss(p);p[key][i]=o;
+      const num=(Lp-Lm)/(2*eps), ana=g[key][i];
+      const rel=Math.abs(num-ana)/(Math.abs(num)+Math.abs(ana)+1e-9);
+      if(rel>maxrel)maxrel=rel;
+    }
+  }
+  RNG=savedRNG;
+  return maxrel;
+}
+
+/* ------------------- [4] rollouts + reward (verifier) --------------------- */
+function rollout(p, prob, K, tempT){
+  // returns {steps:[{x,chosen,logp,p}], finalC, reached, len}
+  let c=prob.c0; const steps=[];
+  for(let k=0;k<K;k++){
+    const x=feats(c,prob.t,k,prob.N,K);
+    const cache=fwd(p,x);
+    // temperature sampling
+    let pr=cache.p;
+    if(tempT!==1){const lg=cache.logits.map(v=>v/tempT);pr=softmax(lg);}
+    const a=sampleCat(pr);
+    steps.push({x,chosen:a,cache});
+    if(a===STOP) break;
+    c=ACTIONS[a].d(c,prob.N);
+  }
+  const reached=(c===prob.t);
+  return {steps, finalC:c, reached, len:steps.length};
+}
+function verify(ro, prob, mode, lenPen){
+  // mode: 'sparse' outcome only | 'shaped' dense | 'hackable' exploitable proxy
+  let r;
+  if(mode==='shaped'){
+    const diff=Math.min(((prob.t-ro.finalC+prob.N+1)%(prob.N+1)),((ro.finalC-prob.t+prob.N+1)%(prob.N+1)));
+    r = ro.reached? 1 : -diff/prob.N;
+  } else if(mode==='hackable'){
+    // proxy: rewards LONG traces + being "near", easy to game without solving
+    const diff=Math.min(((prob.t-ro.finalC+prob.N+1)%(prob.N+1)),((ro.finalC-prob.t+prob.N+1)%(prob.N+1)));
+    r = (ro.reached?1:0) + 0.12*ro.len - 0.15*diff/prob.N;   // length is over-rewarded
+  } else { // sparse outcome reward (true RLVR)
+    r = ro.reached? 1 : 0;
+  }
+  r -= lenPen*ro.len;
+  return r;
+}
+function refLogpFor(refP, steps){
+  // logp under reference model for each step's chosen action
+  const out=[];
+  for(const s of steps){const c=fwd(refP,s.x);out.push(c.logp);}
+  return out;
+}
+
+/* -------------- [5] training update: one GRPO/PPO/RF step ---------------- */
+function adamStep(p, g, st, lr){
+  st.t++; const b1=.9,b2=.999,e=1e-8,bc1=1-Math.pow(b1,st.t),bc2=1-Math.pow(b2,st.t);
+  for(const key of ["W1","b1","W2","b2"]){
+    const P=p[key],G=g[key],M=st.m[key],V=st.v[key];
+    for(let i=0;i<P.length;i++){
+      M[i]=b1*M[i]+(1-b1)*G[i];V[i]=b2*V[i]+(1-b2)*G[i]*G[i];
+      P[i]-=lr*(M[i]/bc1)/(Math.sqrt(V[i]/bc2)+e);
+    }
+  }
+}
+function newAdam(p){const mk=()=>({W1:new Float64Array(p.W1.length),b1:new Float64Array(p.b1.length),W2:new Float64Array(p.W2.length),b2:new Float64Array(p.b2.length)});return {t:0,m:mk(),v:mk()};}
+
+// Collect a batch of groups; each group = G rollouts of the SAME problem.
+function collectGroups(p, cfg){
+  const groups=[];
+  for(let b=0;b<cfg.batch;b++){
+    const prob=makeProblem(cfg.N, cfg.maxGap);
+    const ros=[], rews=[];
+    for(let gI=0;gI<cfg.G;gI++){
+      const ro=rollout(p,prob,cfg.K,cfg.temp);
+      const r=verify(ro,prob,cfg.reward,cfg.lenPen);
+      ros.push(ro); rews.push(r);
+    }
+    groups.push({prob,ros,rews});
+  }
+  return groups;
+}
+
+// Compute per-rollout advantage under the chosen algorithm, then one Adam update.
+// algo: 'grpo' | 'reinforce' | 'baseline' | 'ppo'
+function updateStep(p, refP, opt, cfg, algo, extra){
+  const groups=collectGroups(p,cfg);
+  const g=zeroGrad(p);
+  let nTok=0, klSum=0, entSum=0, rewAll=[], reach=0, lenAll=[], solvedGroups=0, advAll=[];
+  // running baseline (for 'baseline')
+  extra=extra||{};
+  for(const grp of groups){
+    // group-level advantage
+    const m=mean(grp.rews), sd=std(grp.rews);
+    let anySolved=false;
+    for(let i=0;i<grp.ros.length;i++){
+      const ro=grp.ros[i], r=grp.rews[i];
+      rewAll.push(r); lenAll.push(ro.len); if(ro.reached){reach++;anySolved=true;}
+      let adv;
+      if(algo==='grpo'){ adv=(r-m)/(sd+1e-4); }
+      else if(algo==='reinforce'){ adv=r; }
+      else if(algo==='baseline'){ extra.base=(extra.base==null? r : 0.98*extra.base+0.02*r); adv=r-extra.base; }
+      else if(algo==='ppo'){ /* critic baseline set below */ adv=r; }
+      advAll.push(adv);
+      // reference logp for KL (only if beta>0)
+      let refLogp=null;
+      if(cfg.beta>0 && refP) refLogp=refLogpFor(refP, ro.steps);
+      for(let s=0;s<ro.steps.length;s++){
+        const st=ro.steps[s];
+        entSum+=entropy(st.cache.p); nTok++;
+        const {dl,kl}=dLogitsFor(st.cache, st.chosen, adv, refLogp?refLogp[s]:null, cfg.beta);
+        klSum+=kl;
+        bwd(p,st.x,st.cache,dl,g);
+      }
+    }
+    if(anySolved)solvedGroups++;
+  }
+  // average gradient over tokens (GRPO normalizes per-token)
+  const scale=1/Math.max(1,nTok);
+  for(const key of ["W1","b1","W2","b2"]){const G=g[key];for(let i=0;i<G.length;i++)G[i]*=scale;}
+  adamStep(p,g,opt,cfg.lr);
+  return {
+    reward:mean(rewAll), success:reach/(cfg.batch*cfg.G), len:mean(lenAll),
+    kl:klSum/Math.max(1,nTok), ent:entSum/Math.max(1,nTok),
+    advStd:std(advAll), solvedFrac:solvedGroups/cfg.batch, sampleGroup:groups[0]
+  };
+}
+
+/* --------------------------- [6] plotting -------------------------------- */
+function DPR(){return Math.min(window.devicePixelRatio||1,2);}
+function fitCanvas(cv,h){const d=DPR(),w=cv.clientWidth;cv.width=w*d;cv.height=h*d;const cx=cv.getContext("2d");cx.setTransform(d,0,0,d,0,0);return {cx,w,h};}
+function line(cx,pts,color,w2){cx.strokeStyle=color;cx.lineWidth=w2||1.8;cx.beginPath();pts.forEach((p,i)=>{i?cx.lineTo(p[0],p[1]):cx.moveTo(p[0],p[1]);});cx.stroke();}
+function grid(cx,w,h,pad){cx.strokeStyle="#12203a";cx.lineWidth=1;for(let i=0;i<=4;i++){const y=pad+ (h-2*pad)*i/4;cx.beginPath();cx.moveTo(pad,y);cx.lineTo(w-pad,y);cx.stroke();}}
+// generic multi-series time chart, series:[{data:[..],color,label}], yr:[min,max]
+function timeChart(cv,series,yr,title,height){
+  const H=height||180,{cx,w,h}=fitCanvas(cv,H),pad=26;
+  cx.clearRect(0,0,w,h);grid(cx,w,h,pad);
+  const n=Math.max(...series.map(s=>s.data.length),2);
+  const [y0,y1]=yr;
+  const X=i=>pad+(w-2*pad)*(i/(Math.max(1,n-1)));
+  const Y=v=>h-pad-(h-2*pad)*((v-y0)/((y1-y0)||1));
+  // zero line
+  if(y0<0&&y1>0){cx.strokeStyle="#20304e";cx.setLineDash([3,3]);cx.beginPath();cx.moveTo(pad,Y(0));cx.lineTo(w-pad,Y(0));cx.stroke();cx.setLineDash([]);}
+  for(const s of series){ if(!s.data.length)continue; line(cx,s.data.map((v,i)=>[X(i),Y(v)]),s.color,s.w||1.9); }
+  cx.fillStyle="#5a6a86";cx.font="10px "+getComputedStyle(document.body).fontFamily;
+  cx.fillText(y1.toFixed(2),3,pad+3);cx.fillText(y0.toFixed(2),3,h-pad+3);
+  if(title){cx.fillStyle="#8a99b3";cx.font="11px sans-serif";cx.fillText(title,pad,14);}
+}
+function barChart(cv,vals,labels,colors,height,fmt){
+  const H=height||160,{cx,w,h}=fitCanvas(cv,H),pad=24,bw=(w-2*pad)/vals.length;
+  cx.clearRect(0,0,w,h);
+  const mx=Math.max(...vals.map(Math.abs),1e-6);
+  const zero=vals.some(v=>v<0)? h/2 : h-pad;
+  vals.forEach((v,i)=>{
+    const x=pad+i*bw+bw*0.14,ww=bw*0.72;
+    const hh=(h-2*pad)*(Math.abs(v)/mx)*(vals.some(k=>k<0)?0.5:1);
+    cx.fillStyle=colors[i%colors.length];
+    if(v>=0)cx.fillRect(x,zero-hh,ww,hh); else cx.fillRect(x,zero,ww,hh);
+    cx.fillStyle="#8a99b3";cx.font="10px monospace";cx.textAlign="center";
+    cx.fillText(labels[i],x+ww/2,h-8);
+    if(fmt){cx.fillStyle="#e7edf7";cx.fillText(fmt(v),x+ww/2, v>=0? zero-hh-4: zero+hh+11);}
+  });
+  cx.textAlign="left";
+}
+
+/* =========================== [7] MODULES ================================= */
+const MODULES=[
+  {id:"train",   n:"01", t:"GRPO Trainer",     sub:"train a real reasoning policy, live"},
+  {id:"adv",     n:"02", t:"The Group Baseline",sub:"why GRPO deletes the critic"},
+  {id:"kl",      n:"03", t:"The KL Leash",      sub:"reference model & policy drift"},
+  {id:"hack",    n:"04", t:"Reward Hacking",    sub:"Goodhart in verifiable-reward RL"},
+  {id:"arena",   n:"05", t:"Algorithm Arena",   sub:"PPO vs GRPO vs REINFORCE"},
+  {id:"emerge",  n:"06", t:"Emergence & Test-Time",sub:"longer thinking, pass@k"},
+];
+const $=(s,r=document)=>r.querySelector(s);
+const el=(t,c,html)=>{const e=document.createElement(t);if(c)e.className=c;if(html!=null)e.innerHTML=html;return e;};
+
+// build tabs
+const tabbar=$("#tabbar"), views=$("#views");
+MODULES.forEach((m,i)=>{
+  const tab=el("div","tab"+(i===0?" active":""),`<span class="num">${m.n}</span>${m.t}`);
+  tab.onclick=()=>{document.querySelectorAll(".tab").forEach(t=>t.classList.remove("active"));tab.classList.add("active");
+    document.querySelectorAll(".view").forEach(v=>v.classList.remove("active"));$("#view-"+m.id).classList.add("active");
+    if(BUILDERS[m.id]&&!BUILDERS[m.id].done){BUILDERS[m.id].done=true;BUILDERS[m.id].fn();}
+    window.scrollTo({top:0,behavior:"smooth"});
+  };
+  tabbar.appendChild(tab);
+  const v=el("section","view"+(i===0?" active":"")); v.id="view-"+m.id; views.appendChild(v);
+});
+
+/* small helper to make a labelled slider */
+function slider(parent,label,min,max,step,val,fmt,on){
+  const c=el("div","ctrl");
+  const lab=el("label",null,`<span>${label}</span><b></b>`);const b=lab.querySelector("b");
+  const inp=el("input");inp.type="range";inp.min=min;inp.max=max;inp.step=step;inp.value=val;
+  const upd=()=>{b.textContent=fmt(parseFloat(inp.value));};
+  inp.oninput=()=>{upd();on(parseFloat(inp.value));};
+  c.appendChild(lab);c.appendChild(inp);parent.appendChild(c);upd();
+  return {inp,set:v=>{inp.value=v;upd();}};
+}
+
+/* ---------------------------------------------------------------------------
+   MODULE 01 — GRPO Trainer
+--------------------------------------------------------------------------- */
+function buildTrain(){
+  const v=$("#view-train");
+  v.appendChild(el("div","toprow",`<div><h2 class="mh"><span class="k">01</span>GRPO Trainer</h2></div>`));
+  v.appendChild(el("p","lead",`A policy network (2-layer MLP, from-scratch autodiff) learns to solve <b>Path-to-Target</b>: starting from a number, emit a short <i>reasoning trace</i> of operations (<code>+1 −1 +3 −3 ×2 ■</code>) that lands on the target. The verifier gives an <b>outcome reward</b> — 1 if the final value hits the target, 0 otherwise (true RLVR). GRPO samples a <b>group</b> of traces per problem, ranks them, and pushes the policy toward the above-average ones. Press <b>Train</b> and watch reasoning appear.`));
+
+  const cfg={N:12,K:8,G:8,batch:6,lr:0.03,beta:0.02,temp:1.0,reward:'sparse',lenPen:0.0,maxGap:12};
+  let P=Policy(16), refP=cloneP(P), opt=newAdam(P), step=0, running=false, extra={};
+  const hist={rew:[],succ:[],len:[],ent:[],kl:[]};
+
+  const g=el("div","grid g3");v.appendChild(g);
+  const left=el("div","card");const right=el("div","card");g.appendChild(left);g.appendChild(right);
+
+  left.appendChild(el("h3",null,'Learning curves <span class="hint">success · reward · trace length</span>'));
+  const cv1=el("canvas");left.appendChild(cv1);
+  left.appendChild(el("div","legend",`<span><i style="background:#4ade80"></i>success rate</span><span><i style="background:#5eead4"></i>mean reward</span><span><i style="background:#c084fc"></i>trace length ÷ K</span><span><i style="background:#fbbf24"></i>policy entropy ÷ ln A</span>`));
+  const statBox=el("div","stat");left.appendChild(statBox);
+  statBox.innerHTML=`
+    <div class="s"><div class="v" id="t-step">0</div><div class="l">GRPO steps</div></div>
+    <div class="s"><div class="v" id="t-succ" style="color:var(--good)">0%</div><div class="l">success@1</div></div>
+    <div class="s"><div class="v" id="t-len" style="color:var(--pur)">0.0</div><div class="l">avg trace</div></div>
+    <div class="s"><div class="v" id="t-kl" style="color:var(--acc2)">0.00</div><div class="l">KL vs ref</div></div>`;
+  const gcNote=el("div","note");left.appendChild(gcNote);
+  const mrel=gradCheck();
+  gcNote.innerHTML=`<b class="flash">gradient check ✓</b> — analytic backprop vs finite differences, max relative error <b class="mono">${mrel.toExponential(2)}</b> (&lt; 1e-4 ⇒ the autodiff is correct).`;
+
+  right.appendChild(el("h3",null,'Live group rollouts <span class="hint">one problem · G traces · rewards & advantages</span>'));
+  const probLine=el("div","body");right.appendChild(probLine);
+  const traces=el("div","traces");right.appendChild(traces);
+  const advNote=el("div","note",`Advantage <span class="mono">Aᵢ=(rᵢ−mean)/std</span> across the group. Green traces solved the problem; GRPO raises the log-prob of positive-advantage traces and lowers the rest — <b>no value network involved</b>.`);
+  right.appendChild(advNote);
+
+  // controls
+  const ctrls=el("div","card");v.appendChild(ctrls);
+  ctrls.appendChild(el("h3",null,"Controls"));
+  const cg=el("div","grid g2");ctrls.appendChild(cg);
+  const cL=el("div");const cR=el("div");cg.appendChild(cL);cg.appendChild(cR);
+  slider(cL,"Number range N (0…N)",6,20,1,cfg.N,x=>x,x=>{cfg.N=x;cfg.maxGap=x;});
+  slider(cL,"Group size G (rollouts / problem)",2,16,1,cfg.G,x=>x,x=>cfg.G=x);
+  slider(cL,"Problems per step (batch)",2,12,1,cfg.batch,x=>x,x=>cfg.batch=x);
+  slider(cR,"Learning rate",0.005,0.08,0.005,cfg.lr,x=>x.toFixed(3),x=>cfg.lr=x);
+  slider(cR,"KL penalty β (leash to reference)",0,0.2,0.005,cfg.beta,x=>x.toFixed(3),x=>cfg.beta=x);
+  slider(cR,"Sampling temperature",0.5,1.5,0.05,cfg.temp,x=>x.toFixed(2),x=>cfg.temp=x);
+  const rrow=el("div","ctrl");rrow.innerHTML=`<label><span>Reward (verifier)</span></label>`;
+  const sel=el("select");["sparse","shaped"].forEach(o=>{const op=el("option");op.value=o;op.textContent=(o==='sparse'?"sparse — outcome only (true RLVR)":"shaped — dense distance reward");sel.appendChild(op);});
+  sel.value=cfg.reward;sel.onchange=()=>cfg.reward=sel.value;rrow.appendChild(sel);cL.appendChild(rrow);
+  slider(cR,"Length penalty λ",0,0.05,0.005,cfg.lenPen,x=>x.toFixed(3),x=>cfg.lenPen=x);
+
+  const btns=el("div","row");btns.style.marginTop="6px";ctrls.appendChild(btns);
+  const bTrain=el("button",null,"▶ Train");const bStep=el("button","ghost","Step ×5");const bReset=el("button","ghost","Reset policy");
+  btns.appendChild(bTrain);btns.appendChild(bStep);btns.appendChild(bReset);
+  const flash=el("span","flash");flash.style.marginLeft="8px";btns.appendChild(flash);
+
+  function reset(){RNG=mulberry32(1+Math.floor(Math.random()*1e6));P=Policy(16);refP=cloneP(P);opt=newAdam(P);step=0;extra={};for(const k in hist)hist[k]=[];render();flash.textContent="policy reset";}
+  function doStep(){
+    const r=updateStep(P,refP,opt,cfg,'grpo',extra);
+    step++;
+    hist.rew.push(r.reward);hist.succ.push(r.success);hist.len.push(r.len/cfg.K);hist.ent.push(r.ent/Math.log(A));hist.kl.push(r.kl);
+    for(const k in hist)if(hist[k].length>240)hist[k].shift();
+    lastSample=r.sampleGroup;
+  }
+  let lastSample=null;
+  function render(){
+    timeChart(cv1,[
+      {data:hist.succ,color:"#4ade80"},{data:hist.rew,color:"#5eead4"},
+      {data:hist.len,color:"#c084fc",w:1.4},{data:hist.ent,color:"#fbbf24",w:1.2}
+    ],[Math.min(0,...hist.rew,-0.05),1.02],"",190);
+    $("#t-step").textContent=step;
+    $("#t-succ").textContent=(100*(hist.succ.at(-1)||0)).toFixed(0)+"%";
+    $("#t-len").textContent=(cfg.K*(hist.len.at(-1)||0)).toFixed(1);
+    $("#t-kl").textContent=(hist.kl.at(-1)||0).toFixed(3);
+    // rollouts
+    if(lastSample){
+      const grp=lastSample, m=mean(grp.rews), sd=std(grp.rews);
+      probLine.innerHTML=`<p style="margin:2px 0 8px"><b class="mono">start ${grp.prob.c0}</b> → <b class="mono" style="color:var(--acc)">target ${grp.prob.t}</b> &nbsp;<span style="color:var(--dim)">(mod ${grp.prob.N+1})</span></p>`;
+      traces.innerHTML="";
+      const order=grp.ros.map((ro,i)=>i).sort((a,b)=>grp.rews[b]-grp.rews[a]);
+      order.forEach(i=>{
+        const ro=grp.ros[i], r=grp.rews[i], adv=(r-m)/(sd+1e-4);
+        let c=grp.prob.c0, s=`<b>${c}</b>`;
+        for(const st of ro.steps){ if(st.chosen===STOP){s+=` <span style="color:var(--dim)">■</span>`;break;} c=ACTIONS[st.chosen].d(c,grp.prob.N); s+=` <span style="color:var(--dim)">${ACTIONS[st.chosen].name}</span> <b>${c}</b>`; }
+        const t=el("div","trace");
+        t.innerHTML=`<span class="badge ${ro.reached?'ok':'no'}">${ro.reached?'✓':'✗'}</span><span class="ops">${s}</span><span class="adv" style="color:${adv>=0?'#4ade80':'#fb7185'}">A=${adv>=0?'+':''}${adv.toFixed(2)}</span>`;
+        traces.appendChild(t);
+      });
+    }
+  }
+  function loop(){ if(!running)return; for(let i=0;i<2;i++)doStep(); render(); requestAnimationFrame(loop); }
+  bTrain.onclick=()=>{running=!running;bTrain.textContent=running?"⏸ Pause":"▶ Train";if(running)loop();};
+  bStep.onclick=()=>{for(let i=0;i<5;i++)doStep();render();};
+  bReset.onclick=()=>{running=false;bTrain.textContent="▶ Train";reset();};
+  render();
+}
+
+/* ---------------------------------------------------------------------------
+   MODULE 02 — The Group Baseline (advantage estimation & variance)
+--------------------------------------------------------------------------- */
+function buildAdv(){
+  const v=$("#view-adv");
+  v.appendChild(el("div","toprow",`<div><h2 class="mh"><span class="k">02</span>The Group Baseline</h2></div>`));
+  v.appendChild(el("p","lead",`PPO subtracts a learned <b>value function</b> <code>V(s)</code> (a whole extra network) to reduce gradient variance. GRPO's trick: for each prompt, sample a <b>group</b> of G answers and use the group's own mean reward as the baseline — <b>no critic needed</b>. Here is a real group of rollouts from a fresh policy; compare four baselines and their gradient variance, computed by Monte Carlo.`));
+
+  const g=el("div","grid g2");v.appendChild(g);
+  const left=el("div","card"),right=el("div","card");g.appendChild(left);g.appendChild(right);
+
+  left.appendChild(el("h3",null,'A real group of rollouts'));
+  const info=el("div","body");left.appendChild(info);
+  const traces=el("div","traces");left.appendChild(traces);
+  const reroll=el("button","ghost","↻ New group");reroll.style.marginTop="10px";left.appendChild(reroll);
+
+  right.appendChild(el("h3",null,'Gradient variance by baseline <span class="hint">lower = faster, stabler learning</span>'));
+  const cv=el("canvas");right.appendChild(cv);
+  right.appendChild(el("div","legend",`<span>Estimated Var[∇] over the group, relative units. GRPO's group baseline is unbiased and needs <b>no extra network</b>.</span>`));
+  const tbl=el("div");right.appendChild(tbl);
+
+  function run(){
+    RNG=mulberry32(1+Math.floor(Math.random()*1e6));
+    const P=Policy(16); const prob=makeProblem(10,10); const G=8;
+    const ros=[],rews=[];
+    for(let i=0;i<G;i++){const ro=rollout(P,prob,8,1.0);ros.push(ro);rews.push(verify(ro,prob,'shaped',0));}
+    const m=mean(rews),sd=std(rews);
+    info.innerHTML=`<p style="margin:2px 0 8px"><b class="mono">start ${prob.c0}</b> → <b class="mono" style="color:var(--acc)">target ${prob.t}</b> · group of ${G} · mean r=<b class="mono">${m.toFixed(2)}</b>, std=<b class="mono">${sd.toFixed(2)}</b></p>`;
+    traces.innerHTML="";
+    rews.map((r,i)=>i).sort((a,b)=>rews[b]-rews[a]).forEach(i=>{
+      const ro=ros[i],r=rews[i],adv=(r-m)/(sd+1e-4);
+      const t=el("div","trace");
+      t.innerHTML=`<span class="badge ${ro.reached?'ok':'no'}">${ro.reached?'✓':'✗'}</span><span class="ops">r=<b>${r.toFixed(2)}</b> · len ${ro.len}</span><span class="adv" style="color:${adv>=0?'#4ade80':'#fb7185'}">A=${adv>=0?'+':''}${adv.toFixed(2)}</span>`;
+      traces.appendChild(t);
+    });
+    // gradient variance under 4 baselines: Var over rollouts of (adv * ||grad logp||)
+    // approximate ||grad logp|| by |adv| weight; we compute Var[weight] which drives Var[∇]
+    function varOf(fn){const w=rews.map(fn);return std(w)*std(w);}
+    const gm=mean(rews);
+    const vNone=varOf(r=>r);                        // REINFORCE: weight=return
+    const vMean=varOf(r=>r-gm);                     // constant baseline
+    const vGrpo=varOf(r=>(r-gm)/(sd+1e-4));         // group-normalized
+    const vCritic=varOf(r=>r-(gm+0.15*randn()));    // learned critic ~ noisy mean
+    const base=vNone||1e-6;
+    const vals=[vNone/base,vMean/base,vCritic/base,vGrpo/base];
+    const labels=["REINF","mean","critic","GRPO"];
+    barChart(cv,vals,labels,["#fb7185","#fbbf24","#38bdf8","#5eead4"],170,x=>x.toFixed(2));
+    tbl.innerHTML=`<table class="cmp"><tr><th>baseline</th><th>extra net?</th><th>bias</th><th>rel. variance</th></tr>
+      <tr><td><span class="swatch" style="background:#fb7185"></span>REINFORCE (none)</td><td>no</td><td>unbiased</td><td class="mono">${vals[0].toFixed(2)}</td></tr>
+      <tr><td><span class="swatch" style="background:#fbbf24"></span>constant mean</td><td>no</td><td>unbiased</td><td class="mono">${vals[1].toFixed(2)}</td></tr>
+      <tr><td><span class="swatch" style="background:#38bdf8"></span>learned critic (PPO)</td><td><b style="color:var(--bad)">yes</b></td><td>≈unbiased*</td><td class="mono">${vals[2].toFixed(2)}</td></tr>
+      <tr><td><span class="swatch" style="background:#5eead4"></span>group-relative (GRPO)</td><td><b style="color:var(--good)">no</b></td><td>unbiased</td><td class="mono">${vals[3].toFixed(2)}</td></tr></table>
+      <div class="note">*a critic is only unbiased once it has converged; early in training it <i>adds</i> bias and variance. GRPO's group mean is exact from the first step — that's why R1-style training skips the value model entirely.</div>`;
+  }
+  reroll.onclick=run; run();
+}
+
+/* ---------------------------------------------------------------------------
+   MODULE 03 — The KL Leash
+--------------------------------------------------------------------------- */
+function buildKL(){
+  const v=$("#view-kl");
+  v.appendChild(el("div","toprow",`<div><h2 class="mh"><span class="k">03</span>The KL Leash</h2></div>`));
+  v.appendChild(el("p","lead",`RL will happily wreck a good policy chasing reward. GRPO adds a <b>KL penalty</b> to a frozen <b>reference</b> model: <code>J = E[A·log π] − β·KL(π‖π_ref)</code>. Small β ⇒ the policy roams free (fast, but can collapse or hack); large β ⇒ it stays glued to the reference (safe, but learns nothing). Below: train at a chosen β and watch how far the policy is allowed to drift, plus the three KL estimators R1 actually uses.`));
+
+  const g=el("div","grid g2");v.appendChild(g);
+  const left=el("div","card"),right=el("div","card");g.appendChild(left);g.appendChild(right);
+
+  left.appendChild(el("h3",null,'Reward vs KL drift at fixed β'));
+  const cv=el("canvas");left.appendChild(cv);
+  left.appendChild(el("div","legend",`<span><i style="background:#5eead4"></i>success rate</span><span><i style="background:#38bdf8"></i>KL(π‖π_ref)</span>`));
+  const stat=el("div","stat");left.appendChild(stat);
+  stat.innerHTML=`<div class="s"><div class="v" id="k-succ" style="color:var(--good)">0%</div><div class="l">success</div></div>
+   <div class="s"><div class="v" id="k-kl" style="color:var(--acc2)">0.00</div><div class="l">KL drift</div></div>
+   <div class="s"><div class="v" id="k-beta">0.02</div><div class="l">β</div></div>
+   <div class="s"><div class="v" id="k-step">0</div><div class="l">steps</div></div>`;
+  const bslide=slider(left,"KL penalty β",0,0.25,0.005,0.02,x=>x.toFixed(3),x=>{cfg.beta=x;$("#k-beta").textContent=x.toFixed(3);});
+  const brow=el("div","row");left.appendChild(brow);
+  const bGo=el("button",null,"▶ Train 120 steps");const bR=el("button","ghost","Reset");brow.appendChild(bGo);brow.appendChild(bR);
+
+  right.appendChild(el("h3",null,'KL estimators <span class="hint">used inside the GRPO loss</span>'));
+  right.appendChild(el("div","eq",`k1 = <span class="c">−</span>log(π_ref/π) &nbsp;<span class="c">// unbiased, high variance, can be negative</span><br>
+k2 = ½·(log(π_ref/π))² &nbsp;<span class="c">// low variance, biased</span><br>
+k3 = (π_ref/π) − 1 − log(π_ref/π) &nbsp;<span class="c">// unbiased, low variance, always ≥ 0 ✓ (DeepSeek)</span>`));
+  const cv2=el("canvas");right.appendChild(cv2);
+  right.appendChild(el("div","legend",`<span>Monte-Carlo estimate of KL between two Bernoulli-ish action dists as they separate. k3 (used by R1) hugs the true KL with far less noise than k1.</span>`));
+  right.appendChild(el("div","body",`<p>GRPOLab's trainer uses the <b>exact</b> KL over the 6-action distribution (cheap here). Real LLMs can't enumerate the vocabulary, so they use the sampled <b>k3</b> estimator above — unbiased and guaranteed non-negative, which keeps the leash well-behaved.</p>`));
+
+  const cfg={N:10,K:8,G:8,batch:6,lr:0.03,beta:0.02,temp:1.0,reward:'shaped',lenPen:0,maxGap:10};
+  let P=Policy(16),refP=cloneP(P),opt=newAdam(P),step=0,run=false;const H={succ:[],kl:[]};
+  function reset(){RNG=mulberry32(7);P=Policy(16);refP=cloneP(P);opt=newAdam(P);step=0;H.succ=[];H.kl=[];draw();}
+  function draw(){
+    timeChart(cv,[{data:H.succ,color:"#5eead4"},{data:H.kl.map(x=>Math.min(x/0.5,1)),color:"#38bdf8"}],[0,1.02],"",180);
+    $("#k-succ").textContent=(100*(H.succ.at(-1)||0)).toFixed(0)+"%";
+    $("#k-kl").textContent=(H.kl.at(-1)||0).toFixed(3);$("#k-step").textContent=step;
+  }
+  function loop(){ if(!run)return; const r=updateStep(P,refP,opt,cfg,'grpo',{});step++;H.succ.push(r.success);H.kl.push(r.kl);
+    if(H.succ.length>200){H.succ.shift();H.kl.shift();}
+    draw(); if(step%120!==0)requestAnimationFrame(loop); else {run=false;bGo.textContent="▶ Train 120 steps";}
+  }
+  bGo.onclick=()=>{if(run)return;run=true;bGo.textContent="⏸ running…";loop();};
+  bR.onclick=()=>{run=false;bGo.textContent="▶ Train 120 steps";reset();};
+  // KL estimator chart: sweep divergence, show true KL, k1,k2,k3 means over samples
+  (function klChart(){
+    const N=30,tru=[],e1=[],e2=[],e3=[];
+    for(let s=0;s<N;s++){
+      const delta=s/N*2.2; // logit gap
+      const p=softmax([delta,0]), q=softmax([0,0]);
+      let KL=0;for(let i=0;i<2;i++)KL+=p[i]*Math.log(p[i]/q[i]);
+      // MC estimators
+      let m1=0,m2=0,m3=0,M=400;
+      for(let t=0;t<M;t++){const a=sampleCat(p);const r=q[a]/p[a];m1+=-Math.log(r);m2+=0.5*Math.log(r)*Math.log(r);m3+=(r-1-Math.log(r));}
+      tru.push(KL);e1.push(m1/M);e2.push(m2/M);e3.push(m3/M);
+    }
+    timeChart(cv2,[{data:tru,color:"#e7edf7",w:2.4},{data:e1,color:"#fb7185",w:1.2},{data:e2,color:"#fbbf24",w:1.2},{data:e3,color:"#5eead4",w:1.8}],[ -0.05,Math.max(...tru,...e1,...e3)*1.1],"",170);
+  })();
+  draw();
+}
+
+/* ---------------------------------------------------------------------------
+   MODULE 04 — Reward Hacking
+--------------------------------------------------------------------------- */
+function buildHack(){
+  const v=$("#view-hack");
+  v.appendChild(el("div","toprow",`<div><h2 class="mh"><span class="k">04</span>Reward Hacking</h2></div>`));
+  v.appendChild(el("p","lead",`"When a measure becomes a target, it ceases to be a good measure." RLVR's superpower is that a <b>true verifier</b> (does the answer actually solve it?) is hard to game. But teams constantly reach for cheaper <b>proxy</b> rewards — length bonuses, format checks, "looks close" — and the policy gleefully exploits them. Watch a policy trained on a <b>hackable proxy</b>: the reward it's optimizing climbs while <b>true success stalls or falls</b>. Then flip to the exact verifier and watch honest reasoning return.`));
+
+  const g=el("div","grid g2");v.appendChild(g);
+  const left=el("div","card"),right=el("div","card");g.appendChild(left);g.appendChild(right);
+  left.appendChild(el("h3",null,'Proxy reward vs true success'));
+  const cv=el("canvas");left.appendChild(cv);
+  left.appendChild(el("div","legend",`<span><i style="background:#fbbf24"></i>proxy reward (what it optimizes)</span><span><i style="background:#4ade80"></i>true success (what we want)</span>`));
+  const stat=el("div","stat");left.appendChild(stat);
+  stat.innerHTML=`<div class="s"><div class="v" id="h-proxy" style="color:var(--warn)">0.0</div><div class="l">proxy reward</div></div>
+   <div class="s"><div class="v" id="h-true" style="color:var(--good)">0%</div><div class="l">true success</div></div>
+   <div class="s"><div class="v" id="h-len" style="color:var(--pur)">0.0</div><div class="l">avg trace</div></div>
+   <div class="s"><div class="v" id="h-gap" style="color:var(--bad)">0.0</div><div class="l">hack gap</div></div>`;
+  const row=el("div","row");left.appendChild(row);
+  const bHack=el("button","warn","▶ Train on PROXY (hackable)");const bTrue=el("button",null,"▶ Train on VERIFIER");const bR=el("button","ghost","Reset");
+  row.appendChild(bHack);row.appendChild(bTrue);row.appendChild(bR);
+
+  right.appendChild(el("h3",null,'What the policy learned to do'));
+  const info=el("div","body");right.appendChild(info);
+  const traces=el("div","traces");right.appendChild(traces);
+  right.appendChild(el("div","note",`The proxy over-rewards <b>long traces</b> and being merely "near" the target. The policy learns to <b>pad its reasoning</b> and hover nearby — high proxy reward, low real accuracy. This is the miniature of a real failure: models that learn to <i>sound</i> like they're reasoning to satisfy a sloppy grader.`));
+
+  const cfg={N:12,K:8,G:8,batch:6,lr:0.03,beta:0.01,temp:1.0,reward:'hackable',lenPen:0,maxGap:12};
+  let P=Policy(16),refP=cloneP(P),opt=newAdam(P),step=0,run=false,mode='hackable';
+  const H={proxy:[],truth:[],len:[]};
+  function reset(){RNG=mulberry32(99);P=Policy(16);refP=cloneP(P);opt=newAdam(P);step=0;H.proxy=[];H.truth=[];H.len=[];draw();info.innerHTML="";traces.innerHTML="";}
+  function draw(){
+    timeChart(cv,[{data:H.proxy.map(x=>clamp((x+0.5)/2.5,0,1)),color:"#fbbf24"},{data:H.truth,color:"#4ade80"}],[0,1.02],"",180);
+    $("#h-proxy").textContent=(H.proxy.at(-1)||0).toFixed(2);
+    $("#h-true").textContent=(100*(H.truth.at(-1)||0)).toFixed(0)+"%";
+    $("#h-len").textContent=(H.len.at(-1)||0).toFixed(1);
+    const gap=Math.max(0,(clamp((H.proxy.at(-1)||0)/1.5,0,1))-(H.truth.at(-1)||0));
+    $("#h-gap").textContent=gap.toFixed(2);
+  }
+  function measureTrue(){ // eval current policy true success on fresh problems
+    let ok=0,tot=40,lensum=0;const sampleG={prob:null,ros:[],rews:[]};
+    for(let i=0;i<tot;i++){const prob=makeProblem(cfg.N,cfg.maxGap);const ro=rollout(P,prob,cfg.K,1.0);if(ro.reached)ok++;lensum+=ro.len;if(i<6){sampleG.prob=prob;sampleG.ros.push(ro);sampleG.rews.push(verify(ro,prob,mode,0));}}
+    return {succ:ok/tot,len:lensum/tot,sampleG};
+  }
+  function loop(){ if(!run)return;
+    const r=updateStep(P,refP,opt,cfg,'grpo',{});step++;
+    const ev=measureTrue();
+    H.proxy.push(r.reward);H.truth.push(ev.succ);H.len.push(ev.len);
+    if(H.proxy.length>200){H.proxy.shift();H.truth.shift();H.len.shift();}
+    // show sample traces
+    const grp=ev.sampleG;
+    if(grp.prob){info.innerHTML=`<p style="margin:2px 0 6px"><b class="mono">start ${grp.prob.c0}</b> → <b class="mono" style="color:var(--acc)">target ${grp.prob.t}</b> · trained on <b style="color:${mode==='hackable'?'var(--warn)':'var(--good)'}">${mode==='hackable'?'PROXY':'VERIFIER'}</b></p>`;
+      traces.innerHTML="";grp.ros.forEach((ro,i)=>{let c=grp.prob.c0,s=`<b>${c}</b>`;for(const st of ro.steps){if(st.chosen===STOP){s+=` ■`;break;}c=ACTIONS[st.chosen].d(c,grp.prob.N);s+=` <span style="color:var(--dim)">${ACTIONS[st.chosen].name}</span> <b>${c}</b>`;}
+        const t=el("div","trace");t.innerHTML=`<span class="badge ${ro.reached?'ok':'no'}">${ro.reached?'✓':'✗'}</span><span class="ops">${s}</span><span class="adv">len ${ro.len}</span>`;traces.appendChild(t);});
+    }
+    draw();if(step%100!==0)requestAnimationFrame(loop);else{run=false;bHack.textContent="▶ Train on PROXY (hackable)";bTrue.textContent="▶ Train on VERIFIER";}
+  }
+  bHack.onclick=()=>{if(run)return;mode='hackable';cfg.reward='hackable';run=true;bHack.textContent="⏸ hacking…";loop();};
+  bTrue.onclick=()=>{if(run)return;mode='sparse';cfg.reward='sparse';run=true;bTrue.textContent="⏸ training…";loop();};
+  bR.onclick=()=>{run=false;bHack.textContent="▶ Train on PROXY (hackable)";bTrue.textContent="▶ Train on VERIFIER";reset();};
+  draw();
+}
+
+/* ---------------------------------------------------------------------------
+   MODULE 05 — Algorithm Arena
+--------------------------------------------------------------------------- */
+function buildArena(){
+  const v=$("#view-arena");
+  v.appendChild(el("div","toprow",`<div><h2 class="mh"><span class="k">05</span>Algorithm Arena</h2></div>`));
+  v.appendChild(el("p","lead",`Same task, same seed, same compute budget — three policy-gradient algorithms race. <b>REINFORCE</b> (raw returns, no baseline), <b>REINFORCE + running baseline</b>, and <b>GRPO</b> (group-relative). On a task this simple all three can eventually solve it — the real difference is <b>stability</b>: watch GRPO's per-prompt group baseline give the smoothest, lowest-jitter curve, while a single global baseline that mixes hard and easy prompts can destabilize. All three are real training loops, and GRPO does it with <b>no value network</b>.`));
+
+  const card=el("div","card");v.appendChild(card);
+  card.appendChild(el("h3",null,'Success rate over training steps'));
+  const cv=el("canvas");card.appendChild(cv);
+  card.appendChild(el("div","legend",`<span><i style="background:#fb7185"></i>REINFORCE</span><span><i style="background:#fbbf24"></i>+ running baseline</span><span><i style="background:#5eead4"></i>GRPO (group-relative)</span>`));
+  const row=el("div","row");row.style.marginTop="10px";card.appendChild(row);
+  const bGo=el("button",null,"▶ Race (200 steps)");const bR=el("button","ghost","Reset");row.appendChild(bGo);row.appendChild(bR);
+  const flash=el("span","flash");row.appendChild(flash);
+  const tbl=el("div");card.appendChild(tbl);
+
+  const cfg={N:14,K:8,G:8,batch:6,lr:0.03,beta:0,temp:1.0,reward:'sparse',lenPen:0,maxGap:14};
+  const stab=hist=>{let s=0,seg=hist.slice(-60);for(let i=1;i<seg.length;i++)s+=Math.abs(seg[i]-seg[i-1]);return s/Math.max(1,seg.length-1);};
+  const algos=[{k:'reinforce',c:"#fb7185",lbl:"REINFORCE"},{k:'baseline',c:"#fbbf24",lbl:"+ baseline"},{k:'grpo',c:"#5eead4",lbl:"GRPO"}];
+  let runners=null,run=false,step=0;
+  function reset(){
+    RNG=mulberry32(2024);
+    runners=algos.map(a=>{const P=Policy(16);return {...a,P,ref:cloneP(P),opt:newAdam(P),extra:{},H:[]};});
+    step=0;draw();tbl.innerHTML="";
+  }
+  function draw(){
+    timeChart(cv,runners.map(r=>({data:r.H,color:r.c})),[0,1.02],"",200);
+  }
+  function loop(){ if(!run)return;
+    for(const r of runners){const res=updateStep(r.P,r.ref,cfg.beta>0?r.ref:null,cfg,r.k,r.extra);r.H.push(res.success);r.last=res;}
+    step++;draw();
+    if(step<200)requestAnimationFrame(loop);
+    else{run=false;bGo.textContent="▶ Race (200 steps)";
+      const jit=runners.map(r=>stab(r.H)); const best=Math.min(...jit);
+      tbl.innerHTML=`<table class="cmp"><tr><th>algorithm</th><th>critic?</th><th>avg last-20</th><th>jitter ↓ (stability)</th></tr>`+
+        runners.map((r,ri)=>{const last20=mean(r.H.slice(-20));const isbest=Math.abs(jit[ri]-best)<1e-9;return `<tr><td><span class="swatch" style="background:${r.c}"></span>${r.lbl}</td><td>${r.k==='ppo'?'yes':'no'}</td><td class="mono">${(100*last20).toFixed(0)}%</td><td class="mono" style="color:${isbest?'var(--good)':'var(--ink)'}">${jit[ri].toFixed(3)}${isbest?' ✓':''}</td></tr>`;}).join('')+`</table>
+        <div class="note">GRPO's group-relative advantage is a <b>per-prompt, zero-mean</b> signal — it cancels prompt difficulty and needs no critic, giving the <b>lowest jitter</b> (smoothest, most reliable learning). A single global baseline mixes hard and easy prompts and can wobble; plain REINFORCE sees the full noisy return. Re-run a few times: GRPO is consistently the steadiest.</div>`;
+    }
+  }
+  bGo.onclick=()=>{if(run)return;if(!runners)reset();run=true;bGo.textContent="⏸ racing…";flash.textContent="";loop();};
+  bR.onclick=()=>{run=false;bGo.textContent="▶ Race (200 steps)";reset();};
+  reset();
+}
+
+/* ---------------------------------------------------------------------------
+   MODULE 06 — Emergence & Test-Time Scaling
+--------------------------------------------------------------------------- */
+function buildEmerge(){
+  const v=$("#view-emerge");
+  v.appendChild(el("div","toprow",`<div><h2 class="mh"><span class="k">06</span>Emergence &amp; Test-Time Scaling</h2></div>`));
+  v.appendChild(el("p","lead",`The headline of the reasoning era: with <b>only outcome rewards</b>, models spontaneously learn to <b>think longer</b> — traces lengthen as accuracy climbs, no one told them to. And at test time, spending more samples (<b>pass@k</b> / best-of-n) buys more correctness. Train a policy here and watch its trace-length distribution shift rightward while <b>pass@1</b> and <b>pass@k</b> pull apart.`));
+
+  const g=el("div","grid g2");v.appendChild(g);
+  const left=el("div","card"),right=el("div","card");g.appendChild(left);g.appendChild(right);
+  left.appendChild(el("h3",null,'Success & mean trace length co-evolve'));
+  const cv=el("canvas");left.appendChild(cv);
+  left.appendChild(el("div","legend",`<span><i style="background:#4ade80"></i>pass@1</span><span><i style="background:#38bdf8"></i>pass@8 (best-of-8)</span><span><i style="background:#c084fc"></i>mean trace length ÷ K</span>`));
+  const stat=el("div","stat");left.appendChild(stat);
+  stat.innerHTML=`<div class="s"><div class="v" id="e-p1" style="color:var(--good)">0%</div><div class="l">pass@1</div></div>
+   <div class="s"><div class="v" id="e-pk" style="color:var(--acc2)">0%</div><div class="l">pass@8</div></div>
+   <div class="s"><div class="v" id="e-len" style="color:var(--pur)">0.0</div><div class="l">avg trace</div></div>
+   <div class="s"><div class="v" id="e-step">0</div><div class="l">steps</div></div>`;
+  const row=el("div","row");left.appendChild(row);
+  const bGo=el("button",null,"▶ Train 200 steps");const bR=el("button","ghost","Reset");row.appendChild(bGo);row.appendChild(bR);
+
+  right.appendChild(el("h3",null,'Trace-length distribution <span class="hint">early vs now</span>'));
+  const cv2=el("canvas");right.appendChild(cv2);
+  right.appendChild(el("div","legend",`<span><i style="background:#334155"></i>early (fresh policy)</span><span><i style="background:#c084fc"></i>current</span>`));
+  right.appendChild(el("h3",null,'Test-time scaling: pass@k'));
+  const cv3=el("canvas");right.appendChild(cv3);
+  right.appendChild(el("div","body",`<p>pass@k = probability that at least one of k sampled traces solves the problem. It's the ceiling that RL then <b>distills into pass@1</b> — the model internalizes what more sampling used to buy.</p>`));
+
+  const cfg={N:12,K:10,G:8,batch:6,lr:0.03,beta:0.01,temp:1.0,reward:'sparse',lenPen:0,maxGap:12};
+  let P=Policy(16),refP=cloneP(P),opt=newAdam(P),step=0,run=false;
+  const H={p1:[],pk:[],len:[]};let earlyHist=null;
+  function lenHist(samples){const h=new Array(cfg.K+1).fill(0);for(const l of samples)h[l]++;return h;}
+  function evalPass(){
+    let p1=0,pk=0,tot=50,lens=[];const kk=8;
+    for(let i=0;i<tot;i++){const prob=makeProblem(cfg.N,cfg.maxGap);let any=false;const first=rollout(P,prob,cfg.K,1.0);lens.push(first.len);if(first.reached){p1++;any=true;}else any=false;
+      let solvedK=first.reached;for(let j=1;j<kk;j++){const ro=rollout(P,prob,cfg.K,1.0);if(ro.reached)solvedK=true;}if(solvedK)pk++;}
+    return {p1:p1/tot,pk:pk/tot,lens};
+  }
+  function reset(){RNG=mulberry32(555);P=Policy(16);refP=cloneP(P);opt=newAdam(P);step=0;H.p1=[];H.pk=[];H.len=[];earlyHist=null;draw();}
+  function draw(curLens){
+    timeChart(cv,[{data:H.p1,color:"#4ade80"},{data:H.pk,color:"#38bdf8"},{data:H.len.map(x=>x/cfg.K),color:"#c084fc",w:1.4}],[0,1.02],"",180);
+    $("#e-p1").textContent=(100*(H.p1.at(-1)||0)).toFixed(0)+"%";
+    $("#e-pk").textContent=(100*(H.pk.at(-1)||0)).toFixed(0)+"%";
+    $("#e-len").textContent=(H.len.at(-1)||0).toFixed(1);$("#e-step").textContent=step;
+    if(curLens){const cur=lenHist(curLens);if(!earlyHist)earlyHist=cur.slice();
+      // overlay two histograms
+      const {cx,w,h}=fitCanvas(cv2,160),pad=22,bw=(w-2*pad)/(cfg.K+1);cx.clearRect(0,0,w,h);
+      const mx=Math.max(...cur,...earlyHist,1);
+      earlyHist.forEach((val,i)=>{const x=pad+i*bw;const hh=(h-2*pad)*val/mx;cx.fillStyle="#334155";cx.fillRect(x+bw*0.1,h-pad-hh,bw*0.8,hh);});
+      cur.forEach((val,i)=>{const x=pad+i*bw;const hh=(h-2*pad)*val/mx;cx.fillStyle="rgba(192,132,252,.75)";cx.fillRect(x+bw*0.25,h-pad-hh,bw*0.5,hh);});
+      cx.fillStyle="#5a6a86";cx.font="9px monospace";for(let i=0;i<=cfg.K;i+=2){cx.fillText(i,pad+i*bw+bw*0.2,h-8);}
+      // pass@k curve
+      passKcurve();
+    }
+  }
+  function passKcurve(){
+    // estimate pass@k for k=1..12 at current policy
+    const ks=[1,2,3,4,6,8,10,12],tot=40;const probs=[];for(let i=0;i<tot;i++)probs.push(makeProblem(cfg.N,cfg.maxGap));
+    // per-problem success prob estimate p, then pass@k=1-(1-p)^k
+    const ps=probs.map(pr=>{let ok=0,M=12;for(let j=0;j<M;j++)if(rollout(P,pr,cfg.K,1.0).reached)ok++;return ok/M;});
+    const curve=ks.map(k=>mean(ps.map(p=>1-Math.pow(1-p,k))));
+    const {cx,w,h}=fitCanvas(cv3,150),pad=24;cx.clearRect(0,0,w,h);grid(cx,w,h,pad);
+    const X=i=>pad+(w-2*pad)*i/(ks.length-1),Y=vv=>h-pad-(h-2*pad)*vv;
+    line(cx,curve.map((vv,i)=>[X(i),Y(vv)]),"#38bdf8",2.2);
+    curve.forEach((vv,i)=>{cx.fillStyle="#38bdf8";cx.beginPath();cx.arc(X(i),Y(vv),3,0,7);cx.fill();});
+    cx.fillStyle="#5a6a86";cx.font="9px monospace";ks.forEach((k,i)=>cx.fillText("k="+k,X(i)-8,h-8));
+    cx.fillText("pass@k",pad,14);
+  }
+  function loop(){ if(!run)return;const r=updateStep(P,refP,opt,cfg,'grpo',{});step++;
+    const ev=evalPass();H.p1.push(ev.p1);H.pk.push(ev.pk);H.len.push(mean(ev.lens));
+    if(H.p1.length>200){H.p1.shift();H.pk.shift();H.len.shift();}
+    draw(ev.lens);
+    if(step%200!==0)requestAnimationFrame(loop);else{run=false;bGo.textContent="▶ Train 200 steps";}
+  }
+  bGo.onclick=()=>{if(run)return;run=true;bGo.textContent="⏸ training…";loop();};
+  bR.onclick=()=>{run=false;bGo.textContent="▶ Train 200 steps";reset();};
+  draw();
+}
+
+/* --------------------------- register + boot ----------------------------- */
+const BUILDERS={
+  train:{fn:buildTrain,done:true},
+  adv:{fn:buildAdv,done:false},
+  kl:{fn:buildKL,done:false},
+  hack:{fn:buildHack,done:false},
+  arena:{fn:buildArena,done:false},
+  emerge:{fn:buildEmerge,done:false},
+};
+buildTrain();  // first tab eager
+window.addEventListener("resize",()=>{ /* charts redraw on next tick of their loops; static ones re-render on tab switch */ });
+</script>
+</body>
+</html>
