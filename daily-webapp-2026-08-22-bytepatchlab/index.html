@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>BytePatchLab — Tokenizer-Free / Byte Latent & Dynamic Chunking Laboratory</title>
+<meta name="description" content="Interactive tokenizer-free laboratory: train a real byte-level entropy model in your browser and watch a Byte Latent Transformer and an H-Net dynamic chunker decide where language begins — no vocabulary required." />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="css/styles.css" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%A7%A9%3C/text%3E%3C/svg%3E" />
+</head>
+<body>
+<div id="app">
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo">🧩</span>
+      <div>
+        <h1>BytePatch<span class="accent">Lab</span></h1>
+        <p class="tag">The end of tokenization — train a byte-level model and watch it learn where language begins.</p>
+      </div>
+    </div>
+    <div class="papers">
+      <a href="https://arxiv.org/abs/2412.09871" target="_blank" rel="noopener">BLT · Meta FAIR</a>
+      <a href="https://arxiv.org/abs/2507.07955" target="_blank" rel="noopener">H-Net · Cartesia/CMU</a>
+    </div>
+  </header>
+
+  <div class="statusbar" id="statusbar">
+    <div class="stat"><span class="k">Engine</span><span class="v" id="st-engine">—</span></div>
+    <div class="stat"><span class="k">Bits / byte</span><span class="v" id="st-bpb">—</span></div>
+    <div class="stat"><span class="k">Train steps</span><span class="v" id="st-steps">0</span></div>
+    <div class="stat"><span class="k">Status</span><span class="v" id="st-state">untrained</span></div>
+  </div>
+
+  <div class="shell">
+    <nav class="nav" id="nav">
+      <button class="navbtn active" data-mod="engine"><b>1</b> Byte Entropy Engine</button>
+      <button class="navbtn" data-mod="blt"><b>2</b> Dynamic Patching (BLT)</button>
+      <button class="navbtn" data-mod="vs"><b>3</b> Patch vs Token</button>
+      <button class="navbtn" data-mod="compute"><b>4</b> Compute Allocation</button>
+      <button class="navbtn" data-mod="robust"><b>5</b> Robustness Arena</button>
+      <button class="navbtn" data-mod="hnet"><b>6</b> Dynamic Chunking (H-Net)</button>
+      <div class="navfoot">
+        <p>A tokenizer is a frozen dictionary chosen once and never questioned. These six modules run on a model that questions it.</p>
+      </div>
+    </nav>
+
+    <main class="main">
+      <!-- ============ MODULE 1: ENGINE ============ -->
+      <section class="mod active" id="mod-engine">
+        <div class="modhead">
+          <h2>1 · Byte Entropy Engine</h2>
+          <p>Train a <b>real</b> next-byte predictor on raw UTF-8 bytes. The interpolated <b>n-gram</b> is the entropy engine that drives Modules 2–6; the <b>tiny neural net</b> is a from-scratch, real-backprop model you can train and compare in the probe. Where per-byte entropy H(x<sub>t</sub>) is low, language is predictable; where it spikes, something new begins.</p>
+        </div>
+        <div class="grid2">
+          <div class="card">
+            <div class="row">
+              <label>Corpus
+                <select id="eng-corpus"></select>
+              </label>
+              <label>Model
+                <select id="eng-model">
+                  <option value="ngram">N-gram (interpolated backoff)</option>
+                  <option value="neural">Tiny neural LM (real backprop)</option>
+                </select>
+              </label>
+            </div>
+            <div class="row" id="eng-ngram-ctrls">
+              <label>N-gram order <span class="mono" id="eng-order-v">3</span>
+                <input type="range" id="eng-order" min="1" max="5" step="1" value="3" />
+              </label>
+            </div>
+            <div class="row hidden" id="eng-neural-ctrls">
+              <label>Hidden units <span class="mono" id="eng-hidden-v">48</span>
+                <input type="range" id="eng-hidden" min="16" max="96" step="8" value="48" />
+              </label>
+              <label>Epochs <span class="mono" id="eng-epochs-v">8</span>
+                <input type="range" id="eng-epochs" min="2" max="20" step="1" value="8" />
+              </label>
+            </div>
+            <div class="row">
+              <button class="btn primary" id="eng-train">▶ Train model</button>
+              <span class="hint" id="eng-msg">N-gram trains instantly. Neural trains for a few seconds.</span>
+            </div>
+            <div class="chartwrap">
+              <canvas id="eng-loss" height="180"></canvas>
+              <div class="caption">Bits-per-byte (cross-entropy) on the corpus — lower means the model is a better byte-predictor.</div>
+            </div>
+          </div>
+          <div class="card">
+            <h3>Live entropy probe</h3>
+            <p class="sub">Type anything. Each character is shaded by the byte-entropy the model assigns at that position — <span class="chip cool">cool = predictable</span> <span class="chip hot">hot = surprising</span>.</p>
+            <textarea id="eng-probe" rows="3" spellcheck="false">the quick brown fox jumps over the lazy dog. tokenization is fragile: résumé, 🚀, xq7!</textarea>
+            <div class="heatstrip" id="eng-heat"></div>
+            <div class="legendbar"><span>0 bits</span><div class="gradient"></div><span>8 bits</span></div>
+            <div class="metrics" id="eng-metrics"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ MODULE 2: BLT ============ -->
+      <section class="mod" id="mod-blt">
+        <div class="modhead">
+          <h2>2 · Dynamic Patching — Byte Latent Transformer</h2>
+          <p>BLT places a <b>patch boundary</b> wherever next-byte entropy crosses a threshold, then runs its heavy latent transformer <em>once per patch</em>. Predictable runs become long, cheap patches; surprising regions fragment into short, expensive ones. Compute follows information.</p>
+        </div>
+        <div class="card">
+          <div class="row">
+            <label class="grow">Text
+              <input type="text" id="blt-text" value="the tokenizer is a frozen dictionary chosen once and never questioned." />
+            </label>
+            <label>Scheme
+              <select id="blt-scheme">
+                <option value="global">Global threshold  H &gt; θ</option>
+                <option value="mono">Monotonic spike  ΔH &gt; δ</option>
+              </select>
+            </label>
+          </div>
+          <div class="row">
+            <label class="grow">Threshold <span class="mono" id="blt-theta-v">2.5</span>
+              <input type="range" id="blt-theta" min="0.2" max="6" step="0.1" value="2.5" />
+            </label>
+          </div>
+          <div class="patchview" id="blt-view"></div>
+          <div class="chartwrap">
+            <canvas id="blt-curve" height="170"></canvas>
+            <div class="caption">Entropy curve with the boundary threshold (dashed) and placed boundaries (ticks).</div>
+          </div>
+          <div class="metrics" id="blt-metrics"></div>
+          <canvas id="blt-hist" height="120"></canvas>
+          <div class="caption">Patch-size histogram — a tokenizer would be a single spike; BLT adapts to the text.</div>
+        </div>
+      </section>
+
+      <!-- ============ MODULE 3: VS ============ -->
+      <section class="mod" id="mod-vs">
+        <div class="modhead">
+          <h2>3 · Patch vs Token</h2>
+          <p>A fixed BPE vocabulary (trained here on the corpus) versus BLT's adaptive patches on the <em>same</em> bytes. Same text, two philosophies of where a unit of meaning ends.</p>
+        </div>
+        <div class="card">
+          <label class="grow">Text
+            <input type="text" id="vs-text" value="unquestioningly, the hyperparameter café shattered into subwords 🚀" />
+          </label>
+          <div class="row">
+            <label>BLT threshold <span class="mono" id="vs-theta-v">2.5</span>
+              <input type="range" id="vs-theta" min="0.2" max="6" step="0.1" value="2.5" />
+            </label>
+          </div>
+          <div class="dual">
+            <div>
+              <h4>BPE tokens <span class="pill" id="vs-tokn">—</span></h4>
+              <div class="patchview" id="vs-bpe"></div>
+            </div>
+            <div>
+              <h4>BLT patches <span class="pill alt" id="vs-patchn">—</span></h4>
+              <div class="patchview" id="vs-blt"></div>
+            </div>
+          </div>
+          <canvas id="vs-bars" height="180"></canvas>
+          <div class="metrics" id="vs-metrics"></div>
+        </div>
+      </section>
+
+      <!-- ============ MODULE 4: COMPUTE ============ -->
+      <section class="mod" id="mod-compute">
+        <div class="modhead">
+          <h2>4 · Compute Allocation</h2>
+          <p>Three ways to spend FLOPs on the same sentence. Pure byte-level pays full price on every byte. A tokenizer pays per token but can't adapt. BLT spends its expensive latent steps only where entropy is high — a learned compute budget.</p>
+        </div>
+        <div class="card">
+          <label class="grow">Text
+            <input type="text" id="cmp-text" value="predictable text is cheap; xJ9q#z_rare glyphs are expensive." />
+          </label>
+          <div class="row">
+            <label>BLT threshold <span class="mono" id="cmp-theta-v">2.5</span>
+              <input type="range" id="cmp-theta" min="0.2" max="6" step="0.1" value="2.5" />
+            </label>
+          </div>
+          <div class="chartwrap">
+            <canvas id="cmp-map" height="150"></canvas>
+            <div class="caption">Compute-per-byte for BLT — tall bars are patch boundaries where the latent transformer fires.</div>
+          </div>
+          <canvas id="cmp-budget" height="170"></canvas>
+          <div class="metrics" id="cmp-metrics"></div>
+        </div>
+      </section>
+
+      <!-- ============ MODULE 5: ROBUSTNESS ============ -->
+      <section class="mod" id="mod-robust">
+        <div class="modhead">
+          <h2>5 · Robustness Arena</h2>
+          <p>The core BLT argument: perturb the input and a fixed vocabulary <em>shatters</em> — every typo and rare glyph falls out of vocab into single bytes, so token count explodes. A byte model just sees local entropy rise. Attack the text and watch each side respond.</p>
+        </div>
+        <div class="card">
+          <label class="grow">Clean text
+            <input type="text" id="rob-text" value="the model reads every byte without a dictionary in the way" />
+          </label>
+          <div class="row attacks">
+            <button class="btn" data-atk="typos">Inject typos</button>
+            <button class="btn" data-atk="leet">L33t-speak</button>
+            <button class="btn" data-atk="unicode">Unicode / accents</button>
+            <button class="btn" data-atk="repeat">Stretchhh chars</button>
+            <button class="btn" data-atk="zalgo">Diacritic noise</button>
+            <button class="btn ghost" data-atk="reset">Reset</button>
+          </div>
+          <div class="perturbed" id="rob-perturbed"></div>
+          <div class="dual">
+            <div class="metricbig" id="rob-bpe"></div>
+            <div class="metricbig" id="rob-blt"></div>
+          </div>
+          <canvas id="rob-bars" height="160"></canvas>
+          <div class="metrics" id="rob-note"></div>
+        </div>
+      </section>
+
+      <!-- ============ MODULE 6: H-NET ============ -->
+      <section class="mod" id="mod-hnet">
+        <div class="modhead">
+          <h2>6 · Dynamic Chunking — H-Net</h2>
+          <p>BLT's boundaries come from an entropy heuristic. H-Net instead <b>learns</b> them end-to-end: a routing module scores a boundary from how dissimilar adjacent byte-vectors are, p<sub>t</sub> = ½(1 − cos(q<sub>t</sub>, k<sub>t−1</sub>)). Chunks emerge from the representation itself, then stack into a hierarchy.</p>
+          <p class="note-req" id="hnet-req"></p>
+        </div>
+        <div class="card">
+          <label class="grow">Text
+            <input type="text" id="hnet-text" value="hierarchical networks learn to chunk raw bytes end to end" />
+          </label>
+          <div class="row">
+            <label class="grow">Boundary threshold τ <span class="mono" id="hnet-tau-v">0.50</span>
+              <input type="range" id="hnet-tau" min="0.1" max="0.9" step="0.02" value="0.5" />
+            </label>
+          </div>
+          <div class="chartwrap">
+            <canvas id="hnet-prob" height="150"></canvas>
+            <div class="caption">Learned boundary probability p<sub>t</sub> per byte (bars) with τ (dashed).</div>
+          </div>
+          <h4>Level 1 — bytes → chunks</h4>
+          <div class="patchview" id="hnet-l1"></div>
+          <h4>Level 2 — chunks → super-chunks</h4>
+          <div class="patchview" id="hnet-l2"></div>
+          <div class="metrics" id="hnet-metrics"></div>
+        </div>
+      </section>
+
+      <footer class="foot">
+        <p><b>BytePatchLab</b> · a daily autonomous build · everything computed in your browser, no server, no libraries.
+        Built around <a href="https://arxiv.org/abs/2412.09871" target="_blank" rel="noopener">Byte Latent Transformer</a> and
+        <a href="https://arxiv.org/abs/2507.07955" target="_blank" rel="noopener">H-Net dynamic chunking</a>.</p>
+      </footer>
+    </main>
+  </div>
+</div>
+
+<script src="js/corpus.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/patching.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
