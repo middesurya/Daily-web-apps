@@ -1,0 +1,328 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>LatentCacheLab — Multi-Head Latent Attention & KV-Cache Compression</title>
+<meta name="description" content="An interactive, dependency-free laboratory for the inference-memory frontier of LLMs: compare MHA, MQA, GQA and DeepSeek's Multi-Head Latent Attention (MLA), watch the KV cache shrink, and explore the low-rank + decoupled-RoPE mechanics behind it." />
+<meta property="og:title" content="LatentCacheLab" />
+<meta property="og:description" content="Interactive Multi-Head Latent Attention & KV-Cache Compression Laboratory." />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="stylesheet" href="assets/style.css" />
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <div class="brand">
+      <div class="logo">L</div>
+      <div>
+        <h1>LatentCacheLab</h1>
+        <div class="sub">The inference-memory frontier — MHA · MQA · GQA · <b class="accent">MLA</b>, computed live in your browser</div>
+      </div>
+      <div class="tag">no libraries · real attention · Aug 2026</div>
+    </div>
+    <nav class="tabs" id="tabs">
+      <button data-m="overview" class="active"><span class="n">01</span> The KV Problem</button>
+      <button data-m="zoo"><span class="n">02</span> Attention Zoo</button>
+      <button data-m="compress"><span class="n">03</span> Latent Compression</button>
+      <button data-m="rope"><span class="n">04</span> Decoupled RoPE</button>
+      <button data-m="serving"><span class="n">05</span> Serving Simulator</button>
+      <button data-m="about"><span class="n">06</span> Science &amp; Trends</button>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <!-- ================= 01 OVERVIEW ================= -->
+  <section class="module active" id="overview">
+    <div class="mhead">
+      <div class="kicker">The bottleneck nobody sees</div>
+      <h2>Why the KV cache decides what your GPU can do</h2>
+      <p>A transformer decodes one token at a time. To avoid recomputing the past, every layer stores the <b>Keys</b> and <b>Values</b> of every previous token — the <b>KV cache</b>. It grows linearly with context and batch, and for long contexts it, not the weights, is what fills your GPU. The 2024–2026 race for cheaper inference is largely a race to <b>shrink this cache</b>. This lab lets you feel that trade-off with a real attention mechanism.</p>
+    </div>
+
+    <div class="grid g-side">
+      <div class="card">
+        <h3>Try it</h3>
+        <p class="hint">A GPT-3-class layer stack. Slide the context and watch the cache.</p>
+        <div class="ctrl">
+          <label>Context length <b><span id="ov-ctx-l">8,192</span> tok</b></label>
+          <input type="range" id="ov-ctx" min="512" max="131072" step="512" value="8192" />
+        </div>
+        <div class="ctrl">
+          <label>Concurrent requests (batch) <b><span id="ov-bs-l">16</span></b></label>
+          <input type="range" id="ov-bs" min="1" max="256" step="1" value="16" />
+        </div>
+        <div class="callout" style="margin-top:6px">Model held fixed at <b>96 layers · 96 heads · head-dim 128 · fp16</b> (GPT-3 175B shape). Only the cache changes below.</div>
+      </div>
+      <div class="grid g3" style="align-content:start">
+        <div class="stat hot"><div class="k">KV cache (this batch)</div><div class="v" id="ov-total">— <small>GB</small></div></div>
+        <div class="stat"><div class="k">Per token · all layers</div><div class="v" id="ov-pertok">— <small>KB</small></div></div>
+        <div class="stat cool"><div class="k">Weights, for scale</div><div class="v">350 <small>GB fp16</small></div></div>
+        <div class="card" style="grid-column:1/-1">
+          <h3>KV cache vs. context length</h3>
+          <p class="hint">Full multi-head attention (MHA). The cache passes an 80&nbsp;GB H100 well before max context.</p>
+          <canvas id="ov-chart" data-h="240"></canvas>
+          <div class="legend">
+            <span><i class="dot" style="background:var(--mha)"></i> MHA cache</span>
+            <span><i class="dot" style="background:var(--accent2)"></i> 80&nbsp;GB H100 line</span>
+            <span><i class="dot" style="background:var(--mla)"></i> MLA cache (same model)</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid g3" style="margin-top:16px">
+      <div class="card"><h3>1 · It's linear, and it never stops</h3><p class="hint" style="margin:0">Cache = 2 · layers · kv-heads · head-dim · <b>seq</b> · <b>batch</b> · bytes. Double the context, double the memory — every layer, every request.</p></div>
+      <div class="card"><h3>2 · It's memory-bound</h3><p class="hint" style="margin:0">Decoding reads the entire cache from HBM for <em>each</em> new token. Bigger cache → fewer tokens/sec and smaller max batch. Cache size is a throughput knob.</p></div>
+      <div class="card"><h3>3 · So we compress it</h3><p class="hint" style="margin:0">MQA/GQA store fewer KV heads. <b class="accent">MLA</b> (DeepSeek-V2/V3) stores a single low-rank <em>latent</em> per token and rebuilds heads on the fly — up to <b>~40×</b> smaller than MHA.</p></div>
+    </div>
+  </section>
+
+  <!-- ================= 02 ZOO ================= -->
+  <section class="module" id="zoo">
+    <div class="mhead">
+      <div class="kicker">Four ways to store the past</div>
+      <h2>The Attention Zoo</h2>
+      <p>Same query heads, different KV storage. <b>MHA</b> keeps a K/V per head. <b>MQA</b> shares one K/V across all heads. <b>GQA</b> shares within groups. <b>MLA</b> keeps a compressed latent and reconstructs each head. Everything below is <b>real attention</b> computed on a seeded toy sequence — the maps are actual softmax outputs, not decoration.</p>
+    </div>
+
+    <div class="grid g-side">
+      <div class="card">
+        <h3>Method</h3>
+        <div class="seg" id="zoo-variant" style="margin-bottom:14px">
+          <button data-v="mha" class="active">MHA</button>
+          <button data-v="mqa">MQA</button>
+          <button data-v="gqa">GQA</button>
+          <button data-v="mla">MLA</button>
+        </div>
+        <div class="ctrl"><label>Query heads <b><span id="zoo-h-l">8</span></b></label><input type="range" id="zoo-h" min="2" max="16" step="1" value="8" /></div>
+        <div class="ctrl"><label>Head dim <b><span id="zoo-d-l">16</span></b></label><input type="range" id="zoo-d" min="8" max="32" step="4" value="16" /></div>
+        <div class="ctrl" id="zoo-g-wrap"><label>KV groups (GQA) <b><span id="zoo-g-l">2</span></b></label><input type="range" id="zoo-g" min="1" max="8" step="1" value="2" /></div>
+        <div class="ctrl" id="zoo-c-wrap"><label>Latent dim c (MLA) <b><span id="zoo-c-l">16</span></b></label><input type="range" id="zoo-c" min="4" max="64" step="4" value="16" /></div>
+        <div class="ctrl"><label>Sequence (viz) <b><span id="zoo-t-l">24</span></b></label><input type="range" id="zoo-t" min="8" max="40" step="2" value="24" /></div>
+      </div>
+      <div class="grid g2" style="align-content:start">
+        <div class="stat"><div class="k">KV heads stored</div><div class="v" id="zoo-kvh">—</div></div>
+        <div class="stat cool"><div class="k">Cache / token / layer</div><div class="v" id="zoo-bytes">— <small>B</small></div></div>
+        <div class="stat"><div class="k">vs. MHA</div><div class="v" id="zoo-ratio">—</div></div>
+        <div class="stat"><div class="k">What is cached</div><div class="v" style="font-size:15px" id="zoo-what">—</div></div>
+        <div class="card" style="grid-column:1/-1">
+          <h3>KV storage layout</h3>
+          <p class="hint" id="zoo-layout-hint">Boxes = tensors actually kept in the cache for one token.</p>
+          <div class="flow" id="zoo-flow"></div>
+        </div>
+        <div class="card" style="grid-column:1/-1">
+          <h3>Live attention map — query head <span id="zoo-hd-idx" class="mono accent">0</span></h3>
+          <p class="hint">Causal softmax(QKᵀ/√d) for the selected head. Row = querying token, column = attended token.</p>
+          <canvas id="zoo-map" data-h="220"></canvas>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= 03 COMPRESS ================= -->
+  <section class="module" id="compress">
+    <div class="mhead">
+      <div class="kicker">The heart of MLA</div>
+      <h2>Latent Compression &amp; the low-rank floor</h2>
+      <p>MLA replaces per-head K/V with a shared <b>down-projection</b> to a latent of dimension <b>c</b>, then per-head <b>up-projections</b> that reconstruct K and V. That is exactly a <b>rank-c bottleneck</b> on the KV feature matrix. The Eckart–Young theorem gives the <em>best possible</em> reconstruction error for any rank — the information floor a trained MLA is chasing. Here we compute the real SVD of a seeded KV feature matrix and show that floor.</p>
+    </div>
+
+    <div class="grid g-side">
+      <div class="card">
+        <h3>KV feature matrix</h3>
+        <p class="hint">Shape = sequence × (heads · head-dim).</p>
+        <div class="ctrl"><label>Heads × head-dim (D) <b><span id="cmp-d-l">128</span></b></label><input type="range" id="cmp-d" min="32" max="192" step="16" value="128" /></div>
+        <div class="ctrl"><label>Sequence (rows) <b><span id="cmp-t-l">128</span></b></label><input type="range" id="cmp-t" min="48" max="192" step="16" value="128" /></div>
+        <div class="ctrl"><label>Latent rank c <b><span id="cmp-c-l">32</span></b></label><input type="range" id="cmp-c" min="1" max="128" step="1" value="32" /></div>
+        <div class="ctrl"><label>Feature correlation <b><span id="cmp-rho-l">0.70</span></b></label><input type="range" id="cmp-rho" min="0" max="95" step="5" value="70" /></div>
+        <p class="hint" style="margin-top:8px">Real KV features are highly correlated across heads — that redundancy is exactly what MLA exploits. Turn correlation up and watch the floor drop.</p>
+      </div>
+      <div class="grid g2" style="align-content:start">
+        <div class="stat cool"><div class="k">Retained energy @ c</div><div class="v" id="cmp-energy">—</div></div>
+        <div class="stat"><div class="k">Reconstruction error @ c</div><div class="v" id="cmp-err">—</div></div>
+        <div class="stat"><div class="k">Compression vs. full K/V</div><div class="v" id="cmp-comp">—</div></div>
+        <div class="stat"><div class="k">Effective rank (95%)</div><div class="v" id="cmp-erank">—</div></div>
+        <div class="card" style="grid-column:1/-1">
+          <h3>Eckart–Young error floor vs. latent rank</h3>
+          <p class="hint">Lowest achievable relative reconstruction error for each latent size. The dashed line is your chosen c.</p>
+          <canvas id="cmp-curve" data-h="240"></canvas>
+        </div>
+        <div class="card" style="grid-column:1/-1">
+          <h3>Singular-value spectrum</h3>
+          <p class="hint">Energy per direction (log scale). A fast-decaying spectrum = compressible = MLA wins big.</p>
+          <canvas id="cmp-spec" data-h="180"></canvas>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= 04 ROPE ================= -->
+  <section class="module" id="rope">
+    <div class="mhead">
+      <div class="kicker">The trick that made MLA actually work</div>
+      <h2>Decoupled Rotary Position Embedding</h2>
+      <p>MLA's efficiency comes from never materializing per-head keys at inference: the up-projection is <b>absorbed</b> into the query projection, so you only cache the latent. But <b>RoPE</b> rotates each key by an angle that depends on its position — and that rotation <em>doesn't commute</em> with the absorbed matrix. DeepSeek's fix: give each token a small <b>separate</b> key that carries RoPE, and keep the compressed latent position-free. The cache stores latent&nbsp;+&nbsp;one shared rotary key.</p>
+    </div>
+
+    <div class="grid g-side">
+      <div class="card">
+        <h3>Positions</h3>
+        <div class="ctrl"><label>Query position m <b><span id="rope-m-l">6</span></b></label><input type="range" id="rope-m" min="0" max="16" step="1" value="6" /></div>
+        <div class="ctrl"><label>Key position n <b><span id="rope-n-l">2</span></b></label><input type="range" id="rope-n" min="0" max="16" step="1" value="2" /></div>
+        <div class="ctrl"><label>Rotary frequency θ <b><span id="rope-th-l">0.60</span></b></label><input type="range" id="rope-th" min="10" max="120" step="5" value="60" /></div>
+        <div class="callout" style="margin-top:6px">RoPE encodes <b>relative</b> position: the dot product after rotation depends only on <b>(m − n)</b> = <b id="rope-rel">4</b>.</div>
+      </div>
+      <div class="grid g2" style="align-content:start">
+        <div class="card">
+          <h3>Query &amp; key, rotated by position</h3>
+          <p class="hint">Each 2-D sub-vector is spun by angle position × θ. Relative angle drives the score.</p>
+          <canvas id="rope-canvas" data-h="260"></canvas>
+        </div>
+        <div class="card">
+          <h3>Why decoupling is required</h3>
+          <div class="eq" style="margin-bottom:10px">score = qₘᵀ <span class="c">R(m−n)</span> kₙ</div>
+          <p class="hint" style="margin:0 0 12px">To cache only the latent, MLA wants to fold the key up-projection <span class="mono">W_UK</span> into the query: <span class="mono">q̃ = W_UKᵀ q</span>. That works — until RoPE inserts a position-dependent rotation <span class="mono">R(m−n)</span> <em>between</em> them. Then the fold depends on position and breaks.</p>
+          <div class="flow" style="flex-direction:column;align-items:stretch;gap:6px">
+            <div class="box hi">Cached latent cₜ &nbsp;<small>compressed content · no position</small></div>
+            <div class="box hi">Shared rotary key kᴿₜ (dim dᵣ) &nbsp;<small>carries RoPE · position</small></div>
+            <div class="box dim">Per-head K/V &nbsp;<small>reconstructed on the fly — never stored</small></div>
+          </div>
+        </div>
+        <div class="card" style="grid-column:1/-1">
+          <h3>Attention score vs. relative distance</h3>
+          <p class="hint">Content term (from the latent) is position-free; the rotary key restores the relative-position signal. Together they reconstruct full RoPE attention at a fraction of the cache.</p>
+          <canvas id="rope-score" data-h="180"></canvas>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= 05 SERVING ================= -->
+  <section class="module" id="serving">
+    <div class="mhead">
+      <div class="kicker">From theory to your GPU bill</div>
+      <h2>Serving Simulator</h2>
+      <p>Plug in a real model shape and see the KV cache four ways, the tokens you can hold in a fixed HBM budget, and how many concurrent long-context users each method affords. Presets reproduce the published numbers for GPT-3, Llama-3-70B (GQA) and DeepSeek-V3 (MLA).</p>
+    </div>
+
+    <div class="grid g-side">
+      <div class="card">
+        <h3>Model &amp; workload</h3>
+        <div class="ctrl"><label>Preset</label>
+          <select id="sv-preset">
+            <option value="gpt3">GPT-3 175B — MHA (96L · 96h · 128)</option>
+            <option value="llama70">Llama-3-70B — GQA-8 (80L · 64h · 128)</option>
+            <option value="ds3" selected>DeepSeek-V3 671B — MLA (61L · c=512 · dᵣ=64)</option>
+            <option value="custom">Custom…</option>
+          </select>
+        </div>
+        <div class="ctrl"><label>Layers <b><span id="sv-L-l">61</span></b></label><input type="range" id="sv-L" min="12" max="128" step="1" value="61" /></div>
+        <div class="ctrl"><label>Query heads <b><span id="sv-h-l">128</span></b></label><input type="range" id="sv-h" min="8" max="128" step="4" value="128" /></div>
+        <div class="ctrl"><label>Head dim <b><span id="sv-d-l">128</span></b></label><input type="range" id="sv-d" min="64" max="256" step="16" value="128" /></div>
+        <div class="ctrl"><label>GQA groups <b><span id="sv-g-l">8</span></b></label><input type="range" id="sv-g" min="1" max="16" step="1" value="8" /></div>
+        <div class="ctrl"><label>MLA latent c + dᵣ <b><span id="sv-c-l">512</span> + <span id="sv-r-l">64</span></b></label><input type="range" id="sv-c" min="128" max="1024" step="64" value="512" /></div>
+        <div class="ctrl"><label>Context length <b><span id="sv-ctx-l">8,192</span></b></label><input type="range" id="sv-ctx" min="1024" max="131072" step="1024" value="8192" /></div>
+        <div class="ctrl"><label>Batch (concurrent) <b><span id="sv-bs-l">32</span></b></label><input type="range" id="sv-bs" min="1" max="512" step="1" value="32" /></div>
+        <div class="ctrl"><label>Precision</label>
+          <select id="sv-dtype"><option value="2">fp16 / bf16 (2 B)</option><option value="1">fp8 (1 B)</option><option value="0.5">int4 KV (0.5 B)</option></select>
+        </div>
+        <div class="ctrl"><label>HBM budget <b><span id="sv-hbm-l">80</span> GB</b></label><input type="range" id="sv-hbm" min="24" max="192" step="8" value="80" /></div>
+      </div>
+      <div class="grid g2" style="align-content:start">
+        <div class="stat cool"><div class="k">MLA cache / token</div><div class="v" id="sv-mla-tok">— <small>KB</small></div></div>
+        <div class="stat hot"><div class="k">MHA cache / token</div><div class="v" id="sv-mha-tok">— <small>KB</small></div></div>
+        <div class="stat"><div class="k">MLA vs MHA</div><div class="v" id="sv-save">—</div></div>
+        <div class="stat"><div class="k">This workload (MLA)</div><div class="v" id="sv-work">— <small>GB</small></div></div>
+        <div class="card" style="grid-column:1/-1">
+          <h3>Cache per token — all four methods</h3>
+          <p class="hint">Bytes per token across the full model (log scale).</p>
+          <canvas id="sv-bar" data-h="230"></canvas>
+          <div class="legend">
+            <span><i class="dot" style="background:var(--mha)"></i> MHA</span>
+            <span><i class="dot" style="background:var(--mqa)"></i> MQA</span>
+            <span><i class="dot" style="background:var(--gqa)"></i> GQA</span>
+            <span><i class="dot" style="background:var(--mla)"></i> MLA</span>
+          </div>
+        </div>
+        <div class="card" style="grid-column:1/-1">
+          <h3>What fits in <span id="sv-hbm-t" class="accent mono">80</span> GB of HBM</h3>
+          <div style="overflow-x:auto">
+          <table class="mem">
+            <thead><tr><th>Method</th><th>Cache/token</th><th>Max tokens in HBM</th><th>Users @ ctx</th><th>vs MHA</th></tr></thead>
+            <tbody id="sv-table"></tbody>
+          </table>
+          </div>
+          <p class="hint" style="margin-top:10px" id="sv-note"></p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= 06 ABOUT ================= -->
+  <section class="module" id="about">
+    <div class="mhead">
+      <div class="kicker">Why this, why now</div>
+      <h2>The science &amp; the trends behind LatentCacheLab</h2>
+      <p>Through 2025–2026, the frontier of open LLMs moved from "make it bigger" to "make it cheaper to serve." On X and across the Bay Area labs, the loudest efficiency story has been the <b>KV cache</b> — and DeepSeek's Multi-Head Latent Attention is the headline idea.</p>
+    </div>
+    <div class="grid g2">
+      <div class="card">
+        <h3>The mechanism, precisely</h3>
+        <ul class="clean">
+          <li><b>Down-project</b> each token's hidden state to a shared latent <span class="mono">c</span> (e.g. 512). Cache only this.</li>
+          <li><b>Up-project</b> the latent per head to reconstruct K and V at compute time.</li>
+          <li><b>Absorb</b> the key up-projection into the query projection so per-head keys never materialize.</li>
+          <li><b>Decouple RoPE</b>: a small separate rotary key (<span class="mono">dᵣ</span>=64) carries position, since rotation won't commute with the absorbed matrix.</li>
+          <li>Result: <b>DeepSeek-V3 caches ~70&nbsp;KB/token</b> vs. 400+&nbsp;KB for an equivalent MHA model — while matching or beating quality.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>The 2026 landscape</h3>
+        <ul class="clean">
+          <li><b>Efficiency is the frontier.</b> Hybrid attention+SSM stacks (Jamba, Granite 4.0), linear attention, and KV compression dominate architecture discourse.</li>
+          <li><b>MLA went mainstream.</b> After DeepSeek-V2/V3, latent-attention variants and cross-layer KV sharing (e.g. xKV) are active research.</li>
+          <li><b>Serving economics rule.</b> Long-context agents make the KV cache the binding constraint; halving it roughly doubles concurrent users.</li>
+          <li><b>Open weights, open math.</b> The whole trick is a few low-rank matrices — which is why it belongs in a browser lab you can poke.</li>
+        </ul>
+      </div>
+      <div class="card" style="grid-column:1/-1">
+        <h3>How this lab computes things (no hand-waving)</h3>
+        <ul class="clean">
+          <li>Attention maps are <b>real</b> causal softmax(QKᵀ/√d) over a seeded Gaussian sequence — MHA/MQA/GQA/MLA differ exactly as in the papers.</li>
+          <li>The compression floor is the <b>true SVD</b> of the KV feature matrix (symmetric-Jacobi eigensolver) and the Eckart–Young bound — the optimum a trained MLA approaches.</li>
+          <li>Cache math is the exact per-token byte formula; presets reproduce published figures (DeepSeek-V3 ≈ 70&nbsp;KB/token).</li>
+          <li>Everything is deterministic and seeded — same controls, same result, every time.</li>
+        </ul>
+      </div>
+      <div class="card" style="grid-column:1/-1">
+        <h3>References</h3>
+        <ul class="clean">
+          <li>DeepSeek-V2 — <span class="mono">arXiv:2405.04434</span> (introduces MLA &amp; decoupled RoPE).</li>
+          <li>DeepSeek-V3 Technical Report — <span class="mono">arXiv:2412.19437</span>.</li>
+          <li>GQA: Training Generalized Multi-Query Transformers — <span class="mono">arXiv:2305.13245</span>.</li>
+          <li>Fast Transformer Decoding (MQA) — <span class="mono">arXiv:1911.02150</span>.</li>
+          <li>RoFormer / RoPE — <span class="mono">arXiv:2104.09864</span>. &nbsp; xKV cross-layer KV compression — <span class="mono">arXiv:2503.18893</span>.</li>
+        </ul>
+        <p class="hint" style="margin-top:12px">Built autonomously with Claude Code as part of a daily-webapp series. Educational tool; approximations are labeled. MIT licensed.</p>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <b>LatentCacheLab</b> · daily-webapp · 2026-08-23 &nbsp;—&nbsp; a dependency-free interactive lab on Multi-Head Latent Attention &amp; KV-cache compression.
+    <br />Open source (MIT) · <a href="https://github.com/middesurya">github.com/middesurya</a> · No data leaves your browser.
+  </div>
+</footer>
+
+<script src="assets/core.js"></script>
+<script src="assets/viz.js"></script>
+<script src="assets/modules.js"></script>
+<script src="assets/main.js"></script>
+</body>
+</html>
