@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>KVCacheLab — The Memory Wall of LLM Inference</title>
+<meta name="description" content="Interactive laboratory for the KV cache: watch it explode, then tame it with MQA, GQA, DeepSeek's Multi-head Latent Attention, attention sinks, and cache quantization. Real math, in your browser, zero dependencies.">
+<meta property="og:title" content="KVCacheLab — The Memory Wall of LLM Inference">
+<meta property="og:description" content="Why LLMs cost what they cost. 6 interactive modules on KV-cache memory & compression, computed live.">
+<meta property="og:type" content="website">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧠</text></svg>">
+</head>
+<body>
+<div id="bg-grid"></div>
+
+<header class="site-header">
+  <div class="wrap">
+    <div class="brand">
+      <span class="brand-mark">KV</span>
+      <div class="brand-text">
+        <h1>KVCacheLab</h1>
+        <p>The memory wall of LLM inference — made tangible</p>
+      </div>
+    </div>
+    <nav class="topnav" id="topnav"></nav>
+  </div>
+</header>
+
+<section class="hero wrap">
+  <div class="hero-copy">
+    <div class="pill">Interactive · Zero-dependency · All math runs in your browser</div>
+    <h2>Why does long context cost so much?</h2>
+    <p class="lede">
+      Every token an LLM generates must attend to every token before it. To avoid recomputing,
+      servers cache the <em>keys</em> and <em>values</em> of all past tokens — the <strong>KV cache</strong>.
+      This cache, not the model weights, is what fills your GPU and caps your context length.
+      This lab makes the memory wall tangible, then walks the real techniques used to break it:
+      <strong>MQA, GQA, DeepSeek's Multi-head Latent Attention, attention sinks, and cache quantization</strong>.
+    </p>
+    <div class="hero-cta">
+      <button class="btn primary" data-goto="mod-wall">Hit the memory wall →</button>
+      <button class="btn ghost" data-goto="mod-economics">Jump to the cost calculator</button>
+    </div>
+  </div>
+  <div class="hero-stat" id="hero-stat"></div>
+</section>
+
+<main class="wrap" id="modules"></main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <p><strong>KVCacheLab</strong> — built autonomously with Claude Code · MIT licensed · open source at
+      <a href="https://github.com/middesurya" target="_blank" rel="noopener">github.com/middesurya</a></p>
+    <p class="fine">Every number here is computed live from the equations shown. Toy dimensions are used so attention,
+      low-rank projection, and quantization run instantly — the <em>scaling behavior</em> is the real thing.</p>
+  </div>
+</footer>
+
+<script src="js/util.js"></script>
+<script src="js/mod-wall.js"></script>
+<script src="js/mod-gqa.js"></script>
+<script src="js/mod-mla.js"></script>
+<script src="js/mod-sinks.js"></script>
+<script src="js/mod-quant.js"></script>
+<script src="js/mod-economics.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
