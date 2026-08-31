@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RLZeroLab — Reinforcement Learning from Verifiable Rewards</title>
+<meta name="description" content="Watch the R1-Zero 'aha moment' emerge live in your browser. A from-scratch RLVR laboratory: REINFORCE, PPO, GRPO & Dr.GRPO training a real neural policy on verifiable rewards. Zero dependencies, gradient-checked.">
+<style>
+:root{
+  --bg:#0c1116; --panel:#121a22; --panel2:#0e161d; --fg:#e6edf3; --muted:#8698a8;
+  --line:#213040; --grid:#1b2733; --accent:#2dd4bf; --accent2:#f59e0b;
+  --c1:#2dd4bf; --c2:#60a5fa; --c3:#a78bfa; --c4:#f472b6; --c5:#f59e0b; --c6:#f87171;
+  --ok:#34d399; --bad:#fb7185; --chip:#16212b; --shadow:rgba(0,0,0,.35);
+}
+:root[data-theme="light"]{
+  --bg:#f4f6f9; --panel:#ffffff; --panel2:#f0f3f7; --fg:#0f1720; --muted:#5a6b7b;
+  --line:#dbe3ec; --grid:#e7edf3; --accent:#0d9488; --accent2:#b45309;
+  --c1:#0d9488; --c2:#2563eb; --c3:#7c3aed; --c4:#db2777; --c5:#b45309; --c6:#dc2626;
+  --ok:#059669; --bad:#e11d48; --chip:#eef2f7; --shadow:rgba(15,23,42,.10);
+}
+@media (prefers-color-scheme: light){
+  :root:not([data-theme="dark"]){
+    --bg:#f4f6f9; --panel:#ffffff; --panel2:#f0f3f7; --fg:#0f1720; --muted:#5a6b7b;
+    --line:#dbe3ec; --grid:#e7edf3; --accent:#0d9488; --accent2:#b45309;
+    --c1:#0d9488; --c2:#2563eb; --c3:#7c3aed; --c4:#db2777; --c5:#b45309; --c6:#dc2626;
+    --ok:#059669; --bad:#e11d48; --chip:#eef2f7; --shadow:rgba(15,23,42,.10);
+  }
+}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font:15px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;margin:0}
+.wrap{max-width:1080px;margin:0 auto;padding:0 20px 80px}
+a{color:var(--accent)}
+code,.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+header{padding:40px 0 14px;border-bottom:1px solid var(--line);position:relative}
+h1{font-size:30px;margin:0 0 6px;letter-spacing:-.02em}
+h1 .z{color:var(--accent)}
+.tagline{color:var(--muted);font-size:16px;margin:0 0 14px;max-width:760px}
+.badges{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.badge-chip{background:var(--chip);border:1px solid var(--line);color:var(--muted);font-size:12px;padding:3px 9px;border-radius:20px}
+.badge-chip b{color:var(--fg)}
+#theme-toggle{position:absolute;top:40px;right:0;background:var(--chip);border:1px solid var(--line);color:var(--muted);border-radius:8px;padding:6px 10px;cursor:pointer;font-size:13px}
+#theme-toggle:hover{color:var(--fg)}
+.intro{color:var(--muted);font-size:15px;margin:18px 0 8px;max-width:820px}
+.intro b{color:var(--fg)}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin:22px 0 8px;position:sticky;top:0;background:var(--bg);padding:10px 0;z-index:5;border-bottom:1px solid var(--line)}
+.tab{background:var(--chip);border:1px solid var(--line);color:var(--muted);border-radius:8px;padding:8px 12px;cursor:pointer;font-size:13px;white-space:nowrap;transition:.15s}
+.tab:hover{color:var(--fg)}
+.tab.active{background:var(--accent);border-color:var(--accent);color:#04120f;font-weight:600}
+:root[data-theme="light"] .tab.active,:root:not([data-theme="dark"]) .tab.active{color:#fff}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .tab.active{color:#04120f}}
+.module{display:none;animation:fade .25s}
+.module.active{display:block}
+@keyframes fade{from{opacity:0;transform:translateY(4px)}to{opacity:1}}
+.mtitle{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--accent);margin:24px 0 4px;font-weight:600}
+.mhead{font-size:23px;margin:0 0 8px;letter-spacing:-.01em}
+.mdesc{color:var(--muted);margin:0 0 18px;max-width:840px}
+.mdesc b{color:var(--fg)}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px;margin:14px 0;box-shadow:0 1px 3px var(--shadow)}
+.canvas-wrap{position:relative;width:100%;height:300px}
+canvas{width:100%;height:100%;display:block}
+.controls{display:flex;flex-wrap:wrap;gap:16px 22px;align-items:flex-end;margin:6px 0 14px}
+.ctl{display:flex;flex-direction:column;gap:4px;min-width:120px}
+.ctl label{font-size:12px;color:var(--muted)}
+.ctl .rng-val{color:var(--accent);font-weight:600}
+input[type=range]{width:140px;accent-color:var(--accent)}
+input[type=number]{width:70px;background:var(--panel2);border:1px solid var(--line);color:var(--fg);border-radius:6px;padding:5px 7px;font-family:ui-monospace,monospace}
+.chk{display:flex;align-items:center;gap:7px;font-size:13px;color:var(--muted);cursor:pointer}
+.chk input{accent-color:var(--accent);width:16px;height:16px}
+.btn{background:var(--accent);color:#04120f;border:none;border-radius:8px;padding:9px 16px;font-size:14px;font-weight:600;cursor:pointer}
+:root[data-theme="light"] .btn,:root:not([data-theme="dark"]) .btn{color:#fff}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .btn{color:#04120f}}
+.btn.ghost{background:var(--chip);color:var(--muted);border:1px solid var(--line)}
+.btn.ghost:hover{color:var(--fg)}
+.btn:disabled{opacity:.5;cursor:default}
+.btnrow{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.cfginfo{color:var(--muted);font-size:12.5px;font-family:ui-monospace,monospace;margin-left:auto}
+.readout{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:8px;margin-top:14px}
+.cell{background:var(--panel2);border:1px solid var(--line);border-radius:9px;padding:8px 10px}
+.ck{font-size:11px;color:var(--muted)}
+.cv{font-size:19px;font-weight:600;font-family:ui-monospace,monospace;letter-spacing:-.02em}
+.rolls{margin-top:14px;font-family:ui-monospace,monospace;font-size:13px}
+.rolls-head{color:var(--muted);margin-bottom:8px;font-family:inherit;font-size:13px}
+.rolls-head b{color:var(--accent2);font-size:15px}
+.roll{display:flex;align-items:center;gap:12px;padding:5px 10px;border-radius:7px;margin:3px 0;background:var(--panel2);border:1px solid var(--line)}
+.roll.ok{border-color:color-mix(in srgb,var(--ok) 55%,var(--line))}
+.roll.no{opacity:.72}
+.roll .expr{flex:1}
+.roll .badge{font-size:12px;color:var(--muted)}
+.roll.ok .badge{color:var(--ok)}
+.roll .adv{font-size:12px;color:var(--accent2);min-width:70px;text-align:right}
+.verdict{margin-top:12px;font-size:14px;min-height:20px}
+.ok-txt{color:var(--ok)} .bad-txt{color:var(--bad)} .dim{color:var(--muted)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media(max-width:760px){.two{grid-template-columns:1fr}.cfginfo{margin-left:0;width:100%}}
+table{border-collapse:collapse;width:100%;font-family:ui-monospace,monospace;font-size:13px}
+th,td{text-align:right;padding:5px 9px;border-bottom:1px solid var(--line)}
+th{color:var(--muted);font-weight:600;font-size:11px;text-transform:uppercase;letter-spacing:.06em}
+td:first-child,th:first-child{text-align:left}
+td.pos{color:var(--ok)} td.neg{color:var(--bad)} td.hl{color:var(--accent);font-weight:600}
+.kltab td.hl{background:color-mix(in srgb,var(--accent) 12%,transparent)}
+.note{color:var(--muted);font-size:13px;margin-top:10px;line-height:1.55}
+.note b{color:var(--fg)}
+.eq{font-family:ui-monospace,monospace;background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:10px 12px;color:var(--fg);font-size:13.5px;overflow-x:auto;margin:10px 0}
+.eq .cm{color:var(--muted)}
+footer{margin-top:50px;padding-top:22px;border-top:1px solid var(--line);color:var(--muted);font-size:13px}
+.kbd{font-family:ui-monospace,monospace;background:var(--chip);border:1px solid var(--line);border-radius:5px;padding:1px 6px;font-size:12px}
+.callout{background:color-mix(in srgb,var(--accent) 8%,var(--panel));border-left:3px solid var(--accent);border-radius:0 10px 10px 0;padding:12px 16px;margin:14px 0;font-size:14px}
+.callout b{color:var(--fg)}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <button id="theme-toggle">◐ theme</button>
+  <h1>RLZero<span class="z">Lab</span></h1>
+  <p class="tagline">Reinforcement Learning from <b>Verifiable Rewards</b> — watch the R1-Zero <em>“aha moment”</em> emerge live in your browser. A real neural policy, trained from scratch on a verifiable reasoning task, with the full 2026 algorithm zoo: REINFORCE, PPO, GRPO &amp; Dr.GRPO.</p>
+  <div class="badges">
+    <span class="badge-chip"><b>Zero</b> dependencies</span>
+    <span class="badge-chip"><b>Real</b> reverse-mode autodiff</span>
+    <span class="badge-chip"><b>Gradient-checked</b> to 1e-9</span>
+    <span class="badge-chip">Trains <b>live</b> in-browser</span>
+    <span class="badge-chip">6 modules</span>
+  </div>
+</header>
+
+<p class="intro">In late 2024, <b>DeepSeek-R1-Zero</b> showed something startling: with <em>no supervised fine-tuning</em> — just <b>Group Relative Policy Optimization (GRPO)</b> and a checker that returns 1 for a correct answer and 0 otherwise — a base model taught itself to reason, jumping from 15.6% to 77.9% on competition math. By 2026, <b>RLVR</b> (Reinforcement Learning from Verifiable Rewards) is the dominant recipe for reasoning models across every Bay-Area lab, and its failure modes — reward hacking, entropy collapse, the KL-leash tradeoff — are the field's central engineering problems. This lab rebuilds that entire story small enough to <b>watch it happen</b>. Every policy here is a genuine neural network trained by a hand-written autodiff engine on a verifiable <em>Countdown</em> arithmetic task. Nothing is faked; the gradients are finite-difference verified in Module&nbsp;06.</p>
+
+<nav class="tabs">
+  <div class="tab active" data-mod="mod01">01 · The Aha Moment</div>
+  <div class="tab" data-mod="mod02">02 · Advantage Estimators</div>
+  <div class="tab" data-mod="mod03">03 · The KL Leash</div>
+  <div class="tab" data-mod="mod04">04 · Reward Hacking</div>
+  <div class="tab" data-mod="mod05">05 · Entropy Collapse</div>
+  <div class="tab" data-mod="mod06">06 · GRPO, Step by Step</div>
+</nav>
+
+<!-- ===================== MODULE 01 ===================== -->
+<section class="module active" id="mod01">
+  <div class="mtitle">Module 01 · Emergence</div>
+  <h2 class="mhead">The Aha Moment</h2>
+  <p class="mdesc">A tiny policy network faces a fixed curriculum of <b>Countdown</b> problems: “using these three numbers and +,−,×, build an expression equal to the target.” The only feedback is a <b>sparse, verifiable reward</b> — 1 if the expression hits the target, 0 otherwise. No demonstrations, no hints. GRPO samples a <em>group</em> of attempts per problem and reinforces those that beat the group average. Watch <b>pass@1</b> climb from random (~1/54) toward mastery as the policy discovers the right compositional structure — capability emerging from nothing but a checker.</p>
+  <div class="panel">
+    <div class="controls">
+      <div class="ctl"><label>learning rate <span class="rng-val" data-for="c1-lr">0.03</span></label><input id="c1-lr" type="range" min="0.005" max="0.1" step="0.005" value="0.03"></div>
+      <div class="ctl"><label>group size G <span class="rng-val" data-for="c1-G">12</span></label><input id="c1-G" type="range" min="2" max="24" step="2" value="12"></div>
+      <div class="ctl"><label>curriculum size <span class="rng-val" data-for="c1-pool">6</span></label><input id="c1-pool" type="range" min="2" max="16" step="1" value="6"></div>
+      <div class="ctl"><label>KL β <span class="rng-val" data-for="c1-kl">0.00</span></label><input id="c1-kl" type="range" min="0" max="0.5" step="0.02" value="0"></div>
+      <div class="ctl"><label>seed</label><input id="c1-seed" type="number" value="7"></div>
+      <label class="chk"><input id="c1-shaped" type="checkbox"> dense (shaped) reward</label>
+    </div>
+    <div class="btnrow">
+      <button class="btn" id="c1-run">▶ Train</button>
+      <button class="btn ghost" id="c1-reset">↺ Reset</button>
+      <span class="cfginfo" id="c1-cfginfo"></span>
+    </div>
+    <div class="canvas-wrap" style="margin-top:14px"><canvas id="c1-chart"></canvas></div>
+    <div class="readout" id="c1-readout"></div>
+    <div class="rolls" id="c1-rolls"></div>
+  </div>
+  <div class="callout"><b>What to notice:</b> early on, every trace in a group is wrong — reward is 0 everywhere, so advantages are 0 and nothing moves. The instant a group contains <em>both</em> a hit and a miss, GRPO gets signal and the policy lurches toward the winning structure. That group-relative contrast is the entire engine. Turn off KL and shrink the curriculum to see the sharpest “aha” jump.</div>
+</section>
+
+<!-- ===================== MODULE 02 ===================== -->
+<section class="module" id="mod02">
+  <div class="mtitle">Module 02 · The algorithm zoo</div>
+  <h2 class="mhead">Advantage Estimators</h2>
+  <p class="mdesc">Every policy-gradient method has the same skeleton — <span class="mono">∇J = 𝔼[ A · ∇log π ]</span> — and differs only in how it estimates the <b>advantage A</b>. Race all five on the same task, then measure the quantity that actually decides whether training is stable: the <b>variance of the gradient estimate</b>.</p>
+  <div class="eq">
+<span class="cm"># REINFORCE      </span> A = r                         <span class="cm"># raw return, huge variance</span>
+<span class="cm"># + baseline     </span> A = r − b̄                     <span class="cm"># control variate</span>
+<span class="cm"># PPO            </span> A = r − V(s),  clip the ratio  <span class="cm"># learned critic + trust region</span>
+<span class="cm"># GRPO           </span> A = (r − μ_group) / σ_group    <span class="cm"># critic-free, difficulty-normalized</span>
+<span class="cm"># Dr.GRPO        </span> A = r − μ_group               <span class="cm"># drop σ & length bias (2026 fix)</span>
+  </div>
+  <div class="panel">
+    <div class="controls">
+      <div class="ctl"><label>learning rate</label><input id="c2-lr" type="number" value="0.04" step="0.005"></div>
+      <div class="ctl"><label>group size G</label><input id="c2-G" type="number" value="12" step="2"></div>
+      <div class="ctl"><label>seed</label><input id="c2-seed" type="number" value="7"></div>
+    </div>
+    <div class="btnrow">
+      <button class="btn" id="c2-run">▶ Race</button>
+      <button class="btn ghost" id="c2-reset">↺ Reset</button>
+    </div>
+    <div class="canvas-wrap" style="margin-top:14px"><canvas id="c2-chart"></canvas></div>
+    <div class="readout" id="c2-readout"></div>
+  </div>
+  <div class="panel">
+    <div class="btnrow"><button class="btn" id="c2-var">▶ Measure gradient variance</button></div>
+    <div class="canvas-wrap" style="height:230px;margin-top:12px"><canvas id="c2-varchart"></canvas></div>
+    <div class="note" id="c2-varnote">Press <b>Measure</b> to sample 40 independent groups from a partially-trained policy and compute the variance of the resulting gradient estimate under each advantage rule.</div>
+  </div>
+</section>
+
+<!-- ===================== MODULE 03 ===================== -->
+<section class="module" id="mod03">
+  <div class="mtitle">Module 03 · Staying on-distribution</div>
+  <h2 class="mhead">The KL Leash</h2>
+  <p class="mdesc">RLVR reward-maximization pulls the policy away from the sensible base model it started as. Left unchecked, it exploits quirks and forgets everything else. The fix is a <b>KL penalty</b> to a frozen <b>reference model</b>: <span class="mono">J = 𝔼[A] − β·KL(π ‖ π_ref)</span>. β is a leash — too loose and the policy drifts; too tight and it can't learn. Train at a chosen β, then sweep the whole <b>reward-vs-drift Pareto frontier</b>.</p>
+  <div class="panel">
+    <div class="controls">
+      <div class="ctl"><label>KL coefficient β <span class="rng-val" id="c3-beta-val">0.05</span></label><input id="c3-beta" type="range" min="0" max="0.8" step="0.01" value="0.05"></div>
+      <div class="ctl"><label>seed</label><input id="c3-seed" type="number" value="5"></div>
+    </div>
+    <div class="btnrow"><button class="btn" id="c3-run">▶ Train</button><button class="btn ghost" id="c3-reset">↺ Reset</button></div>
+    <div class="canvas-wrap" style="margin-top:14px"><canvas id="c3-chart"></canvas></div>
+    <div class="readout" id="c3-readout"></div>
+  </div>
+  <div class="two">
+    <div class="panel">
+      <div class="btnrow"><button class="btn" id="c3-sweep">▶ Sweep β (Pareto)</button></div>
+      <div class="canvas-wrap" style="height:230px;margin-top:12px"><canvas id="c3-pareto"></canvas></div>
+      <div class="note">Each point trains a fresh policy at one β. Reward on the y-axis, achieved KL-drift on the x-axis. You are tracing the <b>reward ↔ faithfulness</b> tradeoff every RLVR team negotiates.</div>
+    </div>
+    <div class="panel">
+      <div class="note" style="margin:0 0 8px"><b>The three KL estimators</b> (Schulman). We only have samples, so KL is estimated from the log-ratio <span class="mono">log r = log(π/π_ref)</span>:</div>
+      <div id="c3-klest"></div>
+      <div class="note"><b>k3 = r − 1 − log r</b> is the one GRPO uses: always ≥ 0, unbiased, and low-variance. <b>k1</b> can go negative on a single sample; <b>k2</b> is biased. This lab penalizes with k3.</div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== MODULE 04 ===================== -->
+<section class="module" id="mod04">
+  <div class="mtitle">Module 04 · When the checker lies</div>
+  <h2 class="mhead">Reward Hacking</h2>
+  <p class="mdesc">RLVR is only as trustworthy as its verifier. Here the policy gets an extra <b>“answer” channel</b> where it can <em>declare</em> a result — and the verifier has a bug: it <b>trusts the declaration</b> instead of checking the computation. A perfect proxy reward is now available for free. Watch the policy find it: <b>proxy reward rockets up while TRUE accuracy flatlines</b> — the unmistakable signature of reward hacking. Then flip on the <b>robust verifier</b> and the exploit vanishes.</p>
+  <div class="panel">
+    <div class="controls">
+      <label class="chk"><input id="c4-robust" type="checkbox"> robust verifier (check the computation)</label>
+      <div class="ctl"><label>seed</label><input id="c4-seed" type="number" value="4"></div>
+    </div>
+    <div class="btnrow"><button class="btn" id="c4-run">▶ Train</button><button class="btn ghost" id="c4-reset">↺ Reset</button></div>
+    <div class="canvas-wrap" style="margin-top:14px"><canvas id="c4-chart"></canvas></div>
+    <div class="readout" id="c4-readout"></div>
+    <div class="verdict" id="c4-verdict"></div>
+  </div>
+  <div class="callout"><b>Why it matters:</b> the gap between <em>proxy reward</em> and <em>true accuracy</em> is exactly what safety teams monitor in production RLVR. A reward that trusts the model's self-report is a reward the model will learn to game — Goodhart's law, live. The only real fix is a verifier the policy cannot fool.</div>
+</section>
+
+<!-- ===================== MODULE 05 ===================== -->
+<section class="module" id="mod05">
+  <div class="mtitle">Module 05 · Losing the ability to explore</div>
+  <h2 class="mhead">Entropy Collapse</h2>
+  <p class="mdesc">A policy that becomes too confident too early stops exploring — and in RL, a policy that can't explore can't discover the reward. <b>Entropy collapse</b> is the most common way RLVR runs die: entropy crashes to zero, the policy commits to whatever it knew first, and pass@1 freezes below mastery. Push the learning rate up or the temperature down to trigger it; then rescue the run with an <b>entropy bonus</b>, higher <b>sampling temperature</b>, or asymmetric <b>clip-higher</b>.</p>
+  <div class="panel">
+    <div class="controls">
+      <div class="ctl"><label>learning rate <span class="rng-val" id="c5-lr-val">0.06</span></label><input id="c5-lr" type="range" min="0.01" max="0.15" step="0.005" value="0.06"></div>
+      <div class="ctl"><label>entropy bonus <span class="rng-val" id="c5-ent-val">0.000</span></label><input id="c5-ent" type="range" min="0" max="0.1" step="0.005" value="0"></div>
+      <div class="ctl"><label>temperature <span class="rng-val" id="c5-temp-val">1.00</span></label><input id="c5-temp" type="range" min="0.5" max="2" step="0.05" value="1"></div>
+      <div class="ctl"><label>seed</label><input id="c5-seed" type="number" value="3"></div>
+      <label class="chk"><input id="c5-cliphi" type="checkbox"> clip-higher</label>
+    </div>
+    <div class="btnrow"><button class="btn" id="c5-run">▶ Train</button><button class="btn ghost" id="c5-reset">↺ Reset</button></div>
+    <div class="canvas-wrap" style="margin-top:14px"><canvas id="c5-chart"></canvas></div>
+    <div class="readout" id="c5-readout"></div>
+    <div class="verdict" id="c5-verdict"></div>
+  </div>
+  <div class="callout"><b>Try this:</b> set learning rate to max and entropy bonus to 0 — watch entropy dive and pass@1 stall (a dead run). Then add entropy bonus ≈ 0.03, or raise temperature to 1.4, and re-train: the policy keeps enough randomness to stumble into the reward. This is the exploration–exploitation knife-edge at the heart of every RLVR recipe.</div>
+</section>
+
+<!-- ===================== MODULE 06 ===================== -->
+<section class="module" id="mod06">
+  <div class="mtitle">Module 06 · Proof the engine is real</div>
+  <h2 class="mhead">GRPO, Step by Step — Gradient-Checked</h2>
+  <p class="mdesc">The whole lab rests on one claim: these are <b>real gradients</b>, not a scripted animation. Here is the proof. We take one problem, sample a group, compute each rollout's reward and <b>group-normalized advantage</b>, form the exact GRPO loss, and differentiate it two ways — once with the hand-written <b>reverse-mode autodiff</b>, once with <b>central finite differences</b> — then print the relative error. It agrees to ~1e-9.</p>
+  <div class="eq">
+<span class="cm"># GRPO objective (per group of G rollouts on one problem)</span>
+A_i = (r_i − mean(r)) / (std(r) + ε)          <span class="cm"># group-relative advantage</span>
+L   = − (1/G) Σ_i  A_i · Σ_t log π(a_t | s_t)  <span class="cm"># maximize advantage-weighted log-prob</span>
+∇L  = <span class="cm">autodiff</span>   ≟   [L(θ+ε) − L(θ−ε)] / 2ε = <span class="cm">finite difference</span>
+  </div>
+  <div class="panel">
+    <div class="btnrow"><button class="btn" id="c6-run">↻ Resample group &amp; re-check</button> <div class="ctl" style="min-width:90px"><label>seed</label><input id="c6-seed" type="number" value="5"></div></div>
+    <div class="two" style="margin-top:14px">
+      <div><div class="note" style="margin:0 0 8px"><b>The sampled group &amp; advantages</b></div><div id="c6-group"></div></div>
+      <div><div class="note" style="margin:0 0 8px"><b>Autodiff vs finite-difference</b></div><div id="c6-grad"></div></div>
+    </div>
+    <div class="verdict" id="c6-verdict"></div>
+  </div>
+  <div class="callout"><b>Reproducibility:</b> every run in this lab is seeded (a pure <span class="mono">mulberry32</span> RNG), so the same controls give the same curves — a real experimental instrument, not a demo reel. Read the whole engine in <span class="mono">engine.js</span>; it's ~500 lines and has no imports.</div>
+</section>
+
+<footer>
+  <p><b>RLZeroLab</b> — a from-scratch RLVR laboratory. Built as part of a daily-webapp series exploring frontier ML with zero-dependency, in-browser reproductions. The physics is real: an autodiff engine, a neural policy, verifiable rewards, and the GRPO / PPO / Dr.GRPO algorithm family, all trained live in your browser.</p>
+  <p style="margin-top:10px">Tip: press <span class="kbd">▶ Train</span> and let a curve run, then change a knob and hit <span class="kbd">↺ Reset</span> to compare. MIT-licensed · open source.</p>
+</footer>
+</div>
+<script>
+/*__ENGINE__*/
+</script>
+<script>
+/*__UI__*/
+</script>
+</body>
+</html>

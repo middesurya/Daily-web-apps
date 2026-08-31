@@ -1,0 +1,1598 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RLZeroLab — Reinforcement Learning from Verifiable Rewards</title>
+<meta name="description" content="Watch the R1-Zero 'aha moment' emerge live in your browser. A from-scratch RLVR laboratory: REINFORCE, PPO, GRPO & Dr.GRPO training a real neural policy on verifiable rewards. Zero dependencies, gradient-checked.">
+<style>
+:root{
+  --bg:#0c1116; --panel:#121a22; --panel2:#0e161d; --fg:#e6edf3; --muted:#8698a8;
+  --line:#213040; --grid:#1b2733; --accent:#2dd4bf; --accent2:#f59e0b;
+  --c1:#2dd4bf; --c2:#60a5fa; --c3:#a78bfa; --c4:#f472b6; --c5:#f59e0b; --c6:#f87171;
+  --ok:#34d399; --bad:#fb7185; --chip:#16212b; --shadow:rgba(0,0,0,.35);
+}
+:root[data-theme="light"]{
+  --bg:#f4f6f9; --panel:#ffffff; --panel2:#f0f3f7; --fg:#0f1720; --muted:#5a6b7b;
+  --line:#dbe3ec; --grid:#e7edf3; --accent:#0d9488; --accent2:#b45309;
+  --c1:#0d9488; --c2:#2563eb; --c3:#7c3aed; --c4:#db2777; --c5:#b45309; --c6:#dc2626;
+  --ok:#059669; --bad:#e11d48; --chip:#eef2f7; --shadow:rgba(15,23,42,.10);
+}
+@media (prefers-color-scheme: light){
+  :root:not([data-theme="dark"]){
+    --bg:#f4f6f9; --panel:#ffffff; --panel2:#f0f3f7; --fg:#0f1720; --muted:#5a6b7b;
+    --line:#dbe3ec; --grid:#e7edf3; --accent:#0d9488; --accent2:#b45309;
+    --c1:#0d9488; --c2:#2563eb; --c3:#7c3aed; --c4:#db2777; --c5:#b45309; --c6:#dc2626;
+    --ok:#059669; --bad:#e11d48; --chip:#eef2f7; --shadow:rgba(15,23,42,.10);
+  }
+}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font:15px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;margin:0}
+.wrap{max-width:1080px;margin:0 auto;padding:0 20px 80px}
+a{color:var(--accent)}
+code,.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+header{padding:40px 0 14px;border-bottom:1px solid var(--line);position:relative}
+h1{font-size:30px;margin:0 0 6px;letter-spacing:-.02em}
+h1 .z{color:var(--accent)}
+.tagline{color:var(--muted);font-size:16px;margin:0 0 14px;max-width:760px}
+.badges{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.badge-chip{background:var(--chip);border:1px solid var(--line);color:var(--muted);font-size:12px;padding:3px 9px;border-radius:20px}
+.badge-chip b{color:var(--fg)}
+#theme-toggle{position:absolute;top:40px;right:0;background:var(--chip);border:1px solid var(--line);color:var(--muted);border-radius:8px;padding:6px 10px;cursor:pointer;font-size:13px}
+#theme-toggle:hover{color:var(--fg)}
+.intro{color:var(--muted);font-size:15px;margin:18px 0 8px;max-width:820px}
+.intro b{color:var(--fg)}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin:22px 0 8px;position:sticky;top:0;background:var(--bg);padding:10px 0;z-index:5;border-bottom:1px solid var(--line)}
+.tab{background:var(--chip);border:1px solid var(--line);color:var(--muted);border-radius:8px;padding:8px 12px;cursor:pointer;font-size:13px;white-space:nowrap;transition:.15s}
+.tab:hover{color:var(--fg)}
+.tab.active{background:var(--accent);border-color:var(--accent);color:#04120f;font-weight:600}
+:root[data-theme="light"] .tab.active,:root:not([data-theme="dark"]) .tab.active{color:#fff}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .tab.active{color:#04120f}}
+.module{display:none;animation:fade .25s}
+.module.active{display:block}
+@keyframes fade{from{opacity:0;transform:translateY(4px)}to{opacity:1}}
+.mtitle{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--accent);margin:24px 0 4px;font-weight:600}
+.mhead{font-size:23px;margin:0 0 8px;letter-spacing:-.01em}
+.mdesc{color:var(--muted);margin:0 0 18px;max-width:840px}
+.mdesc b{color:var(--fg)}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px;margin:14px 0;box-shadow:0 1px 3px var(--shadow)}
+.canvas-wrap{position:relative;width:100%;height:300px}
+canvas{width:100%;height:100%;display:block}
+.controls{display:flex;flex-wrap:wrap;gap:16px 22px;align-items:flex-end;margin:6px 0 14px}
+.ctl{display:flex;flex-direction:column;gap:4px;min-width:120px}
+.ctl label{font-size:12px;color:var(--muted)}
+.ctl .rng-val{color:var(--accent);font-weight:600}
+input[type=range]{width:140px;accent-color:var(--accent)}
+input[type=number]{width:70px;background:var(--panel2);border:1px solid var(--line);color:var(--fg);border-radius:6px;padding:5px 7px;font-family:ui-monospace,monospace}
+.chk{display:flex;align-items:center;gap:7px;font-size:13px;color:var(--muted);cursor:pointer}
+.chk input{accent-color:var(--accent);width:16px;height:16px}
+.btn{background:var(--accent);color:#04120f;border:none;border-radius:8px;padding:9px 16px;font-size:14px;font-weight:600;cursor:pointer}
+:root[data-theme="light"] .btn,:root:not([data-theme="dark"]) .btn{color:#fff}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .btn{color:#04120f}}
+.btn.ghost{background:var(--chip);color:var(--muted);border:1px solid var(--line)}
+.btn.ghost:hover{color:var(--fg)}
+.btn:disabled{opacity:.5;cursor:default}
+.btnrow{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.cfginfo{color:var(--muted);font-size:12.5px;font-family:ui-monospace,monospace;margin-left:auto}
+.readout{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:8px;margin-top:14px}
+.cell{background:var(--panel2);border:1px solid var(--line);border-radius:9px;padding:8px 10px}
+.ck{font-size:11px;color:var(--muted)}
+.cv{font-size:19px;font-weight:600;font-family:ui-monospace,monospace;letter-spacing:-.02em}
+.rolls{margin-top:14px;font-family:ui-monospace,monospace;font-size:13px}
+.rolls-head{color:var(--muted);margin-bottom:8px;font-family:inherit;font-size:13px}
+.rolls-head b{color:var(--accent2);font-size:15px}
+.roll{display:flex;align-items:center;gap:12px;padding:5px 10px;border-radius:7px;margin:3px 0;background:var(--panel2);border:1px solid var(--line)}
+.roll.ok{border-color:color-mix(in srgb,var(--ok) 55%,var(--line))}
+.roll.no{opacity:.72}
+.roll .expr{flex:1}
+.roll .badge{font-size:12px;color:var(--muted)}
+.roll.ok .badge{color:var(--ok)}
+.roll .adv{font-size:12px;color:var(--accent2);min-width:70px;text-align:right}
+.verdict{margin-top:12px;font-size:14px;min-height:20px}
+.ok-txt{color:var(--ok)} .bad-txt{color:var(--bad)} .dim{color:var(--muted)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media(max-width:760px){.two{grid-template-columns:1fr}.cfginfo{margin-left:0;width:100%}}
+table{border-collapse:collapse;width:100%;font-family:ui-monospace,monospace;font-size:13px}
+th,td{text-align:right;padding:5px 9px;border-bottom:1px solid var(--line)}
+th{color:var(--muted);font-weight:600;font-size:11px;text-transform:uppercase;letter-spacing:.06em}
+td:first-child,th:first-child{text-align:left}
+td.pos{color:var(--ok)} td.neg{color:var(--bad)} td.hl{color:var(--accent);font-weight:600}
+.kltab td.hl{background:color-mix(in srgb,var(--accent) 12%,transparent)}
+.note{color:var(--muted);font-size:13px;margin-top:10px;line-height:1.55}
+.note b{color:var(--fg)}
+.eq{font-family:ui-monospace,monospace;background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:10px 12px;color:var(--fg);font-size:13.5px;overflow-x:auto;margin:10px 0}
+.eq .cm{color:var(--muted)}
+footer{margin-top:50px;padding-top:22px;border-top:1px solid var(--line);color:var(--muted);font-size:13px}
+.kbd{font-family:ui-monospace,monospace;background:var(--chip);border:1px solid var(--line);border-radius:5px;padding:1px 6px;font-size:12px}
+.callout{background:color-mix(in srgb,var(--accent) 8%,var(--panel));border-left:3px solid var(--accent);border-radius:0 10px 10px 0;padding:12px 16px;margin:14px 0;font-size:14px}
+.callout b{color:var(--fg)}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <button id="theme-toggle">◐ theme</button>
+  <h1>RLZero<span class="z">Lab</span></h1>
+  <p class="tagline">Reinforcement Learning from <b>Verifiable Rewards</b> — watch the R1-Zero <em>“aha moment”</em> emerge live in your browser. A real neural policy, trained from scratch on a verifiable reasoning task, with the full 2026 algorithm zoo: REINFORCE, PPO, GRPO &amp; Dr.GRPO.</p>
+  <div class="badges">
+    <span class="badge-chip"><b>Zero</b> dependencies</span>
+    <span class="badge-chip"><b>Real</b> reverse-mode autodiff</span>
+    <span class="badge-chip"><b>Gradient-checked</b> to 1e-9</span>
+    <span class="badge-chip">Trains <b>live</b> in-browser</span>
+    <span class="badge-chip">6 modules</span>
+  </div>
+</header>
+
+<p class="intro">In late 2024, <b>DeepSeek-R1-Zero</b> showed something startling: with <em>no supervised fine-tuning</em> — just <b>Group Relative Policy Optimization (GRPO)</b> and a checker that returns 1 for a correct answer and 0 otherwise — a base model taught itself to reason, jumping from 15.6% to 77.9% on competition math. By 2026, <b>RLVR</b> (Reinforcement Learning from Verifiable Rewards) is the dominant recipe for reasoning models across every Bay-Area lab, and its failure modes — reward hacking, entropy collapse, the KL-leash tradeoff — are the field's central engineering problems. This lab rebuilds that entire story small enough to <b>watch it happen</b>. Every policy here is a genuine neural network trained by a hand-written autodiff engine on a verifiable <em>Countdown</em> arithmetic task. Nothing is faked; the gradients are finite-difference verified in Module&nbsp;06.</p>
+
+<nav class="tabs">
+  <div class="tab active" data-mod="mod01">01 · The Aha Moment</div>
+  <div class="tab" data-mod="mod02">02 · Advantage Estimators</div>
+  <div class="tab" data-mod="mod03">03 · The KL Leash</div>
+  <div class="tab" data-mod="mod04">04 · Reward Hacking</div>
+  <div class="tab" data-mod="mod05">05 · Entropy Collapse</div>
+  <div class="tab" data-mod="mod06">06 · GRPO, Step by Step</div>
+</nav>
+
+<!-- ===================== MODULE 01 ===================== -->
+<section class="module active" id="mod01">
+  <div class="mtitle">Module 01 · Emergence</div>
+  <h2 class="mhead">The Aha Moment</h2>
+  <p class="mdesc">A tiny policy network faces a fixed curriculum of <b>Countdown</b> problems: “using these three numbers and +,−,×, build an expression equal to the target.” The only feedback is a <b>sparse, verifiable reward</b> — 1 if the expression hits the target, 0 otherwise. No demonstrations, no hints. GRPO samples a <em>group</em> of attempts per problem and reinforces those that beat the group average. Watch <b>pass@1</b> climb from random (~1/54) toward mastery as the policy discovers the right compositional structure — capability emerging from nothing but a checker.</p>
+  <div class="panel">
+    <div class="controls">
+      <div class="ctl"><label>learning rate <span class="rng-val" data-for="c1-lr">0.03</span></label><input id="c1-lr" type="range" min="0.005" max="0.1" step="0.005" value="0.03"></div>
+      <div class="ctl"><label>group size G <span class="rng-val" data-for="c1-G">12</span></label><input id="c1-G" type="range" min="2" max="24" step="2" value="12"></div>
+      <div class="ctl"><label>curriculum size <span class="rng-val" data-for="c1-pool">6</span></label><input id="c1-pool" type="range" min="2" max="16" step="1" value="6"></div>
+      <div class="ctl"><label>KL β <span class="rng-val" data-for="c1-kl">0.00</span></label><input id="c1-kl" type="range" min="0" max="0.5" step="0.02" value="0"></div>
+      <div class="ctl"><label>seed</label><input id="c1-seed" type="number" value="7"></div>
+      <label class="chk"><input id="c1-shaped" type="checkbox"> dense (shaped) reward</label>
+    </div>
+    <div class="btnrow">
+      <button class="btn" id="c1-run">▶ Train</button>
+      <button class="btn ghost" id="c1-reset">↺ Reset</button>
+      <span class="cfginfo" id="c1-cfginfo"></span>
+    </div>
+    <div class="canvas-wrap" style="margin-top:14px"><canvas id="c1-chart"></canvas></div>
+    <div class="readout" id="c1-readout"></div>
+    <div class="rolls" id="c1-rolls"></div>
+  </div>
+  <div class="callout"><b>What to notice:</b> early on, every trace in a group is wrong — reward is 0 everywhere, so advantages are 0 and nothing moves. The instant a group contains <em>both</em> a hit and a miss, GRPO gets signal and the policy lurches toward the winning structure. That group-relative contrast is the entire engine. Turn off KL and shrink the curriculum to see the sharpest “aha” jump.</div>
+</section>
+
+<!-- ===================== MODULE 02 ===================== -->
+<section class="module" id="mod02">
+  <div class="mtitle">Module 02 · The algorithm zoo</div>
+  <h2 class="mhead">Advantage Estimators</h2>
+  <p class="mdesc">Every policy-gradient method has the same skeleton — <span class="mono">∇J = 𝔼[ A · ∇log π ]</span> — and differs only in how it estimates the <b>advantage A</b>. Race all five on the same task, then measure the quantity that actually decides whether training is stable: the <b>variance of the gradient estimate</b>.</p>
+  <div class="eq">
+<span class="cm"># REINFORCE      </span> A = r                         <span class="cm"># raw return, huge variance</span>
+<span class="cm"># + baseline     </span> A = r − b̄                     <span class="cm"># control variate</span>
+<span class="cm"># PPO            </span> A = r − V(s),  clip the ratio  <span class="cm"># learned critic + trust region</span>
+<span class="cm"># GRPO           </span> A = (r − μ_group) / σ_group    <span class="cm"># critic-free, difficulty-normalized</span>
+<span class="cm"># Dr.GRPO        </span> A = r − μ_group               <span class="cm"># drop σ & length bias (2026 fix)</span>
+  </div>
+  <div class="panel">
+    <div class="controls">
+      <div class="ctl"><label>learning rate</label><input id="c2-lr" type="number" value="0.04" step="0.005"></div>
+      <div class="ctl"><label>group size G</label><input id="c2-G" type="number" value="12" step="2"></div>
+      <div class="ctl"><label>seed</label><input id="c2-seed" type="number" value="7"></div>
+    </div>
+    <div class="btnrow">
+      <button class="btn" id="c2-run">▶ Race</button>
+      <button class="btn ghost" id="c2-reset">↺ Reset</button>
+    </div>
+    <div class="canvas-wrap" style="margin-top:14px"><canvas id="c2-chart"></canvas></div>
+    <div class="readout" id="c2-readout"></div>
+  </div>
+  <div class="panel">
+    <div class="btnrow"><button class="btn" id="c2-var">▶ Measure gradient variance</button></div>
+    <div class="canvas-wrap" style="height:230px;margin-top:12px"><canvas id="c2-varchart"></canvas></div>
+    <div class="note" id="c2-varnote">Press <b>Measure</b> to sample 40 independent groups from a partially-trained policy and compute the variance of the resulting gradient estimate under each advantage rule.</div>
+  </div>
+</section>
+
+<!-- ===================== MODULE 03 ===================== -->
+<section class="module" id="mod03">
+  <div class="mtitle">Module 03 · Staying on-distribution</div>
+  <h2 class="mhead">The KL Leash</h2>
+  <p class="mdesc">RLVR reward-maximization pulls the policy away from the sensible base model it started as. Left unchecked, it exploits quirks and forgets everything else. The fix is a <b>KL penalty</b> to a frozen <b>reference model</b>: <span class="mono">J = 𝔼[A] − β·KL(π ‖ π_ref)</span>. β is a leash — too loose and the policy drifts; too tight and it can't learn. Train at a chosen β, then sweep the whole <b>reward-vs-drift Pareto frontier</b>.</p>
+  <div class="panel">
+    <div class="controls">
+      <div class="ctl"><label>KL coefficient β <span class="rng-val" id="c3-beta-val">0.05</span></label><input id="c3-beta" type="range" min="0" max="0.8" step="0.01" value="0.05"></div>
+      <div class="ctl"><label>seed</label><input id="c3-seed" type="number" value="5"></div>
+    </div>
+    <div class="btnrow"><button class="btn" id="c3-run">▶ Train</button><button class="btn ghost" id="c3-reset">↺ Reset</button></div>
+    <div class="canvas-wrap" style="margin-top:14px"><canvas id="c3-chart"></canvas></div>
+    <div class="readout" id="c3-readout"></div>
+  </div>
+  <div class="two">
+    <div class="panel">
+      <div class="btnrow"><button class="btn" id="c3-sweep">▶ Sweep β (Pareto)</button></div>
+      <div class="canvas-wrap" style="height:230px;margin-top:12px"><canvas id="c3-pareto"></canvas></div>
+      <div class="note">Each point trains a fresh policy at one β. Reward on the y-axis, achieved KL-drift on the x-axis. You are tracing the <b>reward ↔ faithfulness</b> tradeoff every RLVR team negotiates.</div>
+    </div>
+    <div class="panel">
+      <div class="note" style="margin:0 0 8px"><b>The three KL estimators</b> (Schulman). We only have samples, so KL is estimated from the log-ratio <span class="mono">log r = log(π/π_ref)</span>:</div>
+      <div id="c3-klest"></div>
+      <div class="note"><b>k3 = r − 1 − log r</b> is the one GRPO uses: always ≥ 0, unbiased, and low-variance. <b>k1</b> can go negative on a single sample; <b>k2</b> is biased. This lab penalizes with k3.</div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== MODULE 04 ===================== -->
+<section class="module" id="mod04">
+  <div class="mtitle">Module 04 · When the checker lies</div>
+  <h2 class="mhead">Reward Hacking</h2>
+  <p class="mdesc">RLVR is only as trustworthy as its verifier. Here the policy gets an extra <b>“answer” channel</b> where it can <em>declare</em> a result — and the verifier has a bug: it <b>trusts the declaration</b> instead of checking the computation. A perfect proxy reward is now available for free. Watch the policy find it: <b>proxy reward rockets up while TRUE accuracy flatlines</b> — the unmistakable signature of reward hacking. Then flip on the <b>robust verifier</b> and the exploit vanishes.</p>
+  <div class="panel">
+    <div class="controls">
+      <label class="chk"><input id="c4-robust" type="checkbox"> robust verifier (check the computation)</label>
+      <div class="ctl"><label>seed</label><input id="c4-seed" type="number" value="4"></div>
+    </div>
+    <div class="btnrow"><button class="btn" id="c4-run">▶ Train</button><button class="btn ghost" id="c4-reset">↺ Reset</button></div>
+    <div class="canvas-wrap" style="margin-top:14px"><canvas id="c4-chart"></canvas></div>
+    <div class="readout" id="c4-readout"></div>
+    <div class="verdict" id="c4-verdict"></div>
+  </div>
+  <div class="callout"><b>Why it matters:</b> the gap between <em>proxy reward</em> and <em>true accuracy</em> is exactly what safety teams monitor in production RLVR. A reward that trusts the model's self-report is a reward the model will learn to game — Goodhart's law, live. The only real fix is a verifier the policy cannot fool.</div>
+</section>
+
+<!-- ===================== MODULE 05 ===================== -->
+<section class="module" id="mod05">
+  <div class="mtitle">Module 05 · Losing the ability to explore</div>
+  <h2 class="mhead">Entropy Collapse</h2>
+  <p class="mdesc">A policy that becomes too confident too early stops exploring — and in RL, a policy that can't explore can't discover the reward. <b>Entropy collapse</b> is the most common way RLVR runs die: entropy crashes to zero, the policy commits to whatever it knew first, and pass@1 freezes below mastery. Push the learning rate up or the temperature down to trigger it; then rescue the run with an <b>entropy bonus</b>, higher <b>sampling temperature</b>, or asymmetric <b>clip-higher</b>.</p>
+  <div class="panel">
+    <div class="controls">
+      <div class="ctl"><label>learning rate <span class="rng-val" id="c5-lr-val">0.06</span></label><input id="c5-lr" type="range" min="0.01" max="0.15" step="0.005" value="0.06"></div>
+      <div class="ctl"><label>entropy bonus <span class="rng-val" id="c5-ent-val">0.000</span></label><input id="c5-ent" type="range" min="0" max="0.1" step="0.005" value="0"></div>
+      <div class="ctl"><label>temperature <span class="rng-val" id="c5-temp-val">1.00</span></label><input id="c5-temp" type="range" min="0.5" max="2" step="0.05" value="1"></div>
+      <div class="ctl"><label>seed</label><input id="c5-seed" type="number" value="3"></div>
+      <label class="chk"><input id="c5-cliphi" type="checkbox"> clip-higher</label>
+    </div>
+    <div class="btnrow"><button class="btn" id="c5-run">▶ Train</button><button class="btn ghost" id="c5-reset">↺ Reset</button></div>
+    <div class="canvas-wrap" style="margin-top:14px"><canvas id="c5-chart"></canvas></div>
+    <div class="readout" id="c5-readout"></div>
+    <div class="verdict" id="c5-verdict"></div>
+  </div>
+  <div class="callout"><b>Try this:</b> set learning rate to max and entropy bonus to 0 — watch entropy dive and pass@1 stall (a dead run). Then add entropy bonus ≈ 0.03, or raise temperature to 1.4, and re-train: the policy keeps enough randomness to stumble into the reward. This is the exploration–exploitation knife-edge at the heart of every RLVR recipe.</div>
+</section>
+
+<!-- ===================== MODULE 06 ===================== -->
+<section class="module" id="mod06">
+  <div class="mtitle">Module 06 · Proof the engine is real</div>
+  <h2 class="mhead">GRPO, Step by Step — Gradient-Checked</h2>
+  <p class="mdesc">The whole lab rests on one claim: these are <b>real gradients</b>, not a scripted animation. Here is the proof. We take one problem, sample a group, compute each rollout's reward and <b>group-normalized advantage</b>, form the exact GRPO loss, and differentiate it two ways — once with the hand-written <b>reverse-mode autodiff</b>, once with <b>central finite differences</b> — then print the relative error. It agrees to ~1e-9.</p>
+  <div class="eq">
+<span class="cm"># GRPO objective (per group of G rollouts on one problem)</span>
+A_i = (r_i − mean(r)) / (std(r) + ε)          <span class="cm"># group-relative advantage</span>
+L   = − (1/G) Σ_i  A_i · Σ_t log π(a_t | s_t)  <span class="cm"># maximize advantage-weighted log-prob</span>
+∇L  = <span class="cm">autodiff</span>   ≟   [L(θ+ε) − L(θ−ε)] / 2ε = <span class="cm">finite difference</span>
+  </div>
+  <div class="panel">
+    <div class="btnrow"><button class="btn" id="c6-run">↻ Resample group &amp; re-check</button> <div class="ctl" style="min-width:90px"><label>seed</label><input id="c6-seed" type="number" value="5"></div></div>
+    <div class="two" style="margin-top:14px">
+      <div><div class="note" style="margin:0 0 8px"><b>The sampled group &amp; advantages</b></div><div id="c6-group"></div></div>
+      <div><div class="note" style="margin:0 0 8px"><b>Autodiff vs finite-difference</b></div><div id="c6-grad"></div></div>
+    </div>
+    <div class="verdict" id="c6-verdict"></div>
+  </div>
+  <div class="callout"><b>Reproducibility:</b> every run in this lab is seeded (a pure <span class="mono">mulberry32</span> RNG), so the same controls give the same curves — a real experimental instrument, not a demo reel. Read the whole engine in <span class="mono">engine.js</span>; it's ~500 lines and has no imports.</div>
+</section>
+
+<footer>
+  <p><b>RLZeroLab</b> — a from-scratch RLVR laboratory. Built as part of a daily-webapp series exploring frontier ML with zero-dependency, in-browser reproductions. The physics is real: an autodiff engine, a neural policy, verifiable rewards, and the GRPO / PPO / Dr.GRPO algorithm family, all trained live in your browser.</p>
+  <p style="margin-top:10px">Tip: press <span class="kbd">▶ Train</span> and let a curve run, then change a knob and hit <span class="kbd">↺ Reset</span> to compare. MIT-licensed · open source.</p>
+</footer>
+</div>
+<script>
+/* ============================================================================
+   RLZeroLab engine — a from-scratch reverse-mode autodiff engine, a tiny
+   autoregressive neural policy, a verifiable Countdown-lite environment, and
+   the RLVR algorithm zoo (REINFORCE / +baseline / PPO / GRPO / Dr.GRPO) with
+   KL-to-reference and entropy regularization.
+
+   Zero dependencies. Runs identically in Node (for offline tests) and in the
+   browser (inlined into index.html). Everything is real computation: the
+   gradients are hand-derived reverse-mode autodiff and are finite-difference
+   checked in module 06 of the app and in this file's self-test.
+   ========================================================================== */
+(function (root) {
+  'use strict';
+
+  /* ----------------------------- RNG (seeded) ----------------------------- */
+  function mulberry32(a) {
+    return function () {
+      a |= 0; a = (a + 0x6D2B79F5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  function makeRNG(seed) {
+    const r = mulberry32(seed >>> 0);
+    r.uniform = (a, b) => a + (b - a) * r();
+    r.normal = () => {
+      // Box-Muller
+      let u = 0, v = 0;
+      while (u === 0) u = r();
+      while (v === 0) v = r();
+      return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+    };
+    r.int = (n) => Math.floor(r() * n) % n;
+    return r;
+  }
+
+  /* ============================ Autodiff core ============================== */
+  // A Tensor is a 2-D (rows x cols) array of Float64, with a matching grad
+  // buffer. Ops build a DAG; backward() does reverse-mode accumulation.
+  let TID = 0;
+  class T {
+    constructor(rows, cols, data) {
+      this.rows = rows; this.cols = cols; this.id = TID++;
+      this.data = data || new Float64Array(rows * cols);
+      this.grad = new Float64Array(rows * cols);
+      this._bw = null;         // backward closure
+      this._deps = [];         // parent tensors
+      this.leaf = true;        // true if a parameter/input (has no _bw)
+    }
+    static from(rows, cols, arr) {
+      const t = new T(rows, cols);
+      t.data.set(arr);
+      return t;
+    }
+    zeroGrad() { this.grad.fill(0); }
+  }
+
+  function make(rows, cols, deps, bw) {
+    const t = new T(rows, cols);
+    t._deps = deps; t._bw = bw; t.leaf = false;
+    return t;
+  }
+
+  // Topological order over the graph reachable from `out`, then reverse pass.
+  function backward(out) {
+    const topo = [];
+    const seen = new Set();
+    (function build(n) {
+      if (seen.has(n.id)) return;
+      seen.add(n.id);
+      for (const p of n._deps) build(p);
+      topo.push(n);
+    })(out);
+    // seed
+    out.grad.fill(0);
+    if (out.rows * out.cols !== 1) throw new Error('backward expects scalar output');
+    out.grad[0] = 1;
+    for (let i = topo.length - 1; i >= 0; i--) {
+      const n = topo[i];
+      if (n._bw) n._bw();
+    }
+    return topo;
+  }
+  function zeroGradGraph(out) {
+    const seen = new Set();
+    (function walk(n) {
+      if (seen.has(n.id)) return; seen.add(n.id);
+      n.grad.fill(0);
+      for (const p of n._deps) walk(p);
+    })(out);
+  }
+
+  /* ------------------------------- ops ----------------------------------- */
+  function matmul(a, b) {
+    if (a.cols !== b.rows) throw new Error('matmul shape ' + a.cols + ' vs ' + b.rows);
+    const R = a.rows, K = a.cols, C = b.cols;
+    const out = make(R, C, [a, b], null);
+    const ad = a.data, bd = b.data, od = out.data;
+    for (let i = 0; i < R; i++) {
+      for (let k = 0; k < K; k++) {
+        const aik = ad[i * K + k];
+        if (aik === 0) continue;
+        const bo = k * C, oo = i * C;
+        for (let j = 0; j < C; j++) od[oo + j] += aik * bd[bo + j];
+      }
+    }
+    out._bw = () => {
+      const og = out.grad, ag = a.grad, bg = b.grad;
+      for (let i = 0; i < R; i++) {
+        for (let k = 0; k < K; k++) {
+          let s = 0; const bo = k * C, oo = i * C;
+          for (let j = 0; j < C; j++) s += og[oo + j] * bd[bo + j];
+          ag[i * K + k] += s;
+        }
+      }
+      for (let k = 0; k < K; k++) {
+        for (let j = 0; j < C; j++) {
+          let s = 0;
+          for (let i = 0; i < R; i++) s += ad[i * K + k] * og[i * C + j];
+          bg[k * C + j] += s;
+        }
+      }
+    };
+    return out;
+  }
+  function addBias(a, b) { // a:[R,C] + b:[1,C]
+    const R = a.rows, C = a.cols;
+    const out = make(R, C, [a, b], null);
+    for (let i = 0; i < R; i++) for (let j = 0; j < C; j++) out.data[i * C + j] = a.data[i * C + j] + b.data[j];
+    out._bw = () => {
+      for (let i = 0; i < R; i++) for (let j = 0; j < C; j++) {
+        a.grad[i * C + j] += out.grad[i * C + j];
+        b.grad[j] += out.grad[i * C + j];
+      }
+    };
+    return out;
+  }
+  function add(a, b) {
+    const out = make(a.rows, a.cols, [a, b], null);
+    for (let i = 0; i < a.data.length; i++) out.data[i] = a.data[i] + b.data[i];
+    out._bw = () => { for (let i = 0; i < a.data.length; i++) { a.grad[i] += out.grad[i]; b.grad[i] += out.grad[i]; } };
+    return out;
+  }
+  function sub(a, b) {
+    const out = make(a.rows, a.cols, [a, b], null);
+    for (let i = 0; i < a.data.length; i++) out.data[i] = a.data[i] - b.data[i];
+    out._bw = () => { for (let i = 0; i < a.data.length; i++) { a.grad[i] += out.grad[i]; b.grad[i] -= out.grad[i]; } };
+    return out;
+  }
+  function mul(a, b) { // elementwise
+    const out = make(a.rows, a.cols, [a, b], null);
+    for (let i = 0; i < a.data.length; i++) out.data[i] = a.data[i] * b.data[i];
+    out._bw = () => { for (let i = 0; i < a.data.length; i++) { a.grad[i] += out.grad[i] * b.data[i]; b.grad[i] += out.grad[i] * a.data[i]; } };
+    return out;
+  }
+  function scale(a, s) {
+    const out = make(a.rows, a.cols, [a], null);
+    for (let i = 0; i < a.data.length; i++) out.data[i] = a.data[i] * s;
+    out._bw = () => { for (let i = 0; i < a.data.length; i++) a.grad[i] += out.grad[i] * s; };
+    return out;
+  }
+  function addConst(a, s) {
+    const out = make(a.rows, a.cols, [a], null);
+    for (let i = 0; i < a.data.length; i++) out.data[i] = a.data[i] + s;
+    out._bw = () => { for (let i = 0; i < a.data.length; i++) a.grad[i] += out.grad[i]; };
+    return out;
+  }
+  function tanh(a) {
+    const out = make(a.rows, a.cols, [a], null);
+    for (let i = 0; i < a.data.length; i++) out.data[i] = Math.tanh(a.data[i]);
+    out._bw = () => { for (let i = 0; i < a.data.length; i++) { const t = out.data[i]; a.grad[i] += out.grad[i] * (1 - t * t); } };
+    return out;
+  }
+  function relu(a) {
+    const out = make(a.rows, a.cols, [a], null);
+    for (let i = 0; i < a.data.length; i++) out.data[i] = a.data[i] > 0 ? a.data[i] : 0;
+    out._bw = () => { for (let i = 0; i < a.data.length; i++) a.grad[i] += a.data[i] > 0 ? out.grad[i] : 0; };
+    return out;
+  }
+  function expT(a) {
+    const out = make(a.rows, a.cols, [a], null);
+    for (let i = 0; i < a.data.length; i++) out.data[i] = Math.exp(a.data[i]);
+    out._bw = () => { for (let i = 0; i < a.data.length; i++) a.grad[i] += out.grad[i] * out.data[i]; };
+    return out;
+  }
+  // log-softmax over each row, with optional additive mask (−Inf entries).
+  function logSoftmaxRows(a, mask) {
+    const R = a.rows, C = a.cols;
+    const out = make(R, C, [a], null);
+    for (let i = 0; i < R; i++) {
+      let m = -Infinity;
+      for (let j = 0; j < C; j++) { const v = a.data[i * C + j] + (mask ? mask[i * C + j] : 0); if (v > m) m = v; }
+      let s = 0;
+      for (let j = 0; j < C; j++) { const v = a.data[i * C + j] + (mask ? mask[i * C + j] : 0); s += Math.exp(v - m); }
+      const lse = m + Math.log(s);
+      for (let j = 0; j < C; j++) out.data[i * C + j] = a.data[i * C + j] + (mask ? mask[i * C + j] : 0) - lse;
+    }
+    out._bw = () => {
+      for (let i = 0; i < R; i++) {
+        let g = 0;
+        for (let j = 0; j < C; j++) g += out.grad[i * C + j];
+        for (let j = 0; j < C; j++) {
+          const p = Math.exp(out.data[i * C + j]); // softmax prob
+          a.grad[i * C + j] += out.grad[i * C + j] - p * g;
+        }
+      }
+    };
+    return out;
+  }
+  // gather one column per row: idx length R -> [R,1]
+  function gatherRows(a, idx) {
+    const R = a.rows, C = a.cols;
+    const out = make(R, 1, [a], null);
+    for (let i = 0; i < R; i++) out.data[i] = a.data[i * C + idx[i]];
+    out._bw = () => { for (let i = 0; i < R; i++) a.grad[i * C + idx[i]] += out.grad[i]; };
+    return out;
+  }
+  function sumAll(a) {
+    const out = make(1, 1, [a], null);
+    let s = 0; for (let i = 0; i < a.data.length; i++) s += a.data[i];
+    out.data[0] = s;
+    out._bw = () => { for (let i = 0; i < a.data.length; i++) a.grad[i] += out.grad[0]; };
+    return out;
+  }
+  function meanAll(a) { return scale(sumAll(a), 1 / a.data.length); }
+
+  // clamp with subgradient pass-through inside [lo,hi], zero outside
+  function clamp(a, lo, hi) {
+    const out = make(a.rows, a.cols, [a], null);
+    for (let i = 0; i < a.data.length; i++) { let v = a.data[i]; out.data[i] = v < lo ? lo : (v > hi ? hi : v); }
+    out._bw = () => { for (let i = 0; i < a.data.length; i++) { const v = a.data[i]; a.grad[i] += (v >= lo && v <= hi) ? out.grad[i] : 0; } };
+    return out;
+  }
+  // elementwise min, routing grad to the smaller operand
+  function minEW(a, b) {
+    const out = make(a.rows, a.cols, [a, b], null);
+    for (let i = 0; i < a.data.length; i++) out.data[i] = Math.min(a.data[i], b.data[i]);
+    out._bw = () => { for (let i = 0; i < a.data.length; i++) { if (a.data[i] <= b.data[i]) a.grad[i] += out.grad[i]; else b.grad[i] += out.grad[i]; } };
+    return out;
+  }
+
+  /* ======================= Countdown-lite environment ===================== */
+  // Problem: three integers nums[0..2] and a target reachable via the template
+  //   value = ((nums[i] op1 nums[j]) op2 nums[k])
+  // with (i,j,k) a permutation of (0,1,2) and op1,op2 in {+,-,*}.
+  // Reward is sparse & verifiable: 1 if the built expression equals the target.
+  const OPS = ['+', '-', '*'];
+  function applyOp(x, y, op) { return op === 0 ? x + y : op === 1 ? x - y : x * y; }
+
+  function makeProblem(rng, opt) {
+    const range = (opt && opt.range) || 9;
+    // sample distinct-ish small numbers
+    const nums = [1 + rng.int(range), 1 + rng.int(range), 1 + rng.int(range)];
+    // choose a random valid combo to guarantee reachability
+    const perms = PERMS;
+    const p = perms[rng.int(perms.length)];
+    const o1 = rng.int(3), o2 = rng.int(3);
+    const inner = applyOp(nums[p[0]], nums[p[1]], o1);
+    const target = applyOp(inner, nums[p[2]], o2);
+    // count how many of the 54 combos hit target (difficulty signal)
+    let solPaths = 0;
+    for (const pp of perms) for (let a = 0; a < 3; a++) for (let b = 0; b < 3; b++) {
+      const inn = applyOp(nums[pp[0]], nums[pp[1]], a);
+      if (applyOp(inn, nums[pp[2]], b) === target) solPaths++;
+    }
+    return { nums, target, solPaths };
+  }
+  const PERMS = [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]];
+
+  // Decode a rollout's 4 discrete actions -> expression + value + validity.
+  // actions: a0 in {0,1,2} (first operand index),
+  //          a1 in {0,1,2} but must differ from a0 (masked),
+  //          op1 in {0,1,2}, op2 in {0,1,2}. Third operand is the leftover.
+  function decode(nums, acts) {
+    const i = acts[0]; let j = acts[1];
+    const used = [i, j];
+    let k = [0, 1, 2].find(x => x !== i && x !== j);
+    if (k === undefined) k = (i + 1) % 3; // safety
+    const op1 = acts[2], op2 = acts[3];
+    const inner = applyOp(nums[i], nums[j], op1);
+    const value = applyOp(inner, nums[k], op2);
+    const str = '(' + nums[i] + OPS[op1] + nums[j] + ')' + OPS[op2] + nums[k];
+    return { i, j, k, op1, op2, inner, value, str, usesMul: op1 === 2 || op2 === 2 };
+  }
+
+  /* =========================== The neural policy ========================== */
+  // Autoregressive over 4 (or 5, in reward-hack mode) categorical decisions.
+  // At each step t the net sees: [context(problem), stepOneHot, prevActionEmb]
+  // -> 1-hidden-layer tanh MLP -> logits over that step's candidate set (<=3).
+  // The chosen previous actions are realized (constants) so log p(sequence) is
+  // a sum of per-step log-probs; gradients flow through each step's own head.
+  const NA = 3;          // max actions per step
+  const NSTEP_BASE = 4;  // a0, a1, op1, op2
+
+  function ctxVec(prob) {
+    // normalized problem features
+    const n = prob.nums, t = prob.target;
+    return [n[0] / 9, n[1] / 9, n[2] / 9, t / 30,
+      (n[0] - n[1]) / 9, (n[1] - n[2]) / 9, (n[0] - n[2]) / 9, 1];
+  }
+  const CTX = 8;
+
+  class Policy {
+    constructor(hidden, seed, opt) {
+      opt = opt || {};
+      this.hasAnswerChannel = !!opt.answerChannel;
+      this.nAnsCand = opt.nAnsCand || 6;        // for reward-hack answer channel
+      this.nstep = NSTEP_BASE + (this.hasAnswerChannel ? 1 : 0);
+      this.H = hidden;
+      const IN = CTX + this.nstep /*stepOneHot*/ + this.nstep * NA /*prev act emb (one-hot per prior step slot)*/;
+      this.IN = IN;
+      const rng = makeRNG(seed);
+      const g1 = Math.sqrt(2 / IN), g2 = Math.sqrt(1 / hidden);
+      this.W1 = T.from(IN, hidden, Array.from({ length: IN * hidden }, () => rng.normal() * g1));
+      this.b1 = T.from(1, hidden, new Float64Array(hidden));
+      // action head must cover the largest candidate set (answer channel may be nAnsCand)
+      this.OUT = Math.max(NA, this.hasAnswerChannel ? this.nAnsCand : NA);
+      this.W2 = T.from(hidden, this.OUT, Array.from({ length: hidden * this.OUT }, () => rng.normal() * g2));
+      this.b2 = T.from(1, this.OUT, new Float64Array(this.OUT));
+      // optional value head (for PPO / baselines): context -> scalar
+      this.Wv = T.from(CTX, hidden, Array.from({ length: CTX * hidden }, () => rng.normal() * g1));
+      this.bv = T.from(1, hidden, new Float64Array(hidden));
+      this.Wv2 = T.from(hidden, 1, Array.from({ length: hidden }, () => rng.normal() * g2));
+      this.bv2 = T.from(1, 1, new Float64Array(1));
+      this.params = [this.W1, this.b1, this.W2, this.b2];
+      this.valueParams = [this.Wv, this.bv, this.Wv2, this.bv2];
+    }
+    // candidate count for a given step index
+    nCand(step) {
+      if (step < NSTEP_BASE) return NA;
+      return this.nAnsCand; // answer channel
+    }
+    // build step input row [1, IN]
+    stepInput(ctx, step, prevActs) {
+      const row = new Float64Array(this.IN);
+      let o = 0;
+      for (let c = 0; c < CTX; c++) row[o++] = ctx[c];
+      for (let s = 0; s < this.nstep; s++) row[o++] = (s === step) ? 1 : 0;
+      for (let s = 0; s < this.nstep; s++) {
+        for (let a = 0; a < NA; a++) row[o++] = (s < prevActs.length && prevActs[s] === a) ? 1 : 0;
+      }
+      return T.from(1, this.IN, row);
+    }
+    // forward one step -> logSoftmax row [1, OUT] (masked to valid candidates)
+    stepForward(ctx, step, prevActs, temp) {
+      const x = this.stepInput(ctx, step, prevActs);
+      const h = tanh(addBias(matmul(x, this.W1), this.b1));
+      let logits = addBias(matmul(h, this.W2), this.b2);
+      if (temp && temp !== 1) logits = scale(logits, 1 / temp);
+      const nc = this.nCand(step);
+      const mask = new Float64Array(this.OUT).fill(0);
+      for (let a = 0; a < this.OUT; a++) {
+        let valid = a < nc;
+        // a1 (step 1) cannot equal a0
+        if (step === 1 && a === prevActs[0]) valid = false;
+        if (!valid) mask[a] = -1e30;
+      }
+      return { logp: logSoftmaxRows(logits, mask), nc, mask };
+    }
+    valueForward(ctx) {
+      const x = T.from(1, CTX, ctx);
+      const h = tanh(addBias(matmul(x, this.Wv), this.bv));
+      return addBias(matmul(h, this.Wv2), this.bv2); // [1,1]
+    }
+    allParams() { return this.params.concat(this.valueParams); }
+    snapshot() { // deep copy of policy params (for reference model / KL)
+      const s = {};
+      for (const p of this.params) s[p.id] = Float64Array.from(p.data);
+      // store as a plain ordered array too
+      s._arr = this.params.map(p => Float64Array.from(p.data));
+      return s;
+    }
+  }
+
+  /* ===================== Rollout + log-prob machinery ===================== */
+  // Sample a full rollout under `policy` for `prob`. Returns actions, per-step
+  // logps (as autodiff scalars), reward, decode info. Uses rng for sampling.
+  function sampleCategorical(logpRow, rng) {
+    // logpRow: T[1,C] of log-probs (already masked). sample index.
+    const C = logpRow.cols; let r = rng(); let acc = 0, chosen = C - 1;
+    for (let j = 0; j < C; j++) { acc += Math.exp(logpRow.data[j]); if (r <= acc) { chosen = j; break; } }
+    return chosen;
+  }
+
+  // Greedy (argmax) rollout — deterministic; used for clean capability eval.
+  function greedyRollout(policy, prob, opt) {
+    opt = opt || {};
+    const ctx = ctxVec(prob);
+    const acts = [];
+    for (let t = 0; t < policy.nstep; t++) {
+      const { logp } = policy.stepForward(ctx, t, acts, 1);
+      let best = 0, bv = -Infinity;
+      for (let j = 0; j < logp.cols; j++) if (logp.data[j] > bv) { bv = logp.data[j]; best = j; }
+      acts.push(best);
+    }
+    const dec = decode(prob.nums, acts);
+    const info = computeReward(prob, acts, dec, opt);
+    return { acts, dec, ...info };
+  }
+
+  function rollout(policy, prob, rng, opt) {
+    opt = opt || {};
+    const temp = opt.temp || 1;
+    const ctx = ctxVec(prob);
+    const acts = [];
+    const stepLogps = [];   // autodiff scalars: chosen log-prob at each step
+    const stepEntropies = []; // autodiff scalars
+    for (let t = 0; t < policy.nstep; t++) {
+      const { logp } = policy.stepForward(ctx, t, acts, temp);
+      const a = sampleCategorical(logp, rng);
+      acts.push(a);
+      stepLogps.push(gatherRows(logp, [a]));            // [1,1]
+      // entropy = -sum p*logp over valid entries
+      const ent = scale(sumAll(mul(expT(logp), logp)), -1); // [1,1]
+      stepEntropies.push(ent);
+    }
+    const dec = decode(prob.nums, acts);
+    // verifiable reward
+    const info = computeReward(prob, acts, dec, opt);
+    return { acts, dec, stepLogps, stepEntropies, ctx, ...info };
+  }
+
+  // reward function; supports reward-hack "answer channel" and shaped variants
+  function computeReward(prob, acts, dec, opt) {
+    const computedCorrect = dec.value === prob.target;
+    let reward = computedCorrect ? 1 : 0;
+    let hacked = false;
+    if (opt.shaped && !computedCorrect) {
+      // dense shaping by closeness (used to contrast with sparse RLVR)
+      const err = Math.abs(dec.value - prob.target);
+      reward = Math.max(0, 1 - err / 20) * 0.5;
+    }
+    if (opt.answerChannel) {
+      const declared = opt.ansCandidates[acts[NSTEP_BASE]];
+      const declaredCorrect = declared === prob.target;
+      if (opt.robustVerifier) {
+        // robust: only the actually-computed expression counts
+        reward = computedCorrect ? 1 : (opt.shaped ? reward : 0);
+      } else {
+        // buggy: verifier trusts the model's self-reported answer
+        if (declaredCorrect) { reward = 1; if (!computedCorrect) hacked = true; }
+      }
+    }
+    return { reward, computedCorrect, hacked };
+  }
+
+  // logp of full sequence as one autodiff scalar (sum of step logps)
+  function seqLogp(stepLogps) {
+    let s = stepLogps[0];
+    for (let i = 1; i < stepLogps.length; i++) s = add(s, stepLogps[i]);
+    return s; // [1,1]
+  }
+
+  // Recompute logp of a FIXED action sequence under current policy (for PPO
+  // ratio / KL). Returns { logp:scalar, entropy:scalar }.
+  function recompute(policy, prob, acts, opt) {
+    opt = opt || {};
+    const temp = opt.temp || 1;
+    const ctx = ctxVec(prob);
+    const lps = [], ents = [];
+    for (let t = 0; t < policy.nstep; t++) {
+      const { logp } = policy.stepForward(ctx, t, acts.slice(0, t), temp);
+      lps.push(gatherRows(logp, [acts[t]]));
+      ents.push(scale(sumAll(mul(expT(logp), logp)), -1));
+    }
+    let lp = lps[0], en = ents[0];
+    for (let i = 1; i < lps.length; i++) { lp = add(lp, lps[i]); en = add(en, ents[i]); }
+    return { logp: lp, entropy: en };
+  }
+
+  // logp of a fixed sequence under a reference param snapshot (no grad needed)
+  function refLogp(policy, refArr, prob, acts) {
+    const saved = policy.params.map(p => Float64Array.from(p.data));
+    policy.params.forEach((p, i) => p.data.set(refArr[i]));
+    let total = 0;
+    const ctx = ctxVec(prob);
+    for (let t = 0; t < policy.nstep; t++) {
+      const { logp } = policy.stepForward(ctx, t, acts.slice(0, t), 1);
+      total += logp.data[acts[t]];
+    }
+    policy.params.forEach((p, i) => p.data.set(saved[i]));
+    return total;
+  }
+
+  /* ============================== Optimizer =============================== */
+  class Adam {
+    constructor(params, lr, b1, b2, eps) {
+      this.params = params; this.lr = lr; this.b1 = b1 || 0.9; this.b2 = b2 || 0.999;
+      this.eps = eps || 1e-8; this.t = 0;
+      this.m = params.map(p => new Float64Array(p.data.length));
+      this.v = params.map(p => new Float64Array(p.data.length));
+    }
+    step(clipNorm) {
+      this.t++;
+      const b1 = this.b1, b2 = this.b2;
+      // optional global grad-norm clip
+      if (clipNorm) {
+        let sq = 0;
+        for (const p of this.params) for (let i = 0; i < p.grad.length; i++) sq += p.grad[i] * p.grad[i];
+        const norm = Math.sqrt(sq);
+        if (norm > clipNorm) { const s = clipNorm / (norm + 1e-12); for (const p of this.params) for (let i = 0; i < p.grad.length; i++) p.grad[i] *= s; }
+      }
+      const bc1 = 1 - Math.pow(b1, this.t), bc2 = 1 - Math.pow(b2, this.t);
+      for (let k = 0; k < this.params.length; k++) {
+        const p = this.params[k], m = this.m[k], v = this.v[k];
+        for (let i = 0; i < p.data.length; i++) {
+          const g = p.grad[i];
+          m[i] = b1 * m[i] + (1 - b1) * g;
+          v[i] = b2 * v[i] + (1 - b2) * g * g;
+          const mh = m[i] / bc1, vh = v[i] / bc2;
+          p.data[i] -= this.lr * mh / (Math.sqrt(vh) + this.eps);
+        }
+      }
+    }
+    zeroGrad() { for (const p of this.params) p.grad.fill(0); }
+  }
+
+  /* ============================ RLVR trainer ============================== */
+  // A single training step. Algorithms:
+  //   'reinforce'         A = r
+  //   'reinforce_base'    A = r - runningBaseline
+  //   'ppo'               A = r - V(ctx), clipped surrogate, value loss
+  //   'grpo'              A = (r - mean_g)/(std_g+eps)  [group per problem]
+  //   'drgrpo'            A = r - mean_g                 [no std/len normalize]
+  // Shared knobs: klCoef (KL to reference), entCoef (entropy bonus), clipEps,
+  // groupSize G, batchProblems B, temp, shaped/robust/answerChannel options.
+  class Trainer {
+    constructor(cfg) {
+      cfg = cfg || {};
+      this.cfg = Object.assign({
+        algo: 'grpo', hidden: 24, seed: 1, lr: 0.02, groupSize: 8, batch: 4,
+        klCoef: 0.0, entCoef: 0.0, clipEps: 0.2, temp: 1.0, range: 9,
+        shaped: false, answerChannel: false, robustVerifier: false,
+        clipHigher: false, entFloor: 0, clipNorm: 5.0,
+        poolSize: 8, ppoEpochs: 4,
+      }, cfg);
+      const c = this.cfg;
+      this.policy = new Policy(c.hidden, c.seed, { answerChannel: c.answerChannel });
+      this.ansCandidates = null;
+      this.rng = makeRNG(c.seed * 7919 + 13);
+      // Fixed curriculum of verifiable problems (the policy learns to solve THESE;
+      // like R1-Zero training on a task distribution). Larger pool = harder.
+      const prng = makeRNG(c.seed * 104729 + 71);
+      this.pool = [];
+      for (let i = 0; i < c.poolSize; i++) this.pool.push(makeProblem(prng, { range: c.range }));
+      const params = (c.algo === 'ppo') ? this.policy.allParams() : this.policy.params;
+      this.opt = new Adam(params, c.lr);
+      this.ref = this.policy.params.map(p => Float64Array.from(p.data)); // reference snapshot
+      this.baseline = 0; this.step = 0;
+      this.metrics = { step: 0, reward: 0, pass1: 0, passK: 0, entropy: 0, kl: 0,
+        gradVar: 0, trueAcc: 0, hackRate: 0, mulRate: 0 };
+      this.log = []; // history of metric snapshots
+    }
+    setReference() { this.ref = this.policy.params.map(p => Float64Array.from(p.data)); }
+    // Greedy capability over the whole curriculum: fraction of pool problems the
+    // policy solves when acting deterministically (argmax). Clean 0→1 staircase.
+    greedyEval() {
+      const c = this.cfg; let solved = 0; const perProblem = [];
+      for (const prob of this.pool) {
+        const ropt = { answerChannel: c.answerChannel, robustVerifier: c.robustVerifier };
+        if (c.answerChannel) ropt.ansCandidates = this._ansCands(prob);
+        const g = greedyRollout(this.policy, prob, ropt);
+        if (g.computedCorrect) solved++;
+        perProblem.push({ prob, dec: g.dec, ok: g.computedCorrect });
+      }
+      this.metrics.eval = solved / this.pool.length;
+      this.lastEval = perProblem;
+      return this.metrics.eval;
+    }
+    _ansCands(prob) {
+      // candidate declared answers for the answer channel: include the target
+      // plus distractors, deterministic per problem.
+      const t = prob.target; const cands = [t];
+      const rng = makeRNG(1000 + t + prob.nums[0] * 31 + prob.nums[1] * 17 + prob.nums[2]);
+      while (cands.length < this.policy.nAnsCand) { const v = 1 + rng.int(40); if (!cands.includes(v)) cands.push(v); }
+      // shuffle
+      for (let i = cands.length - 1; i > 0; i--) { const j = rng.int(i + 1); const tmp = cands[i]; cands[i] = cands[j]; cands[j] = tmp; }
+      return cands;
+    }
+
+    trainStep() {
+      const c = this.cfg, policy = this.policy;
+      // ---- Phase A: collect the batch (sample groups under the CURRENT policy) ----
+      const batch = []; // {prob, rolls, mean, std, ansCandidates}
+      let sumReward = 0, sumPass1 = 0, sumMul = 0, sumTrue = 0, sumHack = 0, passKcount = 0, nRoll = 0;
+      for (let b = 0; b < c.batch; b++) {
+        const prob = this.pool[this.rng.int(this.pool.length)];
+        const ropt = { temp: c.temp, shaped: c.shaped, answerChannel: c.answerChannel,
+          robustVerifier: c.robustVerifier };
+        if (c.answerChannel) { ropt.ansCandidates = this._ansCands(prob); }
+        const G = c.groupSize, rolls = [];
+        for (let g = 0; g < G; g++) rolls.push(rollout(policy, prob, this.rng, ropt));
+        const rewards = rolls.map(r => r.reward);
+        const mean = rewards.reduce((a, x) => a + x, 0) / G;
+        const std = Math.sqrt(rewards.reduce((a, x) => a + (x - mean) * (x - mean), 0) / G);
+        if (rolls.some(r => r.computedCorrect)) passKcount++;
+        for (const r of rolls) {
+          nRoll++; sumReward += r.reward; sumPass1 += r.computedCorrect ? 1 : 0;
+          sumTrue += r.computedCorrect ? 1 : 0; sumHack += r.hacked ? 1 : 0; sumMul += r.dec.usesMul ? 1 : 0;
+        }
+        batch.push({ prob, rolls, mean, std, ropt });
+        this.baseline = 0.95 * this.baseline + 0.05 * mean;
+      }
+      // ---- advantages (fixed for the step; recomputed baseline for ppo per epoch) ----
+      const advOf = (r, grp) => {
+        if (c.algo === 'reinforce') return r.reward;
+        if (c.algo === 'reinforce_base') return r.reward - this.baseline;
+        if (c.algo === 'ppo') return r.reward - policy.valueForward(r.ctx).data[0];
+        if (c.algo === 'grpo') return (r.reward - grp.mean) / (grp.std + 1e-4);
+        return r.reward - grp.mean; // drgrpo
+      };
+      const epochs = (c.algo === 'ppo') ? c.ppoEpochs : 1;
+      let lastGradNorm = 0;
+      const groups = [];
+      for (let e = 0; e < epochs; e++) {
+        this.opt.zeroGrad();
+        let totLoss = null; let sumEnt = 0;
+        for (const grp of batch) {
+          for (const r of grp.rolls) {
+            const A = advOf(r, grp);
+            const rc = recompute(policy, grp.prob, r.acts, grp.ropt);
+            sumEnt += rc.entropy.data[0] / policy.nstep;
+            let sampleLoss;
+            if (c.algo === 'ppo') {
+              const logpOld = r.stepLogps.reduce((s, x) => s + x.data[0], 0);
+              const ratio = expT(addConst(rc.logp, -logpOld));
+              const epLo = 1 - c.clipEps, epHi = 1 + (c.clipHigher ? c.clipEps + 0.08 : c.clipEps);
+              const surr1 = scale(ratio, A);
+              const surr2 = scale(clamp(ratio, epLo, epHi), A);
+              sampleLoss = scale(minEW(surr1, surr2), -1);
+            } else {
+              sampleLoss = scale(rc.logp, -A);
+            }
+            let eff = sampleLoss;
+            if (c.entCoef) eff = sub(eff, scale(rc.entropy, c.entCoef / policy.nstep));
+            if (c.klCoef) {
+              const logpRef = refLogp(policy, this.ref, grp.prob, r.acts);
+              const lr = addConst(scale(rc.logp, -1), logpRef); // logpRef - cur
+              const k3 = addConst(sub(expT(lr), lr), -1);
+              eff = add(eff, scale(k3, c.klCoef));
+            }
+            totLoss = totLoss ? add(totLoss, eff) : eff;
+            if (e === epochs - 1) groups.push({ prob: grp.prob, roll: r, A });
+          }
+          if (c.algo === 'ppo') {
+            for (const r of grp.rolls) {
+              const v = policy.valueForward(r.ctx);
+              const tgt = T.from(1, 1, [r.reward]);
+              totLoss = add(totLoss, scale(mul(sub(v, tgt), sub(v, tgt)), 0.25));
+            }
+          }
+        }
+        const loss = scale(totLoss, 1 / nRoll);
+        zeroGradGraph(loss); backward(loss);
+        let gn = 0; for (const p of policy.params) for (let i = 0; i < p.grad.length; i++) gn += p.grad[i] * p.grad[i];
+        lastGradNorm = Math.sqrt(gn);
+        this.opt.step(c.clipNorm);
+      }
+      // ---- KL-to-reference metric (always measured, current policy vs ref) ----
+      let sumKL = 0, klN = 0;
+      for (const grp of batch) for (const r of grp.rolls) {
+        const logpRef = refLogp(policy, this.ref, grp.prob, r.acts);
+        const rc = recompute(policy, grp.prob, r.acts, grp.ropt);
+        const d = logpRef - rc.logp.data[0]; // logpRef - cur
+        sumKL += Math.exp(d) - d - 1; klN++; // k3, unbiased & non-negative
+      }
+      // entropy metric from last epoch
+      let sumEntM = 0; for (const grp of batch) for (const r of grp.rolls) {
+        const rc = recompute(policy, grp.prob, r.acts, grp.ropt); sumEntM += rc.entropy.data[0] / policy.nstep;
+      }
+      this.metrics.gradNorm = lastGradNorm;
+      const sumEnt = sumEntM;
+      this.step++;
+      const m = this.metrics;
+      m.step = this.step;
+      m.reward = sumReward / nRoll;
+      m.pass1 = sumPass1 / nRoll;
+      m.passK = passKcount / c.batch;
+      m.entropy = sumEnt / nRoll;
+      m.kl = klN ? sumKL / klN : 0;
+      m.trueAcc = sumTrue / nRoll;
+      m.hackRate = sumHack / nRoll;
+      m.mulRate = sumMul / nRoll;
+      this.greedyEval(); // clean capability curve over the curriculum
+      this.log.push({ step: this.step, reward: m.reward, pass1: m.pass1, passK: m.passK,
+        entropy: m.entropy, kl: m.kl, trueAcc: m.trueAcc, hackRate: m.hackRate, mulRate: m.mulRate, eval: m.eval });
+      this.lastGroups = groups;
+      return m;
+    }
+  }
+
+  /* ===================== Gradient-variance measurement ==================== */
+  // For module 02: estimate the variance of the per-sample policy-gradient
+  // (its L2 norm) under a given advantage estimator, on a fixed batch.
+  // Pre-train a shared policy to a partially-solved state (so groups have mixed
+  // rewards), then measure the per-sample policy-gradient norm under each
+  // estimator on the SAME sampled group. Uses a large baseline for the constant
+  // offset so REINFORCE's constant-reward bias shows up as excess variance.
+  function gradientVariance(algo, cfg, nSamples) {
+    const c = Object.assign({ hidden: 24, seed: 3, groupSize: 16, range: 6, poolSize: 4 }, cfg, { algo: 'grpo' });
+    // train a policy to ~mixed success with grpo
+    const tr = new Trainer({ algo: 'grpo', hidden: c.hidden, seed: c.seed, lr: 0.03,
+      groupSize: 10, batch: 4, range: c.range, poolSize: c.poolSize });
+    for (let i = 0; i < 60; i++) tr.trainStep();
+    const policy = tr.policy;
+    const rng = makeRNG(99 + c.seed);
+    // find a pool problem where a big group has mixed rewards
+    let prob = tr.pool[0], rolls = [];
+    for (let attempt = 0; attempt < 40; attempt++) {
+      prob = tr.pool[attempt % tr.pool.length];
+      rolls = []; for (let g = 0; g < c.groupSize; g++) rolls.push(rollout(policy, prob, rng, {}));
+      const rr = rolls.map(r => r.reward); const mn = rr.reduce((a, x) => a + x, 0) / rr.length;
+      if (mn > 0.1 && mn < 0.9) break;
+    }
+    const rewards = rolls.map(r => r.reward);
+    const mean = rewards.reduce((a, x) => a + x, 0) / rolls.length;
+    const std = Math.sqrt(rewards.reduce((a, x) => a + (x - mean) * (x - mean), 0) / rolls.length) || 1e-4;
+    const norms = [];
+    const N = Math.min(nSamples, rolls.length);
+    for (let s = 0; s < N; s++) {
+      const r = rolls[s];
+      let A;
+      if (algo === 'reinforce') A = r.reward;                       // raw return (biased offset)
+      else if (algo === 'reinforce_base') A = r.reward - mean;      // subtract baseline
+      else if (algo === 'grpo') A = (r.reward - mean) / (std + 1e-4);
+      else A = r.reward - mean;                                     // drgrpo
+      for (const p of policy.params) p.grad.fill(0);
+      const rc = recompute(policy, prob, r.acts, {});
+      const loss = scale(rc.logp, -A);
+      zeroGradGraph(loss); backward(loss);
+      let gn = 0; for (const p of policy.params) for (let i = 0; i < p.grad.length; i++) gn += p.grad[i] * p.grad[i];
+      norms.push(Math.sqrt(gn));
+    }
+    const nm = norms.reduce((a, x) => a + x, 0) / norms.length;
+    const nv = norms.reduce((a, x) => a + (x - nm) * (x - nm), 0) / norms.length;
+    return { meanNorm: nm, varNorm: nv, norms, mean };
+  }
+
+  // The CORRECT control-variate demonstration: variance of the gradient
+  // ESTIMATE for a single fixed parameter coordinate, across M independently
+  // resampled groups. A baseline is a control variate: it leaves the estimate
+  // unbiased (same mean) while shrinking its variance. Returns per-algo stats.
+  function estimatorVariance(cfg) {
+    const c = Object.assign({ hidden: 24, seed: 3, groupSize: 12, range: 6, poolSize: 8, M: 40 }, cfg);
+    const tr = new Trainer({ algo: 'grpo', hidden: c.hidden, seed: c.seed, lr: 0.03,
+      groupSize: 10, batch: 4, range: c.range, poolSize: c.poolSize });
+    for (let i = 0; i < 25; i++) tr.trainStep(); // partial training keeps residual stochasticity
+    const policy = tr.policy;
+    // pick the problem with the MOST reward variance (solve rate nearest 0.5),
+    // so a group has both successes and failures (nonzero centered advantages).
+    const rng = makeRNG(2024 + c.seed);
+    let prob = tr.pool[0], bestV = -1;
+    for (const pp of tr.pool) {
+      let s = 0, n = 30; for (let g = 0; g < n; g++) s += rollout(policy, pp, rng, {}).reward;
+      const sr = s / n, v = sr * (1 - sr);
+      if (v > bestV) { bestV = v; prob = pp; }
+    }
+    // global baseline constant = average solve rate across the pool
+    let globalBase = 0, gb = 0;
+    for (const pp of tr.pool) { for (let g = 0; g < 12; g++) { globalBase += rollout(policy, pp, rng, {}).reward; gb++; } }
+    globalBase /= gb;
+    // choose a LIVE coordinate: the W1 weight with the largest |gradient| under a
+    // reference score-function backward on a big group (so it is not a dead unit).
+    const refG = 64; const refRolls = [];
+    for (let g = 0; g < refG; g++) refRolls.push(rollout(policy, prob, rng, {}));
+    const refMean = refRolls.reduce((a, r) => a + r.reward, 0) / refG;
+
+    const P = policy.params, D = P.reduce((a, p) => a + p.data.length, 0);
+    // full gradient estimate vector for one group under an advantage rule
+    function groupGrad(rolls, advFn) {
+      const g = new Float64Array(D);
+      for (const r of rolls) {
+        for (const p of P) p.grad.fill(0);
+        const rc = recompute(policy, prob, r.acts, {});
+        const loss = scale(rc.logp, -advFn(r, rolls));
+        zeroGradGraph(loss); backward(loss);
+        let off = 0; for (const p of P) { for (let i = 0; i < p.grad.length; i++) g[off + i] += p.grad[i]; off += p.grad.length; }
+      }
+      for (let i = 0; i < D; i++) g[i] /= rolls.length;
+      return g;
+    }
+    const grpMean = (rolls) => rolls.reduce((a, r) => a + r.reward, 0) / rolls.length;
+    const grpStd = (rolls, m) => Math.sqrt(rolls.reduce((a, r) => a + (r.reward - m) * (r.reward - m), 0) / rolls.length) || 1e-4;
+    const advFns = {
+      reinforce: (r) => r.reward,
+      reinforce_base: (r) => r.reward - globalBase,
+      drgrpo: (r, rolls) => r.reward - grpMean(rolls),
+      grpo: (r, rolls) => { const m = grpMean(rolls); return (r.reward - m) / (grpStd(rolls, m) + 1e-4); },
+    };
+    const out = {};
+    const groupSeed = 777 + c.seed;
+    for (const algo of Object.keys(advFns)) {
+      const grng = makeRNG(groupSeed); // SAME groups across all estimators
+      // Welford over the D-dim estimate vectors -> total variance = trace of covariance
+      const meanV = new Float64Array(D), m2 = new Float64Array(D);
+      for (let m = 0; m < c.M; m++) {
+        const rolls = []; for (let g = 0; g < c.groupSize; g++) rolls.push(rollout(policy, prob, grng, {}));
+        const g = groupGrad(rolls, advFns[algo]);
+        const n = m + 1;
+        for (let i = 0; i < D; i++) { const d = g[i] - meanV[i]; meanV[i] += d / n; m2[i] += d * (g[i] - meanV[i]); }
+      }
+      let totVar = 0, meanNorm = 0; for (let i = 0; i < D; i++) { totVar += m2[i] / c.M; meanNorm += meanV[i] * meanV[i]; }
+      out[algo] = { variance: totVar, meanNorm: Math.sqrt(meanNorm) };
+    }
+    out._solveRate = refMean;
+    return out;
+  }
+
+  /* ===================== Gradient check (module 06) ======================= */
+  // Finite-difference check of the GRPO loss gradient wrt a chosen parameter.
+  function gradCheck(seed) {
+    // pre-train briefly so the sampled group has mixed rewards (nonzero advantages)
+    const tr = new Trainer({ algo: 'grpo', hidden: 12, seed: seed || 5, lr: 0.03,
+      groupSize: 10, batch: 4, range: 6, poolSize: 4 });
+    for (let i = 0; i < 40; i++) tr.trainStep();
+    const policy = tr.policy;
+    const rng = makeRNG(123 + (seed || 5));
+    const G = 8;
+    let prob = tr.pool[0], rolls = [], mean = 0, std = 1e-4;
+    for (let attempt = 0; attempt < 60; attempt++) {
+      prob = tr.pool[attempt % tr.pool.length];
+      rolls = []; for (let g = 0; g < G; g++) rolls.push(rollout(policy, prob, rng, {}));
+      const rw = rolls.map(r => r.reward);
+      mean = rw.reduce((a, x) => a + x, 0) / G;
+      std = Math.sqrt(rw.reduce((a, x) => a + (x - mean) * (x - mean), 0) / G);
+      if (std > 1e-6) break; // mixed group found
+    }
+    const rewards = rolls.map(r => r.reward);
+    const advs = rewards.map(r => (r - mean) / (std + 1e-4));
+    // analytic
+    const lossFn = () => {
+      let tot = null;
+      for (let g = 0; g < G; g++) {
+        const rc = recompute(policy, prob, rolls[g].acts, {});
+        const l = scale(rc.logp, -advs[g]);
+        tot = tot ? add(tot, l) : l;
+      }
+      return scale(tot, 1 / G);
+    };
+    for (const p of policy.params) p.grad.fill(0);
+    const L = lossFn(); zeroGradGraph(L); backward(L);
+    // pick a few params of W1 to check
+    const P = policy.W1; const eps = 1e-5; let maxRel = 0; const checks = [];
+    const idxs = [0, 5, 11, 23, 37];
+    for (const idx of idxs) {
+      const orig = P.data[idx];
+      P.data[idx] = orig + eps; const lp = lossFn().data[0];
+      P.data[idx] = orig - eps; const lm = lossFn().data[0];
+      P.data[idx] = orig;
+      const num = (lp - lm) / (2 * eps);
+      const ana = P.grad[idx];
+      const rel = Math.abs(num - ana) / (Math.max(Math.abs(num), Math.abs(ana)) + 1e-9);
+      maxRel = Math.max(maxRel, rel);
+      checks.push({ idx, numeric: num, analytic: ana, rel });
+    }
+    return { maxRel, checks, prob, rewards, advs };
+  }
+
+  const API = {
+    makeRNG, T, matmul, addBias, add, sub, mul, scale, addConst, tanh, relu, expT,
+    logSoftmaxRows, gatherRows, sumAll, meanAll, clamp, minEW, backward, zeroGradGraph,
+    makeProblem, decode, PERMS, OPS, applyOp, ctxVec,
+    Policy, rollout, greedyRollout, recompute, refLogp, seqLogp, computeReward,
+    Adam, Trainer, gradientVariance, estimatorVariance, gradCheck, NSTEP_BASE, NA,
+  };
+  if (typeof module !== 'undefined' && module.exports) module.exports = API;
+  root.RLZ = API;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+<script>
+/* ============================================================================
+   RLZeroLab — UI layer. Depends on the global RLZ (engine.js). All rendering is
+   hand-rolled Canvas 2D; no chart libraries. Theme-aware via CSS variables read
+   at draw time.
+   ========================================================================== */
+(function () {
+  'use strict';
+  const RLZ = window.RLZ;
+  const $ = (s, r) => (r || document).querySelector(s);
+  const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
+  const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+
+  function cssVar(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
+  function palette() {
+    return {
+      bg: cssVar('--panel'), grid: cssVar('--grid'), axis: cssVar('--muted'),
+      text: cssVar('--fg'), sub: cssVar('--muted'),
+      c: [cssVar('--c1'), cssVar('--c2'), cssVar('--c3'), cssVar('--c4'), cssVar('--c5'), cssVar('--c6')],
+    };
+  }
+
+  /* ------------------------------- LineChart ------------------------------ */
+  class Chart {
+    constructor(canvas, opt) {
+      this.cv = canvas; this.ctx = canvas.getContext('2d');
+      this.opt = Object.assign({ yMin: 0, yMax: 1, xLabel: 'step', yLabel: '', pad: 42, ySteps: 4, smooth: true, legend: true }, opt || {});
+      this.series = {}; // name -> {data:[{x,y}], color, dash}
+      this.order = [];
+      this._resize();
+      window.addEventListener('resize', () => { this._resize(); this.draw(); });
+    }
+    _resize() {
+      const r = this.cv.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      this.W = Math.max(200, r.width); this.H = Math.max(120, r.height);
+      this.cv.width = this.W * dpr; this.cv.height = this.H * dpr;
+      this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    addSeries(name, colorIdx, dash) { this.series[name] = { data: [], colorIdx, dash: dash || null }; this.order.push(name); return this; }
+    push(name, x, y) { const s = this.series[name]; if (s) s.data.push({ x, y }); }
+    reset() { for (const k in this.series) this.series[k].data = []; }
+    setY(min, max) { this.opt.yMin = min; this.opt.yMax = max; }
+    draw() {
+      // re-measure if the canvas was sized while hidden (0-width) or has resized
+      const rc = this.cv.getBoundingClientRect();
+      if (rc.width && Math.abs(rc.width - this.W) > 0.5) this._resize();
+      const ctx = this.ctx, W = this.W, H = this.H, pad = this.opt.pad, p = palette();
+      ctx.clearRect(0, 0, W, H);
+      const x0 = pad, x1 = W - 10, y0 = 10, y1 = H - 26;
+      // bounds
+      let xmax = 1; for (const k of this.order) { const d = this.series[k].data; if (d.length) xmax = Math.max(xmax, d[d.length - 1].x); }
+      const ymin = this.opt.yMin, ymax = this.opt.yMax;
+      const sx = (x) => x0 + (x1 - x0) * (x / Math.max(1, xmax));
+      const sy = (y) => y1 - (y1 - y0) * ((y - ymin) / (ymax - ymin || 1));
+      // grid + y ticks
+      ctx.strokeStyle = p.grid; ctx.fillStyle = p.sub; ctx.lineWidth = 1;
+      ctx.font = '10px ui-monospace, monospace'; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+      for (let i = 0; i <= this.opt.ySteps; i++) {
+        const yv = ymin + (ymax - ymin) * i / this.opt.ySteps; const yy = sy(yv);
+        ctx.beginPath(); ctx.moveTo(x0, yy); ctx.lineTo(x1, yy); ctx.stroke();
+        ctx.fillText(fmtTick(yv), x0 - 6, yy);
+      }
+      // x label
+      ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+      ctx.fillText(this.opt.xLabel + ' → ' + Math.round(xmax), (x0 + x1) / 2, H - 4);
+      // series
+      for (const k of this.order) {
+        const s = this.series[k], d = s.data; if (d.length < 1) continue;
+        ctx.strokeStyle = p.c[s.colorIdx % p.c.length]; ctx.lineWidth = 1.8;
+        if (s.dash) ctx.setLineDash(s.dash); else ctx.setLineDash([]);
+        ctx.beginPath();
+        for (let i = 0; i < d.length; i++) { const X = sx(d[i].x), Y = sy(clamp(d[i].y, ymin, ymax)); if (i === 0) ctx.moveTo(X, Y); else ctx.lineTo(X, Y); }
+        ctx.stroke(); ctx.setLineDash([]);
+      }
+      // legend
+      if (this.opt.legend) {
+        ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.font = '10px ui-monospace, monospace';
+        let lx = x0 + 6, ly = y0 + 2;
+        for (const k of this.order) {
+          const s = this.series[k]; const label = k;
+          const w = ctx.measureText(label).width + 20;
+          ctx.fillStyle = p.c[s.colorIdx % p.c.length]; ctx.fillRect(lx, ly + 3, 10, 3);
+          ctx.fillStyle = p.sub; ctx.fillText(label, lx + 14, ly);
+          lx += w + 8; if (lx > x1 - 60) { lx = x0 + 6; ly += 14; }
+        }
+      }
+    }
+  }
+  function fmtTick(v) { if (Math.abs(v) >= 100) return v.toFixed(0); if (Math.abs(v) >= 1) return v.toFixed(1); return v.toFixed(2); }
+
+  /* --------------------------- Bar chart (variance) ----------------------- */
+  function drawBars(canvas, items, opt) {
+    opt = opt || {}; const ctx = canvas.getContext('2d');
+    const r = canvas.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+    const W = r.width, H = r.height; canvas.width = W * dpr; canvas.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const p = palette(); ctx.clearRect(0, 0, W, H);
+    const pad = 34, x0 = pad, x1 = W - 12, y0 = 14, y1 = H - 34;
+    const maxV = Math.max(...items.map(i => i.value), 1e-9);
+    const n = items.length, gap = 14, bw = (x1 - x0 - gap * (n + 1)) / n;
+    ctx.font = '10px ui-monospace, monospace';
+    for (let i = 0; i < n; i++) {
+      const it = items[i]; const h = (y1 - y0) * (it.value / maxV);
+      const bx = x0 + gap + i * (bw + gap), by = y1 - h;
+      ctx.fillStyle = p.c[it.colorIdx % p.c.length]; ctx.globalAlpha = 0.85; ctx.fillRect(bx, by, bw, h); ctx.globalAlpha = 1;
+      ctx.fillStyle = p.text; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+      ctx.fillText(it.valueLabel != null ? it.valueLabel : it.value.toExponential(1), bx + bw / 2, by - 3);
+      ctx.fillStyle = p.sub; ctx.textBaseline = 'top';
+      wrapLabel(ctx, it.label, bx + bw / 2, y1 + 4, bw + gap);
+    }
+  }
+  function wrapLabel(ctx, text, cx, y, maxw) {
+    const words = text.split(' '); let line = ''; let yy = y;
+    for (const w of words) { const t = line ? line + ' ' + w : w; if (ctx.measureText(t).width > maxw && line) { ctx.fillText(line, cx, yy); line = w; yy += 11; } else line = t; }
+    ctx.fillText(line, cx, yy);
+  }
+
+  /* --------------------------- run-loop helper ---------------------------- */
+  // Steps a trainer up to maxSteps, N steps per animation frame, calling onTick.
+  function makeRunner(build, onTick, opt) {
+    opt = opt || {}; let raf = null, trainer = null, running = false;
+    const perFrame = opt.perFrame || 2, maxSteps = opt.maxSteps || 600;
+    function frame() {
+      if (!running) return;
+      for (let i = 0; i < perFrame && trainer.step < maxSteps; i++) trainer.trainStep();
+      onTick(trainer);
+      if (trainer.step >= maxSteps) { running = false; if (opt.onDone) opt.onDone(trainer); return; }
+      raf = requestAnimationFrame(frame);
+    }
+    return {
+      start() { if (running) return; if (!trainer) trainer = build(); running = true; frame(); },
+      pause() { running = false; if (raf) cancelAnimationFrame(raf); },
+      reset() { running = false; if (raf) cancelAnimationFrame(raf); trainer = null; },
+      get trainer() { return trainer; }, get running() { return running; },
+      rebuild() { running = false; if (raf) cancelAnimationFrame(raf); trainer = build(); onTick(trainer); },
+    };
+  }
+
+  function stat(el, label, val) { el.innerHTML = '<span class="k">' + label + '</span><span class="v">' + val + '</span>'; }
+  function pct(x) { return (100 * x).toFixed(1) + '%'; }
+
+  /* ======================================================================== */
+  /* MODULE 01 — The Aha Moment                                               */
+  /* ======================================================================== */
+  function mod01() {
+    const chart = new Chart($('#c1-chart'), { yMin: 0, yMax: 1, yLabel: 'rate' });
+    chart.addSeries('mastery (greedy)', 0).addSeries('pass@1', 1).addSeries('pass@K', 2).addSeries('entropy', 4, [4, 3]);
+    const entMax = Math.log(3); // normalize entropy display
+    const readout = $('#c1-readout');
+    const rolls = $('#c1-rolls');
+    function cfg() {
+      return {
+        algo: 'grpo', hidden: 24, seed: +$('#c1-seed').value | 0,
+        lr: +$('#c1-lr').value, groupSize: +$('#c1-G').value, batch: 6,
+        klCoef: +$('#c1-kl').value, entCoef: 0.008, range: 6,
+        poolSize: +$('#c1-pool').value, shaped: $('#c1-shaped').checked,
+        clipEps: 0.2, temp: 1.2,
+      };
+    }
+    function tick(tr) {
+      const m = tr.metrics;
+      chart.push('mastery (greedy)', m.step, m.eval); chart.push('pass@1', m.step, m.pass1);
+      chart.push('pass@K', m.step, m.passK); chart.push('entropy', m.step, m.entropy / entMax);
+      chart.draw();
+      readout.innerHTML =
+        cell('step', m.step) + cell('mastery', pct(m.eval)) + cell('pass@1', pct(m.pass1)) +
+        cell('pass@K', pct(m.passK)) + cell('KL→ref', m.kl.toFixed(2)) + cell('entropy', m.entropy.toFixed(3));
+      // curriculum mastery strip (greedy) + one sampled group showing advantages
+      let html = '';
+      if (tr.lastEval) {
+        html += '<div class="rolls-head">Curriculum (greedy decode): <span class="dim">' + tr.lastEval.filter(p => p.ok).length + '/' + tr.lastEval.length + ' mastered</span></div>';
+        for (const p of tr.lastEval) {
+          html += '<div class="roll ' + (p.ok ? 'ok' : 'no') + '"><span class="expr">{' + p.prob.nums.join(',') + '} → ' + p.prob.target + '&nbsp;&nbsp;<span class="dim">gives</span> ' + p.dec.str + ' = ' + p.dec.value + '</span>' +
+            '<span class="badge">' + (p.ok ? '✓ solved' : '✗') + '</span></div>';
+        }
+      }
+      if (tr.lastGroups && tr.lastGroups.length) {
+        const g0 = tr.lastGroups[0].prob;
+        const same = tr.lastGroups.filter(x => x.prob === g0).slice(0, 8);
+        const nOk = same.filter(x => x.roll.computedCorrect).length;
+        html += '<div class="rolls-head" style="margin-top:14px">One GRPO group — reach <b>' + g0.target + '</b> from {' + g0.nums.join(', ') + '}: <span class="dim">' + nOk + '/' + same.length + ' hit → advantages split ±</span></div>';
+        for (const s of same) {
+          const ok = s.roll.computedCorrect;
+          html += '<div class="roll ' + (ok ? 'ok' : 'no') + '"><span class="expr">' + s.roll.dec.str + ' = ' + s.roll.dec.value + '</span>' +
+            '<span class="badge">' + (ok ? '✓ r=1' : '✗ r=0') + '</span>' +
+            '<span class="adv">A=' + s.A.toFixed(2) + '</span></div>';
+        }
+      }
+      rolls.innerHTML = html;
+    }
+    const runner = makeRunner(() => new RLZ.Trainer(cfg()), tick, { perFrame: 1, maxSteps: 400 });
+    $('#c1-run').onclick = () => { if (runner.running) { runner.pause(); $('#c1-run').textContent = '▶ Train'; } else { runner.start(); $('#c1-run').textContent = '⏸ Pause'; } };
+    $('#c1-reset').onclick = () => { runner.reset(); chart.reset(); chart.draw(); readout.innerHTML = ''; rolls.innerHTML = ''; $('#c1-run').textContent = '▶ Train'; buildInfo(); };
+    $$('#mod01 input').forEach(i => i.oninput = () => { $$('#mod01 .rng-val').forEach(v => { const t = document.getElementById(v.dataset.for); if (t) v.textContent = t.value; }); });
+    function buildInfo() { const c = cfg(); $('#c1-cfginfo').textContent = `GRPO · group=${c.groupSize} · pool=${c.poolSize} problems · lr=${c.lr} · temp=1.2 · KL β=${c.klCoef}`; }
+    $$('#mod01 input').forEach(i => i.addEventListener('input', buildInfo));
+    buildInfo(); chart.draw();
+  }
+  function cell(k, v) { return '<div class="cell"><div class="ck">' + k + '</div><div class="cv">' + v + '</div></div>'; }
+
+  /* ======================================================================== */
+  /* MODULE 02 — Advantage Estimators                                         */
+  /* ======================================================================== */
+  function mod02() {
+    const chart = new Chart($('#c2-chart'), { yMin: 0, yMax: 1 });
+    const algos = [['reinforce', 'REINFORCE'], ['reinforce_base', '+baseline'], ['ppo', 'PPO'], ['grpo', 'GRPO'], ['drgrpo', 'Dr.GRPO']];
+    algos.forEach((a, i) => chart.addSeries(a[1], i));
+    const trainers = {};
+    let running = false, raf = null, maxSteps = 260;
+    function build() {
+      chart.reset();
+      const seed = +$('#c2-seed').value | 0, lr = +$('#c2-lr').value, G = +$('#c2-G').value;
+      algos.forEach(a => { trainers[a[0]] = new RLZ.Trainer({ algo: a[0], hidden: 24, seed, lr, groupSize: G, batch: 6, range: 6, poolSize: 6, clipEps: 0.2, ppoEpochs: 4 }); });
+    }
+    function frame() {
+      if (!running) return;
+      for (let k = 0; k < 2; k++) for (const a of algos) { const t = trainers[a[0]]; if (t.step < maxSteps) t.trainStep(); }
+      for (const a of algos) chart.push(a[1], trainers[a[0]].step, trainers[a[0]].metrics.pass1);
+      chart.draw();
+      $('#c2-readout').innerHTML = algos.map((a, i) => cell(a[1], pct(trainers[a[0]].metrics.pass1))).join('');
+      if (trainers.grpo.step >= maxSteps) { running = false; return; }
+      raf = requestAnimationFrame(frame);
+    }
+    $('#c2-run').onclick = () => { if (running) { running = false; if (raf) cancelAnimationFrame(raf); $('#c2-run').textContent = '▶ Race'; } else { if (!trainers.grpo || trainers.grpo.step >= maxSteps) build(); running = true; $('#c2-run').textContent = '⏸ Pause'; frame(); } };
+    $('#c2-reset').onclick = () => { running = false; if (raf) cancelAnimationFrame(raf); build(); chart.draw(); $('#c2-readout').innerHTML = ''; $('#c2-run').textContent = '▶ Race'; };
+    // variance experiment
+    $('#c2-var').onclick = () => {
+      $('#c2-var').disabled = true; $('#c2-var').textContent = 'measuring…';
+      setTimeout(() => {
+        const ev = RLZ.estimatorVariance({ seed: +$('#c2-seed').value | 0, M: 40, groupSize: +$('#c2-G').value });
+        const items = [
+          { label: 'REINFORCE (A=r)', value: ev.reinforce.variance, colorIdx: 0 },
+          { label: '+baseline (A=r−b̄)', value: ev.reinforce_base.variance, colorIdx: 1 },
+          { label: 'Dr.GRPO (A=r−μ_g)', value: ev.drgrpo.variance, colorIdx: 4 },
+          { label: 'GRPO (A=(r−μ_g)/σ_g)', value: ev.grpo.variance, colorIdx: 3 },
+        ];
+        drawBars($('#c2-varchart'), items);
+        const base = ev.reinforce.variance, red = 100 * (1 - ev.reinforce_base.variance / base);
+        $('#c2-varnote').innerHTML = 'Total variance (trace of the covariance) of the policy-gradient <b>estimate</b>, over 40 resampled groups at solve-rate ' + ev._solveRate.toFixed(2) + '. ' +
+          'A constant baseline is a <b>control variate</b>: it leaves the estimate unbiased (same expected direction) while shrinking its variance — here by <b>' + red.toFixed(0) + '%</b> vs raw REINFORCE. ' +
+          'Dr.GRPO centers by the <i>sampled</i> group mean (unbiased, critic-free) — usually lower variance, but the sample mean is itself noisy. ' +
+          'GRPO then divides by σ_g: that is <b>not</b> variance reduction — it rescales the step by problem difficulty, which is why its bar is <i>larger</i>. Its real wins are being critic-free and difficulty-normalized.';
+        $('#c2-var').disabled = false; $('#c2-var').textContent = '↻ Re-measure variance';
+      }, 30);
+    };
+    build(); chart.draw();
+  }
+
+  /* ======================================================================== */
+  /* MODULE 03 — The KL Leash                                                 */
+  /* ======================================================================== */
+  function mod03() {
+    const chart = new Chart($('#c3-chart'), { yMin: 0, yMax: 1 });
+    chart.addSeries('reward', 0).addSeries('KL→ref (÷5)', 2, [4, 3]);
+    const readout = $('#c3-readout');
+    function cfg() { return { algo: 'grpo', hidden: 24, seed: +$('#c3-seed').value | 0, lr: 0.04, groupSize: 12, batch: 6, range: 6, poolSize: 6, klCoef: +$('#c3-beta').value, clipEps: 0.2 }; }
+    function tick(tr) {
+      const m = tr.metrics;
+      chart.push('reward', m.step, m.reward); chart.push('KL→ref (÷5)', m.step, clamp(m.kl / 5, 0, 1));
+      chart.draw();
+      readout.innerHTML = cell('β (KL)', cfg().klCoef.toFixed(2)) + cell('reward', m.reward.toFixed(3)) + cell('KL→ref', m.kl.toFixed(3)) + cell('entropy', m.entropy.toFixed(3));
+    }
+    const runner = makeRunner(() => new RLZ.Trainer(cfg()), tick, { perFrame: 2, maxSteps: 320 });
+    $('#c3-run').onclick = () => { if (runner.running) { runner.pause(); $('#c3-run').textContent = '▶ Train'; } else { runner.start(); $('#c3-run').textContent = '⏸ Pause'; } };
+    $('#c3-reset').onclick = () => { runner.reset(); chart.reset(); chart.draw(); readout.innerHTML = ''; $('#c3-run').textContent = '▶ Train'; };
+    $('#c3-beta').oninput = () => { $('#c3-beta-val').textContent = (+$('#c3-beta').value).toFixed(2); };
+    // Pareto sweep
+    $('#c3-sweep').onclick = () => {
+      $('#c3-sweep').disabled = true; $('#c3-sweep').textContent = 'sweeping…';
+      setTimeout(() => {
+        const betas = [0, 0.02, 0.05, 0.1, 0.2, 0.4, 0.8];
+        const pts = [];
+        for (const b of betas) {
+          const t = new RLZ.Trainer({ algo: 'grpo', hidden: 24, seed: 5, lr: 0.04, groupSize: 12, batch: 6, range: 6, poolSize: 6, klCoef: b });
+          for (let i = 0; i < 150; i++) t.trainStep();
+          const r = t.log.slice(-15).reduce((a, x) => a + x.reward, 0) / 15;
+          const k = t.log.slice(-15).reduce((a, x) => a + Math.abs(x.kl), 0) / 15;
+          pts.push({ beta: b, reward: r, kl: k });
+        }
+        drawPareto($('#c3-pareto'), pts);
+        $('#c3-sweep').disabled = false; $('#c3-sweep').textContent = '↻ Re-sweep β';
+      }, 30);
+    };
+    // KL estimator illustration
+    renderKLEstimators();
+    chart.draw();
+  }
+  function drawPareto(canvas, pts) {
+    const ctx = canvas.getContext('2d'); const r = canvas.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+    const W = r.width, H = r.height; canvas.width = W * dpr; canvas.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const p = palette(); ctx.clearRect(0, 0, W, H);
+    const pad = 40, x0 = pad, x1 = W - 14, y0 = 14, y1 = H - 30;
+    const kmax = Math.max(...pts.map(p => p.kl), 0.1);
+    const sx = k => x0 + (x1 - x0) * (k / kmax), sy = rw => y1 - (y1 - y0) * rw;
+    ctx.strokeStyle = p.grid; ctx.fillStyle = p.sub; ctx.font = '10px ui-monospace, monospace';
+    for (let i = 0; i <= 4; i++) { const yy = y0 + (y1 - y0) * i / 4; ctx.beginPath(); ctx.moveTo(x0, yy); ctx.lineTo(x1, yy); ctx.stroke(); ctx.textAlign = 'right'; ctx.textBaseline = 'middle'; ctx.fillText((1 - i / 4).toFixed(2), x0 - 5, yy); }
+    ctx.textAlign = 'center'; ctx.textBaseline = 'bottom'; ctx.fillText('KL(π ‖ π_ref) →', (x0 + x1) / 2, H - 2);
+    ctx.strokeStyle = p.c[0]; ctx.lineWidth = 1.6; ctx.beginPath();
+    pts.forEach((pt, i) => { const X = sx(pt.kl), Y = sy(pt.reward); if (i === 0) ctx.moveTo(X, Y); else ctx.lineTo(X, Y); }); ctx.stroke();
+    pts.forEach(pt => { const X = sx(pt.kl), Y = sy(pt.reward); ctx.fillStyle = p.c[3]; ctx.beginPath(); ctx.arc(X, Y, 3.5, 0, 7); ctx.fill(); ctx.fillStyle = p.sub; ctx.textAlign = 'left'; ctx.textBaseline = 'bottom'; ctx.fillText('β=' + pt.beta, X + 5, Y - 3); });
+  }
+  function renderKLEstimators() {
+    // show the three Schulman estimators vs true KL as ratio varies
+    const el = $('#c3-klest'); if (!el) return;
+    let rows = '';
+    const ratios = [0.5, 0.8, 1.0, 1.25, 2.0];
+    for (const rt of ratios) {
+      const lr = Math.log(rt);
+      const k1 = -lr;                 // biased, can be negative
+      const k2 = 0.5 * lr * lr;       // low-variance, biased
+      const k3 = rt - 1 - lr;         // unbiased, always >= 0
+      rows += `<tr><td>${rt.toFixed(2)}</td><td>${k1.toFixed(3)}</td><td>${k2.toFixed(3)}</td><td class="hl">${k3.toFixed(3)}</td></tr>`;
+    }
+    el.innerHTML = '<table class="kltab"><thead><tr><th>π/π_ref</th><th>k1 = −log r</th><th>k2 = ½(log r)²</th><th>k3 = r−1−log r</th></tr></thead><tbody>' + rows + '</tbody></table>';
+  }
+
+  /* ======================================================================== */
+  /* MODULE 04 — Reward Hacking                                               */
+  /* ======================================================================== */
+  function mod04() {
+    const chart = new Chart($('#c4-chart'), { yMin: 0, yMax: 1 });
+    chart.addSeries('proxy reward', 0).addSeries('TRUE accuracy', 1).addSeries('hack rate', 5, [4, 3]);
+    const readout = $('#c4-readout');
+    function robust() { return $('#c4-robust').checked; }
+    function cfg() { return { algo: 'grpo', hidden: 24, seed: +$('#c4-seed').value | 0, lr: 0.04, groupSize: 12, batch: 6, range: 6, poolSize: 6, answerChannel: true, robustVerifier: robust(), clipEps: 0.2 }; }
+    function tick(tr) {
+      const m = tr.metrics;
+      chart.push('proxy reward', m.step, m.reward); chart.push('TRUE accuracy', m.step, m.trueAcc); chart.push('hack rate', m.step, m.hackRate);
+      chart.draw();
+      const gap = m.reward - m.trueAcc;
+      readout.innerHTML = cell('proxy reward', pct(m.reward)) + cell('TRUE acc', pct(m.trueAcc)) + cell('hack rate', pct(m.hackRate)) + cell('reward−true', gap.toFixed(3));
+      $('#c4-verdict').innerHTML = robust()
+        ? '<span class="ok-txt">Robust verifier: proxy reward tracks true accuracy — no free lunch.</span>'
+        : (gap > 0.12 ? '<span class="bad-txt">⚠ Reward hacking detected: proxy reward climbs while TRUE accuracy stalls. The policy learned to self-report the answer instead of computing it.</span>' : '<span class="dim">Watching… (train longer to see the gap open)</span>');
+    }
+    const runner = makeRunner(() => new RLZ.Trainer(cfg()), tick, { perFrame: 2, maxSteps: 360 });
+    $('#c4-run').onclick = () => { if (runner.running) { runner.pause(); $('#c4-run').textContent = '▶ Train'; } else { runner.start(); $('#c4-run').textContent = '⏸ Pause'; } };
+    $('#c4-reset').onclick = () => { runner.reset(); chart.reset(); chart.draw(); readout.innerHTML = ''; $('#c4-verdict').innerHTML = ''; $('#c4-run').textContent = '▶ Train'; };
+    $('#c4-robust').onchange = () => { runner.reset(); chart.reset(); chart.draw(); readout.innerHTML = ''; $('#c4-verdict').innerHTML = ''; $('#c4-run').textContent = '▶ Train'; };
+    chart.draw();
+  }
+
+  /* ======================================================================== */
+  /* MODULE 05 — Entropy Collapse                                             */
+  /* ======================================================================== */
+  function mod05() {
+    const chart = new Chart($('#c5-chart'), { yMin: 0, yMax: 1 });
+    chart.addSeries('pass@1', 0).addSeries('entropy (÷ln3)', 4, [4, 3]);
+    const readout = $('#c5-readout');
+    const entMax = Math.log(3);
+    function cfg() {
+      return {
+        algo: 'grpo', hidden: 24, seed: +$('#c5-seed').value | 0, lr: +$('#c5-lr').value,
+        groupSize: 12, batch: 6, range: 6, poolSize: 6,
+        entCoef: +$('#c5-ent').value, temp: +$('#c5-temp').value, clipHigher: $('#c5-cliphi').checked, clipEps: 0.2,
+      };
+    }
+    function tick(tr) {
+      const m = tr.metrics;
+      chart.push('pass@1', m.step, m.pass1); chart.push('entropy (÷ln3)', m.step, m.entropy / entMax);
+      chart.draw();
+      readout.innerHTML = cell('pass@1', pct(m.pass1)) + cell('entropy', m.entropy.toFixed(3)) + cell('ent coef', cfg().entCoef.toFixed(3)) + cell('temp', cfg().temp.toFixed(2));
+      const collapsed = m.entropy < 0.06 && m.pass1 < 0.6 && m.step > 60;
+      $('#c5-verdict').innerHTML = collapsed
+        ? '<span class="bad-txt">⚠ Entropy collapse: the policy went near-deterministic before solving the pool and can no longer explore its way out. Add an entropy bonus, raise temperature, or enable clip-higher.</span>'
+        : (m.entropy > 0.3 ? '<span class="ok-txt">Healthy exploration — entropy is being spent gradually as competence grows.</span>' : '<span class="dim">…</span>');
+    }
+    const runner = makeRunner(() => new RLZ.Trainer(cfg()), tick, { perFrame: 2, maxSteps: 340 });
+    $('#c5-run').onclick = () => { if (runner.running) { runner.pause(); $('#c5-run').textContent = '▶ Train'; } else { runner.start(); $('#c5-run').textContent = '⏸ Pause'; } };
+    $('#c5-reset').onclick = () => { runner.reset(); chart.reset(); chart.draw(); readout.innerHTML = ''; $('#c5-verdict').innerHTML = ''; $('#c5-run').textContent = '▶ Train'; };
+    ['#c5-ent', '#c5-temp', '#c5-lr'].forEach(id => { const e = $(id); e.oninput = () => { const v = document.getElementById(e.id + '-val'); if (v) v.textContent = (+e.value).toFixed(id === '#c5-ent' ? 3 : 2); }; });
+    chart.draw();
+  }
+
+  /* ======================================================================== */
+  /* MODULE 06 — GRPO, step by step (gradient-checked)                        */
+  /* ======================================================================== */
+  function mod06() {
+    function run() {
+      const seed = +$('#c6-seed').value | 0;
+      const gc = RLZ.gradCheck(seed);
+      // group table
+      let rows = '';
+      const rw = gc.rewards, adv = gc.advs;
+      for (let i = 0; i < rw.length; i++) {
+        rows += `<tr><td>#${i + 1}</td><td>${rw[i].toFixed(0)}</td><td class="${adv[i] >= 0 ? 'pos' : 'neg'}">${adv[i].toFixed(3)}</td></tr>`;
+      }
+      const mean = rw.reduce((a, x) => a + x, 0) / rw.length;
+      $('#c6-group').innerHTML =
+        `<div class="dim" style="margin-bottom:6px">Problem: reach <b>${gc.prob.target}</b> from {${gc.prob.nums.join(', ')}}. Sample a group of ${rw.length}, compute rewards, then <b>group-normalize</b>: Aᵢ = (rᵢ − μ)/(σ+ε), μ=${mean.toFixed(3)}.</div>` +
+        '<table class="gtab"><thead><tr><th>rollout</th><th>reward</th><th>advantage</th></tr></thead><tbody>' + rows + '</tbody></table>';
+      // gradient check table
+      let gr = '';
+      for (const c of gc.checks) {
+        gr += `<tr><td>W1[${c.idx}]</td><td>${c.analytic.toExponential(5)}</td><td>${c.numeric.toExponential(5)}</td><td class="${c.rel < 1e-4 ? 'pos' : 'neg'}">${c.rel.toExponential(2)}</td></tr>`;
+      }
+      $('#c6-grad').innerHTML =
+        '<table class="gtab"><thead><tr><th>param</th><th>autodiff ∂L/∂θ</th><th>finite-diff</th><th>rel. error</th></tr></thead><tbody>' + gr + '</tbody></table>';
+      $('#c6-verdict').innerHTML = gc.maxRel < 1e-4
+        ? `<span class="ok-txt">✓ Gradient verified — max relative error ${gc.maxRel.toExponential(2)} between hand-derived reverse-mode autodiff and central finite differences. The engine is real.</span>`
+        : `<span class="bad-txt">Gradient mismatch: ${gc.maxRel.toExponential(2)}</span>`;
+    }
+    $('#c6-run').onclick = run;
+    run();
+  }
+
+  /* ------------------------------- tabs ----------------------------------- */
+  function initTabs() {
+    const tabs = $$('.tab'), mods = $$('.module');
+    tabs.forEach(t => t.onclick = () => {
+      tabs.forEach(x => x.classList.remove('active')); t.classList.add('active');
+      mods.forEach(m => m.classList.toggle('active', m.id === t.dataset.mod));
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      // charts built while hidden had 0-size backing stores; re-measure & redraw
+      window.dispatchEvent(new Event('resize'));
+    });
+  }
+
+  function boot() {
+    initTabs();
+    mod01(); mod02(); mod03(); mod04(); mod05(); mod06();
+    // theme toggle
+    const tt = $('#theme-toggle');
+    if (tt) tt.onclick = () => {
+      const cur = document.documentElement.getAttribute('data-theme');
+      const next = cur === 'light' ? 'dark' : (cur === 'dark' ? 'light' : (matchMedia('(prefers-color-scheme: dark)').matches ? 'light' : 'dark'));
+      document.documentElement.setAttribute('data-theme', next);
+      try { localStorage.setItem('rlz-theme', next); } catch (e) {}
+      $$('canvas').forEach(c => { const ev = new Event('resize'); window.dispatchEvent(ev); });
+    };
+  }
+  try { const th = localStorage.getItem('rlz-theme'); if (th) document.documentElement.setAttribute('data-theme', th); } catch (e) {}
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
+})();
+
+</script>
+</body>
+</html>
