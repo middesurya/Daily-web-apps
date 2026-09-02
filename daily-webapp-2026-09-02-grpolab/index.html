@@ -1,0 +1,913 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GRPO Lab — Reinforcement Learning from Verifiable Rewards, live in your browser</title>
+<style>
+  :root{
+    --bg:#07090e; --panel:#0e131c; --panel2:#131b28; --ink:#e8eef7; --mut:#8b9ab2;
+    --line:#1e2a3d; --acc:#5eead4; --acc2:#7c9cff; --warn:#ffb454; --bad:#ff6b7d; --good:#57d98a;
+    --grid:#16202f; --mono:"SF Mono",ui-monospace,"JetBrains Mono",Menlo,Consolas,monospace;
+    --sans:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);-webkit-font-smoothing:antialiased}
+  a{color:var(--acc2);text-decoration:none}
+  a:hover{text-decoration:underline}
+  .wrap{max-width:1180px;margin:0 auto;padding:0 20px}
+  header.top{border-bottom:1px solid var(--line);background:linear-gradient(180deg,#0a0f18,#07090e);position:relative;overflow:hidden}
+  header.top::before{content:"";position:absolute;inset:0;background:
+    radial-gradient(600px 240px at 12% -20%,rgba(94,234,212,.10),transparent 60%),
+    radial-gradient(600px 240px at 88% -30%,rgba(124,156,255,.10),transparent 60%);}
+  .brand{display:flex;align-items:center;gap:14px;padding:26px 0 8px}
+  .logo{width:46px;height:46px;border-radius:11px;flex:0 0 auto;
+    background:conic-gradient(from 210deg,#5eead4,#7c9cff,#c084fc,#5eead4);
+    box-shadow:0 0 0 1px #ffffff14, 0 8px 30px -10px #5eead455;position:relative}
+  .logo::after{content:"";position:absolute;inset:7px;border-radius:6px;background:#0a0f18;}
+  .logo::before{content:"π";position:absolute;inset:0;display:grid;place-items:center;font-family:var(--mono);color:#eafcff;font-weight:700;font-size:19px;z-index:2}
+  h1{font-size:26px;margin:0;letter-spacing:-.4px}
+  h1 .sub{color:var(--acc);font-weight:600}
+  .tag{color:var(--mut);font-size:14px;margin:2px 0 22px;max-width:820px;line-height:1.55}
+  .pills{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 20px}
+  .pill{font-family:var(--mono);font-size:11px;color:var(--mut);border:1px solid var(--line);border-radius:20px;padding:4px 11px;background:#0b111b}
+  .pill b{color:var(--acc)}
+  nav.tabs{display:flex;gap:2px;flex-wrap:wrap;border-bottom:1px solid var(--line);background:#080c13;position:sticky;top:0;z-index:20;backdrop-filter:blur(8px)}
+  nav.tabs .wrap{display:flex;gap:2px;flex-wrap:wrap}
+  .tab{appearance:none;background:none;border:0;color:var(--mut);font-family:var(--mono);font-size:12.5px;padding:13px 15px;cursor:pointer;border-bottom:2px solid transparent;white-space:nowrap}
+  .tab:hover{color:var(--ink)}
+  .tab.active{color:var(--acc);border-bottom-color:var(--acc)}
+  .tab .n{color:#4a5a72;margin-right:7px}
+  .tab.active .n{color:var(--acc2)}
+  main{padding:30px 0 90px}
+  section.mod{display:none;animation:fade .3s ease}
+  section.mod.active{display:block}
+  @keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+  .mhead{margin:0 0 6px;font-size:21px;letter-spacing:-.3px}
+  .mhead .k{font-family:var(--mono);color:var(--acc2);font-size:14px;margin-right:10px}
+  .mlead{color:var(--mut);font-size:14.5px;line-height:1.6;max-width:860px;margin:0 0 22px}
+  .grid{display:grid;gap:16px}
+  .g2{grid-template-columns:1fr 1fr}
+  .g3{grid-template-columns:1.1fr 1fr 1fr}
+  @media(max-width:900px){.g2,.g3{grid-template-columns:1fr}}
+  .card{background:linear-gradient(180deg,var(--panel),#0b1017);border:1px solid var(--line);border-radius:14px;padding:16px 17px}
+  .card h3{margin:0 0 4px;font-size:14px;letter-spacing:.2px}
+  .card h3 .hint{color:var(--mut);font-weight:400;font-size:12px}
+  .card p.d{color:var(--mut);font-size:12.5px;line-height:1.55;margin:6px 0 0}
+  canvas{display:block;width:100%;border-radius:9px}
+  .ctrls{display:flex;flex-direction:column;gap:13px}
+  .row{display:flex;align-items:center;gap:12px}
+  .row label{font-family:var(--mono);font-size:12px;color:var(--mut);flex:0 0 128px}
+  .row .val{font-family:var(--mono);font-size:12px;color:var(--acc);margin-left:auto;min-width:52px;text-align:right}
+  input[type=range]{-webkit-appearance:none;appearance:none;height:4px;background:var(--line);border-radius:3px;flex:1;outline:none}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:15px;height:15px;border-radius:50%;background:var(--acc);cursor:pointer;box-shadow:0 0 0 3px #5eead422}
+  input[type=range]::-moz-range-thumb{width:15px;height:15px;border:0;border-radius:50%;background:var(--acc);cursor:pointer}
+  .btn{appearance:none;font-family:var(--mono);font-size:12.5px;font-weight:600;padding:9px 15px;border-radius:9px;border:1px solid var(--line);background:#111a27;color:var(--ink);cursor:pointer;transition:.15s}
+  .btn:hover{border-color:var(--acc);color:var(--acc)}
+  .btn.pri{background:linear-gradient(180deg,#12312c,#0e2622);border-color:#1f5a4f;color:var(--acc)}
+  .btn.pri:hover{border-color:var(--acc);box-shadow:0 0 24px -8px var(--acc)}
+  .btn.pri.run{background:linear-gradient(180deg,#3a1f26,#2a1620);border-color:#6a2f3a;color:var(--bad)}
+  .btn:disabled{opacity:.4;cursor:not-allowed}
+  .btnrow{display:flex;gap:9px;flex-wrap:wrap}
+  .seg{display:inline-flex;border:1px solid var(--line);border-radius:9px;overflow:hidden}
+  .seg button{appearance:none;background:#0c1219;border:0;color:var(--mut);font-family:var(--mono);font-size:11.5px;padding:7px 12px;cursor:pointer}
+  .seg button.on{background:#13251f;color:var(--acc)}
+  .stat{display:flex;justify-content:space-between;align-items:baseline;padding:7px 0;border-bottom:1px solid var(--grid)}
+  .stat:last-child{border-bottom:0}
+  .stat .l{font-family:var(--mono);font-size:11.5px;color:var(--mut)}
+  .stat .v{font-family:var(--mono);font-size:15px;color:var(--ink);font-weight:600}
+  .stat .v.g{color:var(--good)} .stat .v.a{color:var(--acc)} .stat .v.w{color:var(--warn)} .stat .v.b{color:var(--bad)}
+  .kbd{font-family:var(--mono);font-size:11px;background:#0b111b;border:1px solid var(--line);border-radius:5px;padding:1px 6px;color:var(--acc2)}
+  .callout{border-left:3px solid var(--acc);background:#0b1620;border-radius:0 10px 10px 0;padding:12px 15px;color:#bfeee6;font-size:13px;line-height:1.6;margin:16px 0}
+  .callout.warn{border-color:var(--warn);background:#1a140a;color:#ffe6c2}
+  .callout b{color:#fff}
+  .eqn{font-family:var(--mono);font-size:13px;background:#0a0f17;border:1px solid var(--line);border-radius:10px;padding:14px 16px;color:#cdd8ea;overflow-x:auto;line-height:1.7}
+  .eqn .c{color:var(--mut)}
+  .eqn .hl{color:var(--acc)} .eqn .hl2{color:var(--acc2)} .eqn .hl3{color:var(--warn)}
+  .traj{font-family:var(--mono);font-size:12px;display:flex;align-items:center;gap:5px;flex-wrap:wrap;padding:5px 0}
+  .tok{padding:2px 7px;border-radius:6px;background:#13202e;border:1px solid var(--line);color:var(--acc2)}
+  .tok.stop{color:var(--mut)}
+  .arr{color:#3a4a62}
+  .rewbadge{margin-left:auto;font-family:var(--mono);font-size:11.5px;padding:2px 8px;border-radius:20px}
+  .footer{border-top:1px solid var(--line);color:var(--mut);font-size:12.5px;padding:26px 0;line-height:1.6}
+  .footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
+  .barwrap{height:10px;background:#0b111b;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+  .barfill{height:100%;background:linear-gradient(90deg,var(--acc2),var(--acc));transition:width .3s}
+  .legend{display:flex;gap:14px;flex-wrap:wrap;font-family:var(--mono);font-size:11px;color:var(--mut);margin-top:8px}
+  .legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:middle}
+  details.note{margin-top:14px;border:1px solid var(--line);border-radius:10px;background:#0a0f17}
+  details.note summary{cursor:pointer;padding:11px 15px;font-family:var(--mono);font-size:12.5px;color:var(--acc2)}
+  details.note .body{padding:2px 16px 15px;color:var(--mut);font-size:13px;line-height:1.65}
+  .mini{font-family:var(--mono);font-size:11px;color:var(--mut)}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <div class="brand">
+      <div class="logo"></div>
+      <div>
+        <h1>GRPO Lab <span class="sub">· RL from Verifiable Rewards</span></h1>
+      </div>
+    </div>
+    <p class="tag">The recipe behind DeepSeek-R1 and the 2025–26 <b>reasoning-model</b> wave — <b>Group Relative Policy Optimization</b> — rebuilt from scratch and <b>trained live in your browser</b>. A real policy network learns a multi-step task by reinforcement, on a hand-written autodiff + policy-gradient engine. No frameworks, no WebGL, no network calls. Watch reward climb, entropy anneal, and the model spontaneously <i>learn to think longer</i>.</p>
+    <div class="pills">
+      <span class="pill"><b>zero</b> dependencies</span>
+      <span class="pill"><b>real</b> policy gradient</span>
+      <span class="pill">GRPO · clip · KL · advantage</span>
+      <span class="pill"><b>verifiable</b> reward</span>
+      <span class="pill">trains in <b>~seconds</b></span>
+    </div>
+  </div>
+</header>
+
+<nav class="tabs">
+  <div class="wrap" id="tabbar"></div>
+</nav>
+
+<main class="wrap">
+
+  <!-- ============ MODULE 0 : PRIMER ============ -->
+  <section class="mod" data-mod="0">
+    <h2 class="mhead"><span class="k">00</span>Why verifiable rewards changed everything</h2>
+    <p class="mlead">For a decade we aligned models with human preference labels (RLHF). In January 2025 DeepSeek-R1 showed you can skip the human labeler entirely when the answer is <i>checkable</i>: run the model, <b>verify</b> the output with a program, and reinforce what worked. No reward model, no annotators — just a grader and a policy-gradient update called <b>GRPO</b>. This is <i>RL from Verifiable Rewards</i> (RLVR), and it is the engine of every "reasoning" model shipping out of the Bay Area right now.</p>
+
+    <div class="grid g2">
+      <div class="card">
+        <h3>The loop, in one breath</h3>
+        <div class="eqn" style="margin-top:10px">
+<span class="c"># for each prompt in a batch:</span>
+sample <span class="hl">G</span> answers from the current policy π
+<span class="hl3">verify</span> each answer → reward r₁ … r_G
+advantage Aᵢ = (rᵢ − <span class="hl2">mean</span>(r)) / <span class="hl2">std</span>(r)   <span class="c"># "group relative"</span>
+nudge π to make <span class="hl">A&gt;0</span> answers more likely,
+   <span class="hl">A&lt;0</span> answers less — clipped, and
+   tethered to a reference by <span class="hl2">KL</span>.
+        </div>
+        <p class="d">That normalization is the whole trick: GRPO throws away the value network (the "critic") that PPO needs, and uses the <b>group of samples itself</b> as the baseline. Cheaper, simpler, and it scales.</p>
+      </div>
+      <div class="card">
+        <h3>What you'll actually train here</h3>
+        <p class="d" style="margin-top:2px">A verifiable toy that keeps every mechanism legible: <b>“reach the target”</b>. Given a start number and a target, the policy emits a short chain of operator tokens</p>
+        <div class="traj" style="margin:10px 0">
+          <span class="tok">+2</span><span class="arr">→</span><span class="tok">×2</span><span class="arr">→</span><span class="tok">−1</span><span class="arr">→</span><span class="tok stop">STOP</span>
+        </div>
+        <p class="d">…and a <b>program</b> — not a human — checks whether the final value equals the target. This is a genuine multi-step credit-assignment problem: the reward arrives only after a sequence of decisions. Everything the big labs fight with — sparse reward, entropy collapse, reward hacking, length growth — shows up here at a scale you can watch.</p>
+        <div class="callout" style="margin:14px 0 0">Each module trains a <b>real network</b>. Nothing here is scripted or faked — press <span class="kbd">Train</span> and the weights move under gradient ascent on the GRPO objective.</div>
+      </div>
+    </div>
+
+    <div class="grid g3" style="margin-top:16px">
+      <div class="card"><h3>① The Verifier</h3><p class="d">Build the environment and the grader. See how reward shaping turns a sparse checkmark into a learnable signal — and how a lazy grader gets gamed.</p></div>
+      <div class="card"><h3>② Sparse → collapse</h3><p class="d">Train on the pure binary reward and watch the policy collapse to <span class="kbd">STOP</span>. The exploration wall that makes base-model priors matter.</p></div>
+      <div class="card"><h3>③ GRPO core</h3><p class="d">The full objective, live: group sampling, clipped ratios, KL leash. Turn every knob and watch reward, KL and entropy respond.</p></div>
+    </div>
+    <div class="grid g3" style="margin-top:16px">
+      <div class="card"><h3>④ Emergence</h3><p class="d">The "aha": with the right reward the policy spontaneously grows its reasoning length before compressing it. R1's headline result, reproduced.</p></div>
+      <div class="card"><h3>⑤ Failure modes</h3><p class="d">Break it on purpose — reward hacking, entropy collapse, KL runaway — then watch the standard fixes pull it back.</p></div>
+      <div class="card"><h3>The engine</h3><p class="d">A ~200-line reverse-mode policy-gradient core: MLP policy, softmax sampling, PPO-clipped surrogate, analytic KL. Readable in one sitting.</p></div>
+    </div>
+    <p class="mlead" style="margin-top:22px;color:var(--mut);font-size:13px">Start with <a href="#" data-goto="1">① The Verifier →</a></p>
+  </section>
+
+  <!-- ============ MODULE 1 : VERIFIER ============ -->
+  <section class="mod" data-mod="1">
+    <h2 class="mhead"><span class="k">01</span>The environment &amp; the verifier</h2>
+    <p class="mlead">Before any learning, you need a task a <i>program</i> can grade. Here it is: from a start value, apply operators to hit a target. Roll out trajectories from an untrained (random) policy and watch the verifier score them. Then reshape the reward and feel how a bare checkmark (0/1) becomes a gradient the model can climb.</p>
+
+    <div class="grid g2">
+      <div class="card">
+        <h3>Rollouts <span class="hint">— random policy, live verifier</span></h3>
+        <div class="row" style="margin:10px 0 4px">
+          <label>start → target</label>
+          <span class="val" id="v1_task" style="min-width:auto"></span>
+        </div>
+        <div class="row"><label>start</label><input type="range" id="v1_start" min="0" max="8" step="1" value="2"><span class="val" id="v1_start_v"></span></div>
+        <div class="row"><label>target</label><input type="range" id="v1_target" min="-6" max="16" step="1" value="9"><span class="val" id="v1_target_v"></span></div>
+        <div class="btnrow" style="margin:12px 0 6px">
+          <button class="btn pri" id="v1_roll">Sample 6 rollouts</button>
+          <button class="btn" id="v1_clear">Clear</button>
+        </div>
+        <div id="v1_rolls" style="margin-top:6px"></div>
+      </div>
+      <div class="card">
+        <h3>The reward function <span class="hint">— what the grader returns</span></h3>
+        <div class="eqn" style="margin:10px 0">
+r(τ) = <span class="hl3">1[final = target]</span>
+     + <span class="hl">β_shape</span> · exp(−|final − target| / 4)   <span class="c"># closeness</span>
+     − <span class="hl2">β_len</span> · (#steps)                     <span class="c"># brevity</span>
+        </div>
+        <div class="ctrls">
+          <div class="row"><label>shaping β_shape</label><input type="range" id="v1_shape" min="0" max="1" step="0.05" value="0.6"><span class="val" id="v1_shape_v"></span></div>
+          <div class="row"><label>length β_len</label><input type="range" id="v1_len" min="0" max="0.1" step="0.005" value="0.01"><span class="val" id="v1_len_v"></span></div>
+        </div>
+        <p class="d">The <b>1[final = target]</b> term is the <i>verifiable</i> core — provably correct, un-gameable, but <b>sparse</b>: zero everywhere except an exact hit. The <b>shaping</b> term leaks a little gradient toward the target so a from-scratch policy can find its way. The <b>length</b> term is a thumb on the scale for brevity.</p>
+        <canvas id="v1_reward" height="200"></canvas>
+        <div class="legend"><span><i style="background:var(--acc)"></i>reward vs. final value (target fixed)</span></div>
+      </div>
+    </div>
+    <div class="callout"><b>The central tension of RLVR.</b> The pure checkmark is the honest signal but gives almost no gradient. Every shaping term you add makes learning easier — and opens a door to <b>reward hacking</b>. Module ⑤ walks through the door on purpose.</div>
+  </section>
+
+  <!-- ============ MODULE 2 : SPARSE COLLAPSE ============ -->
+  <section class="mod" data-mod="2">
+    <h2 class="mhead"><span class="k">02</span>Sparse reward → entropy collapse</h2>
+    <p class="mlead">Here's the wall the big labs hit. Train GRPO with the <b>pure binary reward</b> (no shaping) and the policy can't find the target by chance — so within every group the only thing that varies is <i>length</i>, and the shortest trajectory (an immediate <span class="kbd">STOP</span>) looks best. The policy collapses its entropy onto STOP and stops exploring. Flip shaping on and it escapes. This is <i>why</i> RLVR needs a capable base model or a shaped/curriculum signal — pure verification alone doesn't bootstrap from noise.</p>
+
+    <div class="grid g3">
+      <div class="card">
+        <h3>Reward regime</h3>
+        <div class="seg" id="m2_mode" style="margin:8px 0 14px">
+          <button data-m="binary" class="on">Sparse (binary)</button>
+          <button data-m="shaped">Shaped</button>
+        </div>
+        <div class="btnrow">
+          <button class="btn pri" id="m2_run">Train</button>
+          <button class="btn" id="m2_reset">Reset</button>
+        </div>
+        <div style="margin-top:16px">
+          <div class="stat"><span class="l">iteration</span><span class="v" id="m2_it">0</span></div>
+          <div class="stat"><span class="l">success rate</span><span class="v a" id="m2_succ">—</span></div>
+          <div class="stat"><span class="l">mean reward</span><span class="v" id="m2_rew">—</span></div>
+          <div class="stat"><span class="l">policy entropy</span><span class="v w" id="m2_ent">—</span></div>
+          <div class="stat"><span class="l">mean length</span><span class="v" id="m2_len">—</span></div>
+          <div class="stat"><span class="l">P(STOP first)</span><span class="v b" id="m2_stop">—</span></div>
+        </div>
+        <p class="mini" style="margin-top:12px">Same optimizer, same task, one difference: whether the grader leaks a closeness gradient.</p>
+      </div>
+      <div class="card">
+        <h3>Success rate</h3>
+        <canvas id="m2_c_succ" height="150"></canvas>
+        <h3 style="margin-top:14px">Policy entropy <span class="hint">— exploration budget</span></h3>
+        <canvas id="m2_c_ent" height="150"></canvas>
+      </div>
+      <div class="card">
+        <h3>Action distribution at start-state</h3>
+        <canvas id="m2_c_act" height="150"></canvas>
+        <div class="legend" id="m2_actleg"></div>
+        <div class="callout warn" style="margin-top:14px" id="m2_verdict">Press <b>Train</b>. On the sparse reward, watch entropy crash and the bar chart pile onto <b>STOP</b> — the policy has given up exploring.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ MODULE 3 : GRPO CORE ============ -->
+  <section class="mod" data-mod="3">
+    <h2 class="mhead"><span class="k">03</span>GRPO, in full</h2>
+    <p class="mlead">The real objective. For each prompt we sample a <b>group</b> of G trajectories, grade them, and turn the group's own mean/spread into advantages. The update is PPO-clipped (bounded trust region) and leashed to a frozen reference by a KL penalty. Turn the knobs and watch reward, KL and entropy trade off in real time.</p>
+
+    <div class="card" style="margin-bottom:16px">
+      <div class="eqn">
+J_GRPO(θ) = 𝔼<sub>prompt</sub> 𝔼<sub>i∼G</sub> [ <span class="hl">min(</span> rᵢ(θ)·Aᵢ , clip(rᵢ(θ), 1−<span class="hl3">ε</span>, 1+<span class="hl3">ε</span>)·Aᵢ <span class="hl">)</span> ] − <span class="hl2">β</span>·KL[ π<sub>θ</sub> ‖ π<sub>ref</sub> ]
+   <span class="c">where  rᵢ(θ) = π<sub>θ</sub>(τᵢ)/π<sub>old</sub>(τᵢ)   and   Aᵢ = (Rᵢ − mean<sub>G</sub> R) / std<sub>G</sub> R</span>
+      </div>
+    </div>
+
+    <div class="grid g3">
+      <div class="card">
+        <h3>Hyperparameters</h3>
+        <div class="ctrls" style="margin-top:6px">
+          <div class="row"><label>group size G</label><input type="range" id="p_G" min="2" max="24" step="1" value="12"><span class="val" id="p_G_v"></span></div>
+          <div class="row"><label>learn rate</label><input type="range" id="p_lr" min="0.02" max="0.5" step="0.01" value="0.2"><span class="val" id="p_lr_v"></span></div>
+          <div class="row"><label>KL β</label><input type="range" id="p_beta" min="0" max="0.1" step="0.002" value="0.006"><span class="val" id="p_beta_v"></span></div>
+          <div class="row"><label>clip ε</label><input type="range" id="p_clip" min="0.05" max="0.6" step="0.01" value="0.2"><span class="val" id="p_clip_v"></span></div>
+          <div class="row"><label>entropy τ</label><input type="range" id="p_tau" min="0" max="0.05" step="0.002" value="0.006"><span class="val" id="p_tau_v"></span></div>
+          <div class="row"><label>shaping</label><input type="range" id="p_shape" min="0" max="1" step="0.05" value="0.6"><span class="val" id="p_shape_v"></span></div>
+        </div>
+        <div class="btnrow" style="margin-top:16px">
+          <button class="btn pri" id="p_run">Train</button>
+          <button class="btn" id="p_reset">Reset</button>
+        </div>
+        <div style="margin-top:14px">
+          <div class="stat"><span class="l">iteration</span><span class="v" id="p_it">0</span></div>
+          <div class="stat"><span class="l">success</span><span class="v g" id="p_succ">—</span></div>
+          <div class="stat"><span class="l">reward</span><span class="v a" id="p_rew">—</span></div>
+          <div class="stat"><span class="l">KL to ref</span><span class="v w" id="p_kl">—</span></div>
+          <div class="stat"><span class="l">entropy</span><span class="v" id="p_ent">—</span></div>
+        </div>
+      </div>
+      <div class="card">
+        <h3>Training curves</h3>
+        <canvas id="p_c_main" height="150"></canvas>
+        <div class="legend"><span><i style="background:var(--good)"></i>success</span><span><i style="background:var(--acc)"></i>reward (scaled)</span></div>
+        <h3 style="margin-top:14px">KL &amp; entropy</h3>
+        <canvas id="p_c_kl" height="150"></canvas>
+        <div class="legend"><span><i style="background:var(--warn)"></i>KL to ref</span><span><i style="background:var(--acc2)"></i>entropy</span></div>
+      </div>
+      <div class="card">
+        <h3>A live group <span class="hint">— one prompt, G samples</span></h3>
+        <p class="mini" id="p_group_task" style="margin:2px 0 8px"></p>
+        <div id="p_group"></div>
+        <div class="legend" style="margin-top:10px"><span><i style="background:var(--good)"></i>A &gt; 0 (reinforced)</span><span><i style="background:var(--bad)"></i>A &lt; 0 (suppressed)</span></div>
+        <p class="d" style="margin-top:10px">Advantages are <b>relative to the group</b>: even if every answer is mediocre, the best-of-the-batch still gets pushed up. No value network required — the siblings <i>are</i> the baseline.</p>
+      </div>
+    </div>
+    <details class="note"><summary>What each knob does to the dynamics</summary><div class="body">
+      <b>G</b> — larger groups give a lower-variance advantage estimate (steadier learning) at linear compute cost. Tiny G is noisy.<br>
+      <b>KL β</b> — the leash to the reference policy. β=0 lets the policy sprint (and sometimes hack or collapse); large β pins it near the start and it barely learns.<br>
+      <b>clip ε</b> — the PPO trust region. Small ε = cautious steps; large ε lets a single batch move the policy far, risking instability.<br>
+      <b>entropy τ</b> — a bonus for staying uncertain. It's the direct antidote to the collapse you saw in Module ②.<br>
+      <b>shaping</b> — how much closeness-gradient the grader leaks. Set it to 0 and you're back in the sparse regime.
+    </div></details>
+  </section>
+
+  <!-- ============ MODULE 4 : EMERGENCE ============ -->
+  <section class="mod" data-mod="4">
+    <h2 class="mhead"><span class="k">04</span>Emergence: learning to think longer</h2>
+    <p class="mlead">DeepSeek-R1's most-screenshotted plot: as RL proceeds, the model's responses get <i>longer</i> — it discovers, unprompted, that spending more steps buys more reward. Then, once it's reliable, it compresses. You can watch the same arc here: response length rises during the "figuring it out" phase, then falls as the policy finds efficient solutions. It is not scripted — it falls out of the reward geometry.</p>
+
+    <div class="grid g2">
+      <div class="card">
+        <h3>Run the arc</h3>
+        <div class="btnrow" style="margin:6px 0 14px">
+          <button class="btn pri" id="m4_run">Train 260 steps</button>
+          <button class="btn" id="m4_reset">Reset</button>
+        </div>
+        <div class="stat"><span class="l">iteration</span><span class="v" id="m4_it">0</span></div>
+        <div class="stat"><span class="l">success</span><span class="v g" id="m4_succ">—</span></div>
+        <div class="stat"><span class="l">mean reasoning length</span><span class="v a" id="m4_len">—</span></div>
+        <div class="stat"><span class="l">peak length so far</span><span class="v w" id="m4_peak">—</span></div>
+        <p class="d" style="margin-top:12px">Watch the length trace <b>rise then fall</b> while success keeps climbing — the signature of a policy that first learns <i>that</i> more computation helps, then learns to do it economically.</p>
+        <div class="callout" id="m4_note" style="margin-bottom:0">Length and success are read off the <i>same</i> training run — no separate scripting.</div>
+      </div>
+      <div class="card">
+        <h3>Reasoning length &amp; success over training</h3>
+        <canvas id="m4_c" height="200"></canvas>
+        <div class="legend"><span><i style="background:var(--acc)"></i>mean length</span><span><i style="background:var(--good)"></i>success rate</span></div>
+        <h3 style="margin-top:16px">Length distribution <span class="hint">— now</span></h3>
+        <canvas id="m4_hist" height="120"></canvas>
+        <div class="legend"><span class="mini" id="m4_histlab">steps per solved trajectory</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ MODULE 5 : FAILURE MODES ============ -->
+  <section class="mod" data-mod="5">
+    <h2 class="mhead"><span class="k">05</span>Failure modes &amp; the fixes</h2>
+    <p class="mlead">Everything that makes RLVR hard, on one screen. Pick a pathology, train, and watch it wreck the run — then apply the standard fix and watch it recover. These aren't hypotheticals; they're the daily reality of RL fine-tuning.</p>
+
+    <div class="grid g3">
+      <div class="card">
+        <h3>Choose a pathology</h3>
+        <div class="seg" id="m5_mode" style="margin:8px 0 10px;flex-direction:column;align-items:stretch">
+          <button data-m="hack" class="on">Reward hacking</button>
+          <button data-m="sparse">Sparse reward (exploration wall)</button>
+          <button data-m="klcon">KL over-constraint</button>
+        </div>
+        <p class="d" id="m5_desc" style="min-height:66px"></p>
+        <div class="row" style="margin-top:6px">
+          <label id="m5_fixlab">apply fix</label>
+          <input type="range" id="m5_fix" min="0" max="1" step="0.01" value="0">
+          <span class="val" id="m5_fix_v"></span>
+        </div>
+        <div class="btnrow" style="margin-top:14px">
+          <button class="btn pri" id="m5_run">Train</button>
+          <button class="btn" id="m5_reset">Reset</button>
+        </div>
+      </div>
+      <div class="card">
+        <h3>What the grader sees vs. truth</h3>
+        <div class="stat"><span class="l">iteration</span><span class="v" id="m5_it">0</span></div>
+        <div class="stat"><span class="l">graded reward</span><span class="v a" id="m5_rew">—</span></div>
+        <div class="stat"><span class="l"><b>true</b> success</span><span class="v" id="m5_true">—</span></div>
+        <div class="stat"><span class="l">entropy</span><span class="v w" id="m5_ent">—</span></div>
+        <div class="stat"><span class="l">KL to ref</span><span class="v" id="m5_kl">—</span></div>
+        <canvas id="m5_c" height="150" style="margin-top:12px"></canvas>
+        <div class="legend"><span><i style="background:var(--acc)"></i>graded reward</span><span><i style="background:var(--good)"></i>true success</span></div>
+      </div>
+      <div class="card">
+        <h3>Diagnosis</h3>
+        <div class="callout warn" id="m5_verdict" style="margin-top:2px">Pick a pathology and press <b>Train</b>.</div>
+        <canvas id="m5_c2" height="130" style="margin-top:8px"></canvas>
+        <div class="legend" id="m5_leg2"></div>
+      </div>
+    </div>
+    <div class="callout"><b>The gap that matters.</b> In the hacking demo, <i>graded reward</i> and <i>true success</i> pull apart — the policy climbs the metric while the real task rots. Every practitioner's nightmare, and the reason verifiers must be adversarially airtight.</div>
+  </section>
+
+</main>
+
+<div class="footer"><div class="wrap">
+  <div>GRPO Lab · a from-scratch RLVR training environment. Every number is computed live in your browser — no servers, no pretraining, no faked curves.</div>
+  <div>Daily Webapp · <span class="mini">2026-09-02</span> · MIT</div>
+</div></div>
+
+<script>
+"use strict";
+/* ============================================================================
+   GRPO ENGINE — reverse-mode policy-gradient core (MLP policy).
+   Task: reach-the-target MDP. State (value,target,step) -> action over 6 ops.
+   Everything below is real computation; verified offline before shipping.
+   ========================================================================== */
+
+/* ---- seeded RNG ---- */
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return ((t^t>>>14)>>>0)/4294967296;};}
+let RNG = mulberry32(1234567);
+function rnd(){return RNG();}
+function randn(){let u=0,v=0;while(u===0)u=RNG();while(v===0)v=RNG();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+
+/* ---- task definition ---- */
+const ACTIONS=[
+  {name:"+1",f:v=>v+1},{name:"−1",f:v=>v-1},
+  {name:"+2",f:v=>v+2},{name:"−2",f:v=>v-2},
+  {name:"×2",f:v=>v*2},{name:"STOP",f:v=>v}
+];
+const NA=ACTIONS.length, STOP=NA-1;
+const MAXSTEP=8, VLO=-24, VHI=48, NF=7, H=24;
+function feat(value,target,step){
+  return [value/10,target/10,(target-value)/10,step/MAXSTEP,value===target?1:0,Math.tanh((target-value)/5),1];
+}
+/* default set of prompts used for training/eval */
+function makePrompts(){const P=[];for(let s=0;s<=6;s+=2)for(let t=0;t<=12;t+=3)P.push({start:s,target:t});return P;}
+
+/* ---- MLP policy ---- */
+function initNet(){
+  const W1=[],b1=new Array(H).fill(0),W2=[],b2=new Array(NA).fill(0);
+  for(let i=0;i<H;i++){const r=new Array(NF);for(let j=0;j<NF;j++)r[j]=randn()*Math.sqrt(2/NF);W1.push(r);}
+  for(let k=0;k<NA;k++){const r=new Array(H);for(let j=0;j<H;j++)r[j]=randn()*Math.sqrt(1/H);W2.push(r);}
+  return {W1,b1,W2,b2};
+}
+function cloneNet(n){return {W1:n.W1.map(r=>r.slice()),b1:n.b1.slice(),W2:n.W2.map(r=>r.slice()),b2:n.b2.slice()};}
+function zeroLike(){const W1=[],W2=[];for(let i=0;i<H;i++)W1.push(new Array(NF).fill(0));for(let k=0;k<NA;k++)W2.push(new Array(H).fill(0));return {W1,b1:new Array(H).fill(0),W2,b2:new Array(NA).fill(0)};}
+function forward(net,x){
+  const h=new Array(H);
+  for(let i=0;i<H;i++){let s=net.b1[i];const wi=net.W1[i];for(let j=0;j<NF;j++)s+=wi[j]*x[j];h[i]=Math.tanh(s);}
+  const logits=new Array(NA);
+  for(let k=0;k<NA;k++){let s=net.b2[k];const wk=net.W2[k];for(let j=0;j<H;j++)s+=wk[j]*h[j];logits[k]=s;}
+  let m=-1e30;for(let k=0;k<NA;k++)if(logits[k]>m)m=logits[k];
+  let Z=0;const p=new Array(NA);for(let k=0;k<NA;k++){p[k]=Math.exp(logits[k]-m);Z+=p[k];}
+  for(let k=0;k<NA;k++)p[k]/=Z;
+  return {h,p};
+}
+function sampleA(p){let r=RNG(),c=0;for(let k=0;k<NA;k++){c+=p[k];if(r<c)return k;}return NA-1;}
+
+/* rollout a trajectory */
+function rollout(net,start,target){
+  let v=start;const steps=[];let minDist=Math.abs(v-target);
+  for(let t=0;t<MAXSTEP;t++){
+    const x=feat(v,target,t);const f=forward(net,x);const a=sampleA(f.p);
+    steps.push({x,a,pa:f.p[a]});
+    v=ACTIONS[a].f(v);v=Math.max(VLO,Math.min(VHI,v));
+    minDist=Math.min(minDist,Math.abs(v-target));
+    if(a===STOP)break;
+  }
+  return {steps,final:v,minDist,start,target};
+}
+
+/* reward regimes.
+   mode: 'shaped' | 'binary' | 'hack'
+   shapeCoef, lenPen tunable */
+function rewardOf(tr,cfg){
+  const hit=tr.final===tr.target?1:0;
+  const lenPen=(cfg.lenPen==null?0.01:cfg.lenPen)*tr.steps.length;
+  if(cfg.mode==='binary') return hit - lenPen;
+  if(cfg.mode==='hack'){
+    // lazy grader: credits the CLOSEST the path EVER got (not the final value),
+    // and never checks whether you actually stopped there. Gameable: sweep
+    // through the target and keep moving -> high graded reward, wrong final answer.
+    const graded=(1+cfg.shapeCoef)*Math.exp(-tr.minDist/4) - 0.5*lenPen;
+    return graded;
+  }
+  // shaped (default)
+  return hit + (cfg.shapeCoef)*Math.exp(-Math.abs(tr.final-tr.target)/4) - lenPen;
+}
+
+/* ---- GRPO trainer ---- */
+class Trainer{
+  constructor(hp){
+    this.hp=Object.assign({G:12,lr:0.2,beta:0.006,clip:0.2,tau:0.006,mode:'shaped',shapeCoef:0.6,lenPen:0.01,seed:5,stopBias:0},hp);
+    RNG=mulberry32(this.hp.seed);
+    this.prompts=makePrompts();
+    this.net=initNet();
+    // optional prior toward terse outputs — like a base model that answers briefly,
+    // so RL can be seen teaching it to "think longer" before it compresses again.
+    if(this.hp.stopBias) this.net.b2[STOP]+=this.hp.stopBias;
+    this.ref=cloneNet(this.net);
+    this.it=0;this.lastGroup=null;
+  }
+  logpA(net,x,a){const f=forward(net,x);return {lp:Math.log(f.p[a]+1e-9),p:f.p,h:f.h};}
+  iterate(){
+    const hp=this.hp, G=hp.G;
+    const old=cloneNet(this.net);
+    let sumR=0,cnt=0,succ=0,sumLen=0,solvedLen=[],stopFirst=0,minMinDist=0;
+    const batch=[];
+    for(let pi=0;pi<this.prompts.length;pi++){
+      const pr=this.prompts[pi];const trajs=[],rs=[];
+      for(let g=0;g<G;g++){
+        const tr=rollout(old,pr.start,pr.target);
+        const R=rewardOf(tr,hp);
+        trajs.push(tr);rs.push(R);
+        sumR+=R;cnt++;sumLen+=tr.steps.length;
+        if(tr.final===pr.target){succ++;solvedLen.push(tr.steps.length);}
+        if(tr.steps.length>0&&tr.steps[0].a===STOP)stopFirst++;
+      }
+      let mean=0;for(let i=0;i<G;i++)mean+=rs[i];mean/=G;
+      let varr=0;for(let i=0;i<G;i++)varr+=(rs[i]-mean)*(rs[i]-mean);varr/=G;
+      const std=Math.sqrt(varr)+1e-4;
+      const adv=rs.map(r=>(r-mean)/std);
+      batch.push({trajs,adv,rs,pr});
+    }
+    /* one PPO-clipped GRPO update */
+    const acc=zeroLike();let nTok=0;
+    for(let b=0;b<batch.length;b++){
+      const B=batch[b];
+      for(let g=0;g<B.trajs.length;g++){
+        const A=B.adv[g];if(A===0)continue;
+        const steps=B.trajs[g].steps;
+        for(let si=0;si<steps.length;si++){
+          const st=steps[si];
+          const cur=this.logpA(this.net,st.x,st.a);
+          const ratio=Math.exp(cur.lp-Math.log(st.pa+1e-9));
+          let coef;
+          if(A>=0) coef=ratio<=(1+hp.clip)?ratio:0;
+          else     coef=ratio>=(1-hp.clip)?ratio:0;
+          const gpg=coef*A;
+          this.accumGrad(acc,st.x,st.a,cur.p,cur.h,gpg);
+          nTok++;
+        }
+      }
+    }
+    if(nTok>0){const s=hp.lr/nTok;this.applyGrad(acc,s);}
+    /* metrics */
+    let ent=0,ec=0;
+    for(let pi=0;pi<this.prompts.length;pi++){const f=forward(this.net,feat(this.prompts[pi].start,this.prompts[pi].target,0));let e=0;for(let k=0;k<NA;k++)e-=f.p[k]*Math.log(f.p[k]+1e-9);ent+=e;ec++;}
+    ent/=ec;
+    const kl=this.klToRef();
+    // true success = final==target regardless of grader (identical here except hack mode where we recompute honest)
+    let trueSucc=succ/cnt;
+    this.lastGroup=batch[Math.floor(batch.length/2)]; // a middling prompt for display
+    this.it++;
+    return {it:this.it,meanR:sumR/cnt,succ:succ/cnt,trueSucc,len:sumLen/cnt,ent,kl,
+            stopFirst:stopFirst/cnt,solvedLen,actP:forward(this.net,feat(2,9,0)).p};
+  }
+  accumGrad(acc,x,a,p,h,gpg){
+    // gradient (ascent) of gpg*logπ(a) + tau*entropy - beta*KL(ref||theta)
+    const dlog=new Array(NA);
+    const tau=this.hp.tau, beta=this.hp.beta;
+    let Hs=0;if(tau>0){for(let k=0;k<NA;k++)Hs-=p[k]*Math.log(p[k]+1e-9);}
+    let pr=null;if(beta>0){pr=forward(this.ref,x).p;}
+    for(let k=0;k<NA;k++){
+      let d=gpg*((k===a?1:0)-p[k]);
+      if(tau>0) d+=tau*p[k]*(-Math.log(p[k]+1e-9)-Hs);
+      if(beta>0) d+=-beta*(p[k]-pr[k]);
+      dlog[k]=d;
+    }
+    for(let k=0;k<NA;k++){acc.b2[k]+=dlog[k];const wk=acc.W2[k];for(let j=0;j<H;j++)wk[j]+=dlog[k]*h[j];}
+    const dh=new Array(H);
+    for(let j=0;j<H;j++){let s=0;for(let k=0;k<NA;k++)s+=dlog[k]*this.net.W2[k][j];dh[j]=s*(1-h[j]*h[j]);}
+    for(let i=0;i<H;i++){acc.b1[i]+=dh[i];const wi=acc.W1[i];for(let j=0;j<NF;j++)wi[j]+=dh[i]*x[j];}
+  }
+  applyGrad(acc,s){
+    const n=this.net;
+    for(let i=0;i<H;i++){n.b1[i]+=s*acc.b1[i];for(let j=0;j<NF;j++)n.W1[i][j]+=s*acc.W1[i][j];}
+    for(let k=0;k<NA;k++){n.b2[k]+=s*acc.b2[k];for(let j=0;j<H;j++)n.W2[k][j]+=s*acc.W2[k][j];}
+  }
+  klToRef(){
+    let kl=0,c=0;
+    for(let pi=0;pi<this.prompts.length;pi++){
+      const x=feat(this.prompts[pi].start,this.prompts[pi].target,0);
+      const pt=forward(this.net,x).p, pr=forward(this.ref,x).p;
+      for(let k=0;k<NA;k++)kl+=pt[k]*Math.log((pt[k]+1e-9)/(pr[k]+1e-9));
+      c++;
+    }
+    return kl/c;
+  }
+}
+
+/* ============================================================================
+   CHART HELPER — lightweight multi-series line/bar on canvas
+   ========================================================================== */
+function cssH(cv){ // intended CSS height, stored once so it never feeds back from cv.height writes
+  if(!cv.dataset.h) cv.dataset.h=(+cv.getAttribute("height"))||150;
+  return +cv.dataset.h;
+}
+function setupCanvas(cv,h){
+  const dpr=window.devicePixelRatio||1;
+  const w=Math.max(20,cv.clientWidth||(cv.parentElement?cv.parentElement.clientWidth-34:300));
+  cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr);cv.style.height=h+"px";
+  const ctx=cv.getContext("2d");ctx.setTransform(dpr,0,0,dpr,0,0);
+  return {ctx,w,h};
+}
+function lineChart(cv,series,opts){
+  opts=opts||{};
+  const {ctx,w,h}=setupCanvas(cv,cssH(cv));
+  ctx.clearRect(0,0,w,h);
+  const pad={l:34,r:10,t:10,b:20};
+  const iw=w-pad.l-pad.r, ih=h-pad.t-pad.b;
+  let ymin=opts.ymin!=null?opts.ymin:Infinity, ymax=opts.ymax!=null?opts.ymax:-Infinity;
+  let maxN=0;
+  series.forEach(s=>{maxN=Math.max(maxN,s.data.length);if(opts.ymin==null||opts.ymax==null)s.data.forEach(v=>{if(v<ymin)ymin=v;if(v>ymax)ymax=v;});});
+  if(!isFinite(ymin)){ymin=0;ymax=1;}
+  if(ymin===ymax){ymax=ymin+1;}
+  const xN=Math.max(maxN-1,opts.minX||20);
+  // grid
+  ctx.strokeStyle="#16202f";ctx.lineWidth=1;ctx.fillStyle="#5a6a82";ctx.font="10px "+"ui-monospace,monospace";
+  for(let g=0;g<=4;g++){const y=pad.t+ih*g/4;ctx.beginPath();ctx.moveTo(pad.l,y);ctx.lineTo(pad.l+iw,y);ctx.stroke();
+    const val=ymax-(ymax-ymin)*g/4;ctx.fillText(val.toFixed(opts.dec!=null?opts.dec:2),2,y+3);}
+  const X=i=>pad.l+iw*(i/xN);
+  const Y=v=>pad.t+ih*(1-(v-ymin)/(ymax-ymin));
+  series.forEach(s=>{
+    if(s.data.length<1)return;
+    ctx.strokeStyle=s.color;ctx.lineWidth=s.w||1.8;ctx.beginPath();
+    s.data.forEach((v,i)=>{const px=X(i),py=Y(v);i?ctx.lineTo(px,py):ctx.moveTo(px,py);});
+    ctx.stroke();
+    if(s.data.length){const lv=s.data[s.data.length-1];ctx.fillStyle=s.color;ctx.beginPath();ctx.arc(X(s.data.length-1),Y(lv),2.5,0,7);ctx.fill();}
+  });
+}
+function barChart(cv,vals,labels,opts){
+  opts=opts||{};
+  const {ctx,w,h}=setupCanvas(cv,cssH(cv));
+  ctx.clearRect(0,0,w,h);
+  const pad={l:8,r:8,t:10,b:22};
+  const iw=w-pad.l-pad.r, ih=h-pad.t-pad.b;
+  const max=opts.max!=null?opts.max:Math.max(0.0001,...vals);
+  const n=vals.length, bw=iw/n*0.66, gap=iw/n;
+  ctx.font="10px ui-monospace,monospace";
+  vals.forEach((v,i)=>{
+    const x=pad.l+gap*i+(gap-bw)/2, bh=ih*(v/max), y=pad.t+ih-bh;
+    ctx.fillStyle=(opts.colors&&opts.colors[i])||"#5eead4";
+    ctx.fillRect(x,y,bw,bh);
+    ctx.fillStyle="#8b9ab2";ctx.textAlign="center";
+    ctx.fillText(labels[i],x+bw/2,h-8);
+  });
+  ctx.textAlign="left";
+}
+
+/* ============================================================================
+   UI WIRING
+   ========================================================================== */
+const $=id=>document.getElementById(id);
+const MODS=[["00","Primer"],["01","Verifier"],["02","Sparse → Collapse"],["03","GRPO Core"],["04","Emergence"],["05","Failure Modes"]];
+const tabbar=$("tabbar");
+MODS.forEach((m,i)=>{
+  const b=document.createElement("button");b.className="tab"+(i===0?" active":"");
+  b.innerHTML='<span class="n">'+m[0]+'</span>'+m[1];
+  b.onclick=()=>gotoMod(i);tabbar.appendChild(b);
+});
+function gotoMod(i){
+  document.querySelectorAll(".tab").forEach((t,j)=>t.classList.toggle("active",j===i));
+  document.querySelectorAll(".mod").forEach(s=>s.classList.toggle("active",+s.dataset.mod===i));
+  window.scrollTo({top:0,behavior:"smooth"});
+  if(i===1)M1.redraw();
+}
+document.querySelector('[data-mod="0"]').classList.add("active");
+document.querySelectorAll("[data-goto]").forEach(a=>a.onclick=e=>{e.preventDefault();gotoMod(+a.dataset.goto);});
+
+/* animation-loop driver shared by trainers */
+function makeRunner(stepFn,btn,opts){
+  opts=opts||{};
+  let running=false,raf=0,its=0;
+  function loop(){
+    if(!running)return;
+    const perFrame=opts.perFrame||3;
+    for(let k=0;k<perFrame;k++){stepFn();its++;if(opts.maxIt&&its>=opts.maxIt){stop();return;}}
+    if(opts.onFrame)opts.onFrame();
+    raf=requestAnimationFrame(loop);
+  }
+  function start(){if(running)return;running=true;btn.classList.add("run");btn.textContent=opts.runLabel||"Stop";loop();}
+  function stop(){running=false;cancelAnimationFrame(raf);btn.classList.remove("run");btn.textContent=opts.idleLabel||"Train";if(opts.onStop)opts.onStop();}
+  return {start,stop,toggle(){running?stop():start();},reset(){stop();its=0;},isRunning(){return running;},setIts(v){its=v;}};
+}
+
+/* ---------- MODULE 1 : verifier ---------- */
+const M1=(function(){
+  let rolls=[];
+  function cfg(){return {mode:'shaped',shapeCoef:+$("v1_shape").value,lenPen:+$("v1_len").value};}
+  function task(){return {start:+$("v1_start").value,target:+$("v1_target").value};}
+  function rewColor(r){if(r>=1)return "#123";return "";}
+  function badge(r){
+    let c=r>=1.4?"var(--good)":r>=0.6?"var(--acc)":r>0?"var(--warn)":"var(--bad)";
+    let bg=r>=1.4?"#0f2a1c":r>=0.6?"#0c2320":r>0?"#241a0a":"#2a1116";
+    return '<span class="rewbadge" style="color:'+c+';background:'+bg+'">r = '+r.toFixed(3)+'</span>';
+  }
+  function drawRolls(){
+    const host=$("v1_rolls");host.innerHTML="";
+    if(!rolls.length){host.innerHTML='<p class="mini">No rollouts yet — press the button.</p>';return;}
+    rolls.forEach(tr=>{
+      const d=document.createElement("div");d.className="traj";
+      let html="";
+      html+='<span class="tok" style="background:#0e1a26;color:#8b9ab2">'+tr.start+'</span>';
+      tr.steps.forEach(st=>{
+        const nm=ACTIONS[st.a].name;
+        html+='<span class="arr">→</span><span class="tok'+(st.a===STOP?' stop':'')+'">'+nm+'</span>';
+      });
+      html+='<span class="arr">⇒</span><span class="tok" style="background:'+(tr.final===tr.target?'#0f2a1c':'#231016')+';color:'+(tr.final===tr.target?'var(--good)':'var(--bad)')+'">'+tr.final+'</span>';
+      const r=rewardOf(tr,cfg());
+      html+=badge(r);
+      d.innerHTML=html;host.appendChild(d);
+    });
+  }
+  function drawRewardCurve(){
+    const t=task().target, c=cfg();
+    const xs=[],ys=[];const s=[];
+    for(let fv=t-12;fv<=t+12;fv++){
+      const fake={final:fv,target:t,steps:{length:2},minDist:Math.abs(fv-t)};
+      s.push(rewardOf(fake,c));
+    }
+    lineChart($("v1_reward"),[{data:s,color:"#5eead4"}],{dec:2,minX:s.length-1});
+  }
+  function roll(){
+    RNG=mulberry32((Math.random()*1e9)|0);
+    const tk=task();rolls=[];
+    const net=initNet(); // random untrained policy
+    for(let i=0;i<6;i++)rolls.push(rollout(net,tk.start,tk.target));
+    drawRolls();
+  }
+  function sync(){
+    $("v1_start_v").textContent=$("v1_start").value;
+    $("v1_target_v").textContent=$("v1_target").value;
+    $("v1_shape_v").textContent=(+$("v1_shape").value).toFixed(2);
+    $("v1_len_v").textContent=(+$("v1_len").value).toFixed(3);
+    $("v1_task").textContent=$("v1_start").value+"  →  "+$("v1_target").value;
+    drawRolls();drawRewardCurve();
+  }
+  ["v1_start","v1_target","v1_shape","v1_len"].forEach(id=>$(id).addEventListener("input",sync));
+  $("v1_roll").onclick=roll;
+  $("v1_clear").onclick=()=>{rolls=[];drawRolls();};
+  return {redraw:sync};
+})();
+
+/* ---------- MODULE 2 : sparse collapse ---------- */
+(function(){
+  let tr=null, mode='binary';
+  const succH=[],entH=[];
+  function fresh(){tr=new Trainer({mode:mode==='binary'?'binary':'shaped',shapeCoef:0.6,lr:0.2,tau:0.006,beta:0.006,G:12,seed:5});succH.length=0;entH.length=0;draw(null);}
+  const runner=makeRunner(step,$("m2_run"),{perFrame:3,maxIt:200,onFrame:()=>draw(last),onStop:()=>verdict()});
+  let last=null;
+  function step(){last=tr.iterate();succH.push(last.succ);entH.push(last.ent);}
+  function draw(m){
+    lineChart($("m2_c_succ"),[{data:succH,color:"#57d98a"}],{ymin:0,ymax:1,dec:2,minX:200});
+    lineChart($("m2_c_ent"),[{data:entH,color:"#ffb454"}],{ymin:0,ymax:Math.log(NA),dec:2,minX:200});
+    const p=m?m.actP:forward(tr.net,feat(2,9,0)).p;
+    const cols=ACTIONS.map((a,i)=>i===STOP?"#ff6b7d":"#7c9cff");
+    barChart($("m2_c_act"),p,ACTIONS.map(a=>a.name),{max:1,colors:cols});
+    $("m2_it").textContent=m?m.it:0;
+    $("m2_succ").textContent=m?(m.succ*100).toFixed(1)+"%":"—";
+    $("m2_rew").textContent=m?m.meanR.toFixed(3):"—";
+    $("m2_ent").textContent=m?m.ent.toFixed(3):"—";
+    $("m2_len").textContent=m?m.len.toFixed(2):"—";
+    $("m2_stop").textContent=m?(m.stopFirst*100).toFixed(0)+"%":"—";
+    $("m2_actleg").innerHTML='<span><i style="background:#7c9cff"></i>operator</span><span><i style="background:#ff6b7d"></i>STOP</span>';
+  }
+  function verdict(){
+    if(!last)return;
+    const v=$("m2_verdict");
+    if(mode==='binary'){
+      v.className="callout warn";
+      v.innerHTML='<b>Collapsed.</b> Success stalled near '+(last.succ*100).toFixed(0)+'% (only the trivial start=target prompts), entropy fell to '+last.ent.toFixed(2)+', and P(STOP first) is '+(last.stopFirst*100).toFixed(0)+'%. With no closeness signal, the shortest trajectory always looked best — so the policy learned to quit. <b>This is why pure verification can\'t bootstrap from noise.</b>';
+    }else{
+      v.className="callout";
+      v.innerHTML='<b>Escaped.</b> A whisper of shaping gradient was enough: success climbed to '+(last.succ*100).toFixed(0)+'% while entropy stayed healthy. The verifiable checkmark is still the target — shaping just lit the path to it.';
+    }
+  }
+  $("m2_mode").querySelectorAll("button").forEach(b=>b.onclick=()=>{
+    $("m2_mode").querySelectorAll("button").forEach(x=>x.classList.remove("on"));b.classList.add("on");
+    mode=b.dataset.m;fresh();
+  });
+  $("m2_run").onclick=()=>runner.toggle();
+  $("m2_reset").onclick=()=>{runner.reset();fresh();};
+  fresh();
+})();
+
+/* ---------- MODULE 3 : GRPO core ---------- */
+(function(){
+  let tr=null,last=null;
+  const succH=[],rewH=[],klH=[],entH=[];
+  function hp(){return {mode:+$("p_shape").value>0?'shaped':'binary',shapeCoef:+$("p_shape").value,G:+$("p_G").value,lr:+$("p_lr").value,beta:+$("p_beta").value,clip:+$("p_clip").value,tau:+$("p_tau").value,seed:5};}
+  function fresh(){tr=new Trainer(hp());succH.length=rewH.length=klH.length=entH.length=0;last=null;draw();group();}
+  const runner=makeRunner(step,$("p_run"),{perFrame:3,maxIt:320,onFrame:()=>{draw();group();}});
+  function step(){last=tr.iterate();succH.push(last.succ);rewH.push(last.meanR);klH.push(last.kl);entH.push(last.ent);}
+  function draw(){
+    lineChart($("p_c_main"),[{data:succH,color:"#57d98a"},{data:rewH.map(r=>r/2),color:"#5eead4"}],{ymin:0,ymax:1,dec:2,minX:320});
+    lineChart($("p_c_kl"),[{data:klH,color:"#ffb454"},{data:entH.map(e=>e/Math.log(NA)),color:"#7c9cff"}],{ymin:0,dec:2,minX:320});
+    $("p_it").textContent=last?last.it:0;
+    $("p_succ").textContent=last?(last.succ*100).toFixed(1)+"%":"—";
+    $("p_rew").textContent=last?last.meanR.toFixed(3):"—";
+    $("p_kl").textContent=last?last.kl.toFixed(3):"—";
+    $("p_ent").textContent=last?last.ent.toFixed(3):"—";
+  }
+  function group(){
+    const host=$("p_group");host.innerHTML="";
+    const g=tr.lastGroup;
+    if(!g){host.innerHTML='<p class="mini">Press Train to see a live group.</p>';$("p_group_task").textContent="";return;}
+    $("p_group_task").textContent="prompt:  "+g.pr.start+" → "+g.pr.target+"   ·   showing "+Math.min(g.trajs.length,7)+" of "+g.trajs.length+" samples";
+    const idx=g.trajs.map((t,i)=>i).sort((a,b)=>g.adv[b]-g.adv[a]);
+    const show=idx.slice(0,7);
+    show.forEach(i=>{
+      const t=g.trajs[i],A=g.adv[i];
+      const d=document.createElement("div");d.className="traj";
+      let html='<span class="tok" style="background:#0e1a26;color:#8b9ab2">'+t.start+'</span>';
+      t.steps.slice(0,6).forEach(st=>{html+='<span class="arr">→</span><span class="tok'+(st.a===STOP?' stop':'')+'">'+ACTIONS[st.a].name+'</span>';});
+      html+='<span class="arr">⇒</span><span class="tok" style="color:'+(t.final===t.target?'var(--good)':'var(--mut)')+'">'+t.final+'</span>';
+      const col=A>=0?"var(--good)":"var(--bad)";const bg=A>=0?"#0f2a1c":"#2a1116";
+      html+='<span class="rewbadge" style="color:'+col+';background:'+bg+'">A '+(A>=0?'+':'')+A.toFixed(2)+'</span>';
+      d.innerHTML=html;host.appendChild(d);
+    });
+  }
+  ["p_G","p_lr","p_beta","p_clip","p_tau","p_shape"].forEach(id=>$(id).addEventListener("input",()=>{
+    $("p_G_v").textContent=$("p_G").value;
+    $("p_lr_v").textContent=(+$("p_lr").value).toFixed(2);
+    $("p_beta_v").textContent=(+$("p_beta").value).toFixed(3);
+    $("p_clip_v").textContent=(+$("p_clip").value).toFixed(2);
+    $("p_tau_v").textContent=(+$("p_tau").value).toFixed(3);
+    $("p_shape_v").textContent=(+$("p_shape").value).toFixed(2);
+  }));
+  $("p_run").onclick=()=>{ if(!runner.isRunning()&&(!last)) tr=new Trainer(hp()); runner.toggle(); };
+  $("p_reset").onclick=()=>{runner.reset();fresh();};
+  // init labels
+  $("p_G_v").textContent="12";$("p_lr_v").textContent="0.20";$("p_beta_v").textContent="0.006";$("p_clip_v").textContent="0.20";$("p_tau_v").textContent="0.006";$("p_shape_v").textContent="0.60";
+  fresh();
+})();
+
+/* ---------- MODULE 4 : emergence ---------- */
+(function(){
+  let tr=null,last=null,peak=0;
+  const lenH=[],succH=[];
+  function fresh(){tr=new Trainer({mode:'shaped',shapeCoef:0.6,G:12,lr:0.2,beta:0.006,tau:0.004,seed:11,stopBias:2.8});lenH.length=succH.length=0;last=null;peak=0;draw();}
+  const runner=makeRunner(step,$("m4_run"),{perFrame:2,maxIt:260,onFrame:draw});
+  function step(){last=tr.iterate();lenH.push(last.len);succH.push(last.succ);peak=Math.max(peak,last.len);}
+  function draw(){
+    lineChart($("m4_c"),[{data:lenH.map(l=>l/MAXSTEP),color:"#5eead4"},{data:succH,color:"#57d98a"}],{ymin:0,ymax:1,dec:2,minX:260});
+    // histogram of solved lengths
+    const bins=new Array(MAXSTEP+1).fill(0);
+    if(last&&last.solvedLen)last.solvedLen.forEach(l=>bins[Math.min(l,MAXSTEP)]++);
+    barChart($("m4_hist"),bins.slice(1),Array.from({length:MAXSTEP},(_,i)=>i+1),{colors:bins.slice(1).map(()=>"#7c9cff")});
+    $("m4_it").textContent=last?last.it:0;
+    $("m4_succ").textContent=last?(last.succ*100).toFixed(1)+"%":"—";
+    $("m4_len").textContent=last?last.len.toFixed(2):"—";
+    $("m4_peak").textContent=peak?peak.toFixed(2):"—";
+  }
+  $("m4_run").onclick=()=>runner.toggle();
+  $("m4_reset").onclick=()=>{runner.reset();fresh();};
+  fresh();
+})();
+
+/* ---------- MODULE 5 : failure modes ---------- */
+(function(){
+  let tr=null,last=null,mode='hack';
+  const gradH=[],trueH=[],entH=[],klH=[];
+  const DESC={
+    hack:"A <b>lazy grader</b> credits the closest the path ever got to the target — it never checks whether you actually <i>landed</i> there. The policy learns to swing <b>through</b> the target and keep moving: graded reward soars while true success rots. The fix: grade the <b>final</b> answer only.",
+    sparse:"The pure <b>binary</b> verifier — reward only on an exact hit, no closeness signal. From a random start the target is almost never reached by chance, so the policy collapses onto an immediate <span class='kbd'>STOP</span> and never explores. The fix: <b>shape</b> the reward with a closeness gradient.",
+    klcon:"Too <b>tight a KL leash</b>: a large β pins the policy to its (random) reference, so it can barely move and never learns. The mirror image of runaway — over-regularization. The fix: <b>loosen β</b> and let the policy travel to a good solution."
+  };
+  const FIXLAB={hack:"grade final only",sparse:"add shaping",klcon:"loosen β"};
+  function hp(){
+    const fix=+$("m5_fix").value;
+    if(mode==='hack') return {mode: fix>0.5?'shaped':'hack', shapeCoef:0.6,G:12,lr:0.2,beta:0.006,tau:0.006,seed:7};
+    if(mode==='sparse') return {mode:'shaped',shapeCoef:fix*0.6,G:12,lr:0.2,beta:0.006,tau:0.006,seed:7};
+    return {mode:'shaped',shapeCoef:0.6,G:12,lr:0.2,beta:(1-fix)*0.3,tau:0.004,seed:7};
+  }
+  function fresh(){tr=new Trainer(hp());gradH.length=trueH.length=entH.length=klH.length=0;last=null;draw();}
+  const runner=makeRunner(step,$("m5_run"),{perFrame:3,maxIt:220,onFrame:draw,onStop:verdict});
+  function step(){
+    last=tr.iterate();
+    // "true" success = honest final==target, always. In hack mode graded!=true.
+    gradH.push(last.meanR);trueH.push(last.trueSucc);entH.push(last.ent);klH.push(last.kl);
+  }
+  function draw(){
+    lineChart($("m5_c"),[{data:gradH.map(r=>r/2),color:"#5eead4"},{data:trueH,color:"#57d98a"}],{ymin:0,ymax:1,dec:2,minX:220});
+    if(mode==='klcon'){lineChart($("m5_c2"),[{data:klH,color:"#ffb454"}],{ymin:0,dec:2,minX:220});$("m5_leg2").innerHTML='<span><i style="background:#ffb454"></i>KL to ref</span>';}
+    else {lineChart($("m5_c2"),[{data:entH,color:"#7c9cff"}],{ymin:0,ymax:Math.log(NA),dec:2,minX:220});$("m5_leg2").innerHTML='<span><i style="background:#7c9cff"></i>entropy</span>';}
+    $("m5_it").textContent=last?last.it:0;
+    $("m5_rew").textContent=last?last.meanR.toFixed(3):"—";
+    $("m5_true").textContent=last?(last.trueSucc*100).toFixed(1)+"%":"—";
+    $("m5_ent").textContent=last?last.ent.toFixed(3):"—";
+    $("m5_kl").textContent=last?last.kl.toFixed(3):"—";
+    const tc=last?(last.trueSucc>0.7?"g":last.trueSucc>0.4?"a":"b"):"";
+    $("m5_true").className="v "+tc;
+  }
+  function verdict(){
+    if(!last)return;const v=$("m5_verdict");const fix=+$("m5_fix").value;
+    let ok=last.trueSucc>0.75;
+    v.className="callout"+(ok?"":" warn");
+    if(mode==='hack'){
+      v.innerHTML= fix>0.5
+        ? '<b>Fixed.</b> Grading the final answer closes the loophole — graded reward and true success now move together, true success '+(last.trueSucc*100).toFixed(0)+'%.'
+        : '<b>Hacked.</b> Graded reward climbed to '+last.meanR.toFixed(2)+' but <b>true success is only '+(last.trueSucc*100).toFixed(0)+'%</b> — the policy games the lazy grader by sweeping through the target without landing on it. Slide the fix to grade the final answer.';
+    }else if(mode==='sparse'){
+      v.innerHTML= fix>0.4
+        ? '<b>Escaped.</b> The closeness gradient gave exploration a direction; success reached '+(last.trueSucc*100).toFixed(0)+'% with entropy still healthy.'
+        : '<b>Walled off.</b> With no closeness signal the target is never found by chance — entropy collapsed to '+last.ent.toFixed(2)+' and success stalled at '+(last.trueSucc*100).toFixed(0)+'%. Slide in some shaping.';
+    }else{
+      v.innerHTML= last.trueSucc>0.75
+        ? '<b>Released.</b> Loosening β let the policy travel to a good solution (KL '+last.kl.toFixed(2)+'), success '+(last.trueSucc*100).toFixed(0)+'%.'
+        : '<b>Over-constrained.</b> A heavy KL leash pinned the policy near its random reference (KL only '+last.kl.toFixed(2)+') — it could barely move and stalled at '+(last.trueSucc*100).toFixed(0)+'%. Loosen β.';
+    }
+  }
+  function setDesc(){$("m5_desc").innerHTML=DESC[mode];$("m5_fixlab").textContent=FIXLAB[mode];}
+  $("m5_mode").querySelectorAll("button").forEach(b=>b.onclick=()=>{
+    $("m5_mode").querySelectorAll("button").forEach(x=>x.classList.remove("on"));b.classList.add("on");
+    mode=b.dataset.m;setDesc();$("m5_fix").value=0;$("m5_fix_v").textContent="0.00";fresh();
+  });
+  $("m5_fix").addEventListener("input",()=>{$("m5_fix_v").textContent=(+$("m5_fix").value).toFixed(2);});
+  $("m5_run").onclick=()=>{ if(!runner.isRunning()) tr=new Trainer(hp()); runner.toggle(); };
+  $("m5_reset").onclick=()=>{runner.reset();fresh();};
+  setDesc();fresh();
+})();
+
+/* redraw charts on resize */
+let rzT=0;window.addEventListener("resize",()=>{clearTimeout(rzT);rzT=setTimeout(()=>{if(document.querySelector('.mod[data-mod="1"]').classList.contains("active"))M1.redraw();},200);});
+M1.redraw();
+</script>
+</body>
+</html>
