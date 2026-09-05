@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GRPO-Lab — Train a Reasoning Policy with Verifiable Rewards</title>
+<meta name="description" content="Watch a tiny transformer learn to reason by reinforcement learning. GRPO, verifiable rewards, group-relative advantages, entropy collapse and reward hacking — trained live in your browser from a from-scratch autodiff engine. No dependencies.">
+<style>
+  :root{
+    --bg:#0a0c10; --bg2:#11151c; --panel:#141923; --panel2:#1b2230; --line:#243044;
+    --ink:#e7edf6; --mut:#8896ab; --dim:#5e6c82;
+    --acc:#5ed1ff; --acc2:#b78bff; --good:#46e6a0; --warn:#ffb454; --bad:#ff6b6b; --pink:#ff8fce;
+    --mono:'SF Mono',ui-monospace,'JetBrains Mono',Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);
+    font-family:'Inter',system-ui,-apple-system,Segoe UI,Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+  a{color:var(--acc);text-decoration:none} a:hover{text-decoration:underline}
+  .wrap{max-width:1280px;margin:0 auto;padding:0 20px}
+  header.top{border-bottom:1px solid var(--line);background:linear-gradient(180deg,#0d1118,#0a0c10);
+    position:sticky;top:0;z-index:50;backdrop-filter:blur(6px)}
+  .brand{display:flex;align-items:center;gap:14px;padding:16px 0}
+  .logo{width:44px;height:44px;border-radius:12px;flex:0 0 auto;position:relative;
+    background:radial-gradient(circle at 30% 30%,#5ed1ff,#b78bff 65%,#ff8fce);box-shadow:0 0 26px rgba(120,160,255,.35)}
+  .logo::after{content:"";position:absolute;inset:0;border-radius:12px;
+    background:
+      radial-gradient(circle at 32% 34%,rgba(10,12,16,.0) 20%,rgba(10,12,16,.85) 21%,rgba(10,12,16,0) 27%),
+      radial-gradient(circle at 62% 44%,rgba(10,12,16,.0) 14%,rgba(10,12,16,.85) 15%,rgba(10,12,16,0) 20%),
+      radial-gradient(circle at 46% 66%,rgba(10,12,16,.0) 12%,rgba(10,12,16,.85) 13%,rgba(10,12,16,0) 18%)}
+  .brand h1{font-size:20px;margin:0;letter-spacing:.2px}
+  .brand .sub{color:var(--mut);font-size:12.5px;margin-top:2px}
+  .brand .badge{margin-left:auto;font-family:var(--mono);font-size:11px;color:var(--acc2);
+    border:1px solid var(--line);padding:5px 10px;border-radius:20px;background:var(--panel);white-space:nowrap}
+  nav.tabs{display:flex;gap:2px;overflow-x:auto;border-top:1px solid var(--line)}
+  nav.tabs button{background:none;border:none;color:var(--mut);font:inherit;font-size:13.5px;
+    padding:12px 16px;cursor:pointer;border-bottom:2px solid transparent;white-space:nowrap}
+  nav.tabs button:hover{color:var(--ink)}
+  nav.tabs button.on{color:var(--acc);border-bottom-color:var(--acc)}
+  main{padding:22px 0 70px}
+  .view{display:none} .view.on{display:block}
+
+  /* lab layout */
+  .lab{display:grid;grid-template-columns:308px 1fr;gap:18px;align-items:start}
+  @media(max-width:920px){.lab{grid-template-columns:1fr}}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:15px}
+  .panel h3{margin:0 0 4px;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--acc2)}
+  .panel .hint{color:var(--dim);font-size:11.5px;margin:0 0 12px}
+  .ctl{margin:13px 0}
+  .ctl .row{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:4px}
+  .ctl label{font-size:12.5px;color:var(--ink)}
+  .ctl .val{font-family:var(--mono);font-size:12px;color:var(--acc)}
+  input[type=range]{-webkit-appearance:none;width:100%;height:4px;border-radius:3px;background:var(--panel2);outline:none;margin:0}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:15px;height:15px;border-radius:50%;
+    background:var(--acc);cursor:pointer;box-shadow:0 0 0 3px rgba(94,209,255,.18)}
+  input[type=range]::-moz-range-thumb{width:15px;height:15px;border:none;border-radius:50%;background:var(--acc);cursor:pointer}
+  select,button.seg{width:100%;background:var(--panel2);color:var(--ink);border:1px solid var(--line);
+    border-radius:9px;padding:9px 10px;font:inherit;font-size:13px;cursor:pointer}
+  .segrow{display:flex;gap:6px}
+  .segrow button{flex:1;background:var(--panel2);color:var(--mut);border:1px solid var(--line);
+    border-radius:9px;padding:8px 6px;font:inherit;font-size:12px;cursor:pointer;transition:.12s}
+  .segrow button.on{background:linear-gradient(180deg,#22406b,#1a3050);color:var(--ink);border-color:#3a5f8f}
+  .toggle{display:flex;align-items:center;gap:9px;cursor:pointer;font-size:12.5px;color:var(--ink);margin:11px 0}
+  .toggle input{display:none}
+  .toggle .sw{width:36px;height:20px;border-radius:12px;background:var(--panel2);border:1px solid var(--line);position:relative;transition:.15s;flex:0 0 auto}
+  .toggle .sw::after{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:var(--dim);transition:.15s}
+  .toggle input:checked+.sw{background:rgba(70,230,160,.25);border-color:var(--good)}
+  .toggle input:checked+.sw::after{left:18px;background:var(--good)}
+  .btns{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px}
+  .btns button{padding:11px;border-radius:10px;font:inherit;font-size:13px;font-weight:600;cursor:pointer;border:1px solid var(--line);background:var(--panel2);color:var(--ink);transition:.12s}
+  .btns button.primary{grid-column:1/3;background:linear-gradient(180deg,#2aa7e0,#1f86c8);border-color:#2f97d0;color:#031018}
+  .btns button.primary.run{background:linear-gradient(180deg,#e0a13a,#c88420);border-color:#d09030;color:#1b1200}
+  .btns button:hover{border-color:var(--acc)}
+  .btns button:disabled{opacity:.4;cursor:not-allowed}
+  details.adv{margin-top:10px;border-top:1px solid var(--line);padding-top:8px}
+  details.adv summary{cursor:pointer;color:var(--mut);font-size:12px;list-style:none}
+  details.adv summary::-webkit-details-marker{display:none}
+  details.adv summary::before{content:"▸ ";color:var(--dim)}
+  details.adv[open] summary::before{content:"▾ "}
+
+  /* dashboard */
+  .statbar{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:14px}
+  .stat{flex:1;min-width:120px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:11px 13px}
+  .stat .k{font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--dim)}
+  .stat .v{font-family:var(--mono);font-size:20px;margin-top:3px}
+  .stat .v small{font-size:12px;color:var(--mut)}
+  .phasepill{font-family:var(--mono);font-size:11px;padding:3px 9px;border-radius:20px;border:1px solid var(--line)}
+  .phasepill.sft{color:var(--warn);border-color:#5a4420;background:rgba(255,180,84,.08)}
+  .phasepill.grpo{color:var(--good);border-color:#1f5a40;background:rgba(70,230,160,.08)}
+  .phasepill.idle{color:var(--dim)}
+  .charts{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  @media(max-width:700px){.charts{grid-template-columns:1fr}}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:13px;padding:12px 13px}
+  .card .ttl{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px}
+  .card .ttl b{font-size:12.5px;font-weight:600}
+  .card .ttl .leg{font-family:var(--mono);font-size:10.5px;color:var(--mut)}
+  .card canvas{width:100%;height:150px;display:block}
+  .full{grid-column:1/3}@media(max-width:700px){.full{grid-column:1}}
+
+  /* inspector */
+  .insp{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  @media(max-width:700px){.insp{grid-template-columns:1fr}}
+  .grp{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px}
+  .grp .p{font-family:var(--mono);font-size:12px;color:var(--acc);margin-bottom:8px}
+  .roll{display:flex;align-items:center;gap:8px;margin:3px 0;font-family:var(--mono);font-size:12px}
+  .roll .bar{height:14px;border-radius:3px;flex:0 0 auto;min-width:2px}
+  .roll .txt{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink)}
+  .roll .adv{font-size:10.5px;width:46px;text-align:right;flex:0 0 auto}
+  .roll .r{font-size:10.5px;width:34px;text-align:right;color:var(--mut);flex:0 0 auto}
+  .roll.ok .txt{color:var(--good)}
+  .evalsamples{font-family:var(--mono);font-size:12px;line-height:1.7}
+  .evalsamples .s{display:flex;gap:8px;align-items:center}
+  .evalsamples .mark{width:16px;flex:0 0 auto}
+  .evalsamples .ok{color:var(--good)} .evalsamples .no{color:var(--bad)}
+
+  /* prose */
+  .prose{max-width:820px;line-height:1.7;color:#d3dcea;font-size:15px}
+  .prose h2{font-size:22px;margin:30px 0 10px;color:var(--ink)}
+  .prose h3{font-size:16px;margin:24px 0 6px;color:var(--acc)}
+  .prose p{margin:10px 0} .prose li{margin:6px 0}
+  .prose code{font-family:var(--mono);font-size:13px;background:var(--panel2);padding:2px 6px;border-radius:5px;color:var(--pink)}
+  .eq{background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--acc2);
+    border-radius:8px;padding:14px 16px;margin:14px 0;font-family:var(--mono);font-size:13.5px;overflow-x:auto;color:#cfe}
+  .callout{background:linear-gradient(180deg,#12202e,#0f1a25);border:1px solid #244; border-radius:10px;padding:13px 15px;margin:14px 0}
+  .callout b{color:var(--acc)}
+  .tag{display:inline-block;font-family:var(--mono);font-size:11px;color:var(--acc2);border:1px solid var(--line);
+    border-radius:6px;padding:2px 7px;margin:2px 4px 2px 0}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}@media(max-width:680px){.grid2{grid-template-columns:1fr}}
+  .xp{background:var(--panel);border:1px solid var(--line);border-radius:11px;padding:14px}
+  .xp h4{margin:0 0 6px;font-size:14px;color:var(--warn)}
+  .xp p{margin:0;font-size:13.5px;color:var(--mut);line-height:1.6}
+  footer{border-top:1px solid var(--line);color:var(--dim);font-size:12.5px;padding:20px 0 40px;text-align:center}
+  .warnmsg{font-size:11.5px;color:var(--warn);margin-top:8px;line-height:1.5}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <div class="brand">
+      <div class="logo"></div>
+      <div>
+        <h1>GRPO-Lab</h1>
+        <div class="sub">Teach a tiny transformer to reason with verifiable rewards — trained live, from scratch, in your browser</div>
+      </div>
+      <div class="badge">Group Relative Policy Optimization · RLVR</div>
+    </div>
+    <nav class="tabs" id="tabs">
+      <button data-v="lab" class="on">▶ Lab</button>
+      <button data-v="algo">∑ The Algorithm</button>
+      <button data-v="dyn">⚡ What to Watch</button>
+      <button data-v="about">◇ About</button>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+<!-- ================================================================= LAB -->
+<section class="view on" id="v-lab">
+  <div class="lab">
+    <!-- controls -->
+    <aside class="panel" id="controls">
+      <h3>Environment</h3>
+      <p class="hint">A verifiable-reward task. The reward is computed by a checker, not a learned model — that's RLVR.</p>
+      <div class="ctl">
+        <div class="segrow" id="envSeg">
+          <button data-env="arithmetic" class="on">Arithmetic</button>
+          <button data-env="countdown">Countdown</button>
+        </div>
+        <div class="warnmsg" id="envDesc"></div>
+      </div>
+
+      <div class="ctl">
+        <div class="row"><label>Difficulty</label><span class="val" id="difVal">medium</span></div>
+        <input type="range" id="dif" min="0" max="2" step="1" value="1">
+      </div>
+
+      <h3 style="margin-top:18px">Policy (tiny GPT)</h3>
+      <div class="ctl">
+        <div class="row"><label>Model width d</label><span class="val" id="dmVal">64</span></div>
+        <input type="range" id="dm" min="24" max="96" step="8" value="64">
+      </div>
+      <div class="ctl">
+        <div class="row"><label>Layers</label><span class="val" id="nlVal">2</span></div>
+        <input type="range" id="nl" min="1" max="3" step="1" value="2">
+      </div>
+
+      <h3 style="margin-top:18px">GRPO hyper-parameters</h3>
+      <div class="ctl">
+        <div class="row"><label>Group size G <span style="color:var(--dim)">(rollouts / prompt)</span></label><span class="val" id="gsVal">8</span></div>
+        <input type="range" id="gs" min="2" max="16" step="1" value="8">
+      </div>
+      <div class="ctl">
+        <div class="row"><label>Prompts / batch</label><span class="val" id="npVal">8</span></div>
+        <input type="range" id="np" min="2" max="16" step="1" value="8">
+      </div>
+      <div class="ctl">
+        <div class="row"><label>Sampling temp τ</label><span class="val" id="tpVal">1.0</span></div>
+        <input type="range" id="tp" min="0.4" max="1.6" step="0.05" value="1.0">
+      </div>
+      <div class="ctl">
+        <div class="row"><label>KL penalty β</label><span class="val" id="klVal">0.010</span></div>
+        <input type="range" id="kl" min="0" max="0.1" step="0.005" value="0.01">
+      </div>
+      <div class="ctl">
+        <div class="row"><label>Entropy bonus</label><span class="val" id="enVal">0.008</span></div>
+        <input type="range" id="en" min="0" max="0.05" step="0.002" value="0.008">
+      </div>
+      <div class="ctl">
+        <div class="row"><label>Learning rate</label><span class="val" id="lrVal">6e-4</span></div>
+        <input type="range" id="lr" min="1" max="30" step="1" value="6">
+      </div>
+
+      <details class="adv">
+        <summary>Advanced &amp; reward shaping</summary>
+        <div class="ctl">
+          <div class="row"><label>PPO clip ε</label><span class="val" id="ceVal">0.20</span></div>
+          <input type="range" id="ce" min="0.05" max="0.5" step="0.05" value="0.2">
+        </div>
+        <div class="ctl">
+          <div class="row"><label>Inner PPO epochs</label><span class="val" id="ieVal">1</span></div>
+          <input type="range" id="ie" min="1" max="4" step="1" value="1">
+        </div>
+        <div class="ctl">
+          <div class="row"><label>Reward: format weight</label><span class="val" id="wfVal">1.0</span></div>
+          <input type="range" id="wf" min="0" max="2" step="0.1" value="1">
+        </div>
+        <div class="ctl">
+          <div class="row"><label>Reward: correctness weight</label><span class="val" id="wcVal">1.0</span></div>
+          <input type="range" id="wc" min="0" max="2" step="0.1" value="1">
+        </div>
+        <div class="warnmsg">Set correctness → 0 and watch the policy <b>hack the format reward</b>. Set KL β → 0 and watch it drift &amp; collapse.</div>
+      </details>
+
+      <h3 style="margin-top:18px">Cold-start (SFT)</h3>
+      <label class="toggle"><input type="checkbox" id="useSFT" checked><span class="sw"></span>Behavior-clone the format first</label>
+      <div class="ctl">
+        <div class="row"><label>SFT steps</label><span class="val" id="ssVal">80</span></div>
+        <input type="range" id="ss" min="0" max="200" step="10" value="80">
+      </div>
+      <p class="hint">Real reasoning models (R1) do SFT cold-start, <i>then</i> RL. Turn this off to watch GRPO struggle from random init.</p>
+
+      <div class="btns">
+        <button class="primary" id="btnRun">▶ Train</button>
+        <button id="btnStep">Step ×5</button>
+        <button id="btnReset">Reset</button>
+        <button id="btnRef" title="Set the KL reference policy π_ref to the current weights">Reset π_ref</button>
+      </div>
+    </aside>
+
+    <!-- dashboard -->
+    <div>
+      <div class="statbar">
+        <div class="stat"><div class="k">Phase</div><div class="v"><span class="phasepill idle" id="phasePill">idle</span></div></div>
+        <div class="stat"><div class="k">Step</div><div class="v" id="stStep">0</div></div>
+        <div class="stat"><div class="k">Eval accuracy <small>(greedy)</small></div><div class="v" id="stAcc">—</div></div>
+        <div class="stat"><div class="k">Mean reward</div><div class="v" id="stR">—</div></div>
+        <div class="stat"><div class="k">Policy params</div><div class="v" id="stP">—</div></div>
+      </div>
+
+      <div class="charts">
+        <div class="card"><div class="ttl"><b>Reward &amp; accuracy</b><span class="leg"><span style="color:var(--acc)">■</span> reward &nbsp;<span style="color:var(--good)">■</span> eval-acc</span></div><canvas id="cReward"></canvas></div>
+        <div class="card"><div class="ttl"><b>Policy entropy</b><span class="leg" id="legEnt">nats · exploration</span></div><canvas id="cEnt"></canvas></div>
+        <div class="card"><div class="ttl"><b>KL to reference π_ref</b><span class="leg">how far the policy has drifted</span></div><canvas id="cKL"></canvas></div>
+        <div class="card"><div class="ttl"><b>Mean completion length</b><span class="leg">tokens generated</span></div><canvas id="cLen"></canvas></div>
+        <div class="card full"><div class="ttl"><b>Reward decomposition</b><span class="leg"><span style="color:var(--warn)">■</span> format &nbsp;<span style="color:var(--pink)">■</span> correctness &nbsp;·&nbsp; clip <span id="legClip">0%</span> · reward-std <span id="legStd">0</span></span></div><canvas id="cDecomp"></canvas></div>
+      </div>
+
+      <div class="card" style="margin-top:14px">
+        <div class="ttl"><b>Rollout inspector</b><span class="leg">one group of G samples per prompt · bar = reward · sorted best→worst</span></div>
+        <div class="insp" id="inspector"><div style="color:var(--dim);font-size:13px;padding:14px">Press ▶ Train to sample rollouts…</div></div>
+      </div>
+
+      <div class="card" style="margin-top:14px">
+        <div class="ttl"><b>Greedy evaluation</b><span class="leg">what the policy actually answers on held-out prompts</span></div>
+        <div class="evalsamples" id="evalSamples"><div style="color:var(--dim)">—</div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ ALGORITHM -->
+<section class="view" id="v-algo">
+  <div class="prose">
+    <h2>Group Relative Policy Optimization, from the ground up</h2>
+    <p>GRPO is the reinforcement-learning algorithm behind the 2025–26 wave of reasoning models
+    (DeepSeek-R1 / V3.2, and the RLVR recipe used across Qwen, Kimi and others). It is a stripped-down
+    cousin of PPO with one radical simplification: <b>it deletes the value network</b>. Everything you see
+    training in the Lab tab is this objective, differentiated by a from-scratch autodiff engine — no ML library.</p>
+
+    <h3>1 · The setting: verifiable rewards (RLVR)</h3>
+    <p>The policy <code>π_θ</code> (a tiny transformer) reads a prompt and samples a completion. A
+    <b>program</b> — not a learned reward model — checks the answer and returns a scalar reward
+    <code>r</code>. In the Lab that checker parses the arithmetic / Countdown expression and verifies it.
+    Because the reward is a verifier, it can't be fooled the way a neural reward model can — the property
+    that made RLVR the dominant post-training recipe.</p>
+
+    <h3>2 · The group baseline (the whole trick)</h3>
+    <p>For each prompt, GRPO samples a <b>group</b> of <code>G</code> completions and scores them all. The
+    advantage of a completion is simply how much better it did than its groupmates:</p>
+    <div class="eq">Aᵢ = ( rᵢ − mean(r₁…r_G) ) / ( std(r₁…r_G) + ε )</div>
+    <p>That group mean <i>is</i> the baseline. PPO would train a separate value network to predict it;
+    GRPO throws that network away and uses the batch of siblings instead — halving the memory and removing
+    a whole model to tune. Watch the <b>reward-std</b> read-out in the Lab: when every sibling gets the same
+    reward, the advantage is zero and <b>no learning signal exists</b> for that prompt.</p>
+
+    <h3>3 · The clipped objective</h3>
+    <p>Each completion's advantage is broadcast to every token in it, and optimized with the PPO
+    importance-ratio clip so a single update can't move the policy too far:</p>
+    <div class="eq">ρᵢₜ = π_θ(aᵢₜ) / π_old(aᵢₜ)<br>
+J = 𝔼[ min( ρᵢₜ·Aᵢ , clip(ρᵢₜ, 1−ε, 1+ε)·Aᵢ ) ] − β·D_KL(π_θ ‖ π_ref) + c·H(π_θ)</div>
+    <p>Three forces, each a slider in the Lab:</p>
+    <ul>
+      <li><b>The clip (ε)</b> bounds the ratio — only meaningful once you run more than one inner epoch on
+      the same rollouts, since otherwise <code>π_θ = π_old</code> and <code>ρ = 1</code>.</li>
+      <li><b>The KL leash (β)</b> to a frozen reference policy <code>π_ref</code> keeps the model from
+      forgetting everything it knew. We use the low-variance <b>k3</b> estimator
+      <code>exp(Δ) − Δ − 1</code>, which is always ≥ 0.</li>
+      <li><b>The entropy bonus (c)</b> pays the policy to stay uncertain, delaying the entropy collapse that
+      otherwise kills exploration.</li>
+    </ul>
+
+    <h3>4 · Why the cold-start?</h3>
+    <p>Pure RL from a random policy almost never stumbles onto reward. Real pipelines — and this lab — first
+    do a short <b>supervised fine-tune (SFT)</b> that clones the answer <i>format</i>, giving RL a foothold.
+    Toggle it off to feel why R1-Zero was such a surprise.</p>
+
+    <div class="callout"><b>Everything here is real.</b> The Lab genuinely samples groups, computes
+    verifiable rewards, forms group-relative advantages, and backpropagates the clipped-KL-entropy objective
+    through a hand-written transformer. It's small enough to watch, and honest enough to break.</div>
+  </div>
+</section>
+
+<!-- ============================================================== DYNAMICS -->
+<section class="view" id="v-dyn">
+  <div class="prose">
+    <h2>What to watch — the phenomenology of RL fine-tuning</h2>
+    <p>The reason to <i>train it yourself</i> rather than read a plot: RL is a dynamical system with
+    failure modes you can provoke on purpose. Try these.</p>
+    <div class="grid2">
+      <div class="xp"><h4>Entropy collapse</h4><p>Entropy falls as the policy commits. Too fast and it stops
+      exploring before it finds the answer — reward plateaus. Fight it with the <b>entropy bonus</b> or a
+      higher <b>temperature</b>. This is the single most common way RL fine-tuning stalls.</p></div>
+      <div class="xp"><h4>Reward hacking</h4><p>Slide <b>correctness weight → 0</b>. The verifier now only
+      pays for well-formed output, so the policy learns to emit perfectly-formatted <i>wrong</i> answers —
+      100% format, ~0% accuracy. A live demonstration of Goodhart's law.</p></div>
+      <div class="xp"><h4>The KL leash</h4><p>Set <b>β → 0</b>. Nothing anchors the policy to π_ref; KL climbs
+      without bound and the policy can drift into degenerate regions and collapse. Crank β up and it can
+      barely move. The art is in between.</p></div>
+      <div class="xp"><h4>Length collapse</h4><p>On <b>Countdown</b>, watch mean length. The policy often
+      shrinks its expression to a single number that happens to be near the target — a shorter, safer bet
+      than a real computation. Longer "reasoning" is fragile under RL.</p></div>
+      <div class="xp"><h4>Zero-advantage prompts</h4><p>When all G siblings tie, advantage = 0 and that prompt
+      teaches nothing. Bigger <b>groups</b> and higher <b>temperature</b> keep rewards diverse — you can see
+      reward-std shrink as the policy sharpens.</p></div>
+      <div class="xp"><h4>SFT vs RL</h4><p>Turn cold-start off. From random init, GRPO flails: no rollout ever
+      hits reward, so there's nothing to reinforce. The lesson behind every "RL only works on a good base
+      model" result.</p></div>
+    </div>
+    <div class="callout" style="margin-top:20px"><b>A suggested first run:</b> keep the defaults, press Train,
+    and watch three things in order — format reward saturates first, <i>then</i> accuracy starts to climb,
+    while entropy quietly bleeds down and KL creeps up. That ordering is the fingerprint of GRPO.</div>
+  </div>
+</section>
+
+<!-- ================================================================ ABOUT -->
+<section class="view" id="v-about">
+  <div class="prose">
+    <h2>About GRPO-Lab</h2>
+    <p>An interactive laboratory for the algorithm that defined the reasoning-model era. Most explainers show
+    you a finished loss curve. This one lets you <b>run the reinforcement learning yourself</b>, on a real
+    (if tiny) transformer, and break it in the instructive ways.</p>
+
+    <h3>Built from nothing</h3>
+    <p>There is no TensorFlow, no PyTorch, no WebGPU, no CDN. <code>engine.js</code> is a ~600-line
+    dependency-free stack: a 2-D reverse-mode autodiff tape (finite-difference gradient-checked), a tiny
+    decoder-only transformer with multi-head causal attention, an Adam optimizer, two verifiable-reward
+    environments, an autoregressive sampler that records per-token log-probs, and the GRPO update itself.
+    Training runs in a Web Worker so the UI stays live.</p>
+    <p><span class="tag">from-scratch autodiff</span><span class="tag">tiny transformer policy</span>
+    <span class="tag">GRPO / PPO-clip</span><span class="tag">RLVR</span><span class="tag">k3 KL estimator</span>
+    <span class="tag">group-relative advantage</span><span class="tag">SFT cold-start</span>
+    <span class="tag">Web Worker</span><span class="tag">zero dependencies</span></p>
+
+    <h3>Why this, why now</h3>
+    <p>Through 2025–26 the frontier moved from pre-training scale to <b>post-training with verifiable
+    rewards</b>. GRPO — the value-network-free policy-gradient method from the DeepSeek line — is the piece
+    of that shift you can actually fit in a browser and watch learn. It is the reinforcement-learning
+    counterpart to the many architecture labs in this series; where those dissect how a network
+    <i>computes</i>, this one shows how a policy <i>improves</i>.</p>
+
+    <h3>Honest limits</h3>
+    <p>The policy is a few tens of thousands of parameters trained for minutes on a CPU, so it learns
+    single-digit arithmetic well and Countdown only partially — which is exactly why the failure modes in
+    <b>What to Watch</b> are so easy to trigger. The dynamics are real; the scale is a teaching scale.</p>
+
+    <p style="margin-top:24px;color:var(--dim)">Part of the daily-webapp series · MIT licensed · built with Claude Code.
+    Open the source to read the algorithm — it's meant to be read.</p>
+  </div>
+</section>
+</main>
+
+<footer class="wrap">
+  GRPO-Lab · a reasoning policy, trained live from a hand-written autodiff engine · no dependencies, no server
+</footer>
+
+<script src="app.js"></script>
+</body>
+</html>
