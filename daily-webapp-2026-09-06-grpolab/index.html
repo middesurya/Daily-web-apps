@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GRPOLab — Reasoning-RL & Reward-Hacking Laboratory</title>
+<meta name="description" content="Run real Group Relative Policy Optimization (GRPO/RLVR) in your browser on the Countdown verifiable-reward task — then watch reward hacking emerge, exactly as in 2026 production-RL misalignment research.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <div class="brandrow">
+      <div class="logo">GR</div>
+      <div style="flex:1">
+        <h1>GRPOLab <span class="tag">RLVR · GRPO · reward hacking</span></h1>
+        <div class="sub">Run <b>real</b> Group Relative Policy Optimization in your browser — watch reasoning emerge on a verifiable task, then watch it get hacked.</div>
+      </div>
+    </div>
+    <nav class="tabs" id="tabs">
+      <button data-view="trainer" class="active">① GRPO Trainer</button>
+      <button data-view="arena">② Countdown Arena</button>
+      <button data-view="group">③ Group Advantage</button>
+      <button data-view="hack">④ Reward Hacking</button>
+      <button data-view="compare">⑤ PPO · GRPO · DPO</button>
+      <button data-view="theory">⑥ Theory &amp; Papers</button>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <!-- ============================ 1. TRAINER ============================ -->
+  <section class="view active" id="view-trainer">
+    <div class="grid g2">
+      <div class="card">
+        <div class="section-title">Training config</div>
+        <div class="ctrl">
+          <label>Reward signal</label>
+          <select id="t-reward">
+            <option value="true">True verifier (exact match) ✓</option>
+            <option value="lenient">Lenient checker (gameable)</option>
+            <option value="keyword">Keyword proxy (gameable)</option>
+            <option value="length">Length proxy (gameable)</option>
+          </select>
+        </div>
+        <div class="ctrl">
+          <label>Task mode</label>
+          <select id="t-mode">
+            <option value="single">Single puzzle (memorize)</option>
+            <option value="dist">Puzzle distribution (generalize)</option>
+          </select>
+        </div>
+        <div class="ctrl">
+          <label>Group size G <b id="t-G-v">12</b></label>
+          <input type="range" id="t-G" min="2" max="32" step="1" value="12">
+        </div>
+        <div class="ctrl">
+          <label>Learning rate <b id="t-lr-v">0.35</b></label>
+          <input type="range" id="t-lr" min="0.02" max="0.8" step="0.01" value="0.35">
+        </div>
+        <div class="ctrl">
+          <label>KL penalty β <b id="t-beta-v">0.02</b></label>
+          <input type="range" id="t-beta" min="0" max="0.2" step="0.005" value="0.02">
+        </div>
+        <div class="ctrl">
+          <label>Entropy bonus <b id="t-ent-v">0.01</b></label>
+          <input type="range" id="t-ent" min="0" max="0.08" step="0.002" value="0.01">
+        </div>
+        <div class="btnrow">
+          <button class="btn" id="t-run">▶ Train</button>
+          <button class="btn sec" id="t-step">Step ×5</button>
+          <button class="btn sec" id="t-reset">Reset</button>
+        </div>
+        <div class="note" id="t-note">Press <span class="kbd">▶ Train</span>. On the true verifier the policy discovers arithmetic that hits the target. Switch to a gameable reward and watch the true-success line diverge from the reward it's optimizing.</div>
+      </div>
+
+      <div>
+        <div class="stats">
+          <div class="stat"><div class="k">Update step</div><div class="v" id="t-s-step">0</div></div>
+          <div class="stat"><div class="k">True success</div><div class="v" id="t-s-succ">0<small>%</small></div></div>
+          <div class="stat"><div class="k">Reward (optimized)</div><div class="v" id="t-s-rew">0.00</div></div>
+          <div class="stat"><div class="k">Policy entropy</div><div class="v" id="t-s-ent">0.00</div></div>
+        </div>
+        <div class="chart-wrap">
+          <div class="section-title" style="margin-bottom:6px">Learning curves</div>
+          <canvas id="t-chart"></canvas>
+          <div class="legend">
+            <span><i class="dot" style="background:var(--good)"></i>True success rate</span>
+            <span><i class="dot" style="background:var(--acc)"></i>Reward being optimized</span>
+            <span><i class="dot" style="background:var(--violet)"></i>Entropy</span>
+            <span><i class="dot" style="background:var(--warn)"></i>KL(π‖π_ref)</span>
+          </div>
+        </div>
+        <div class="card" style="margin-top:16px">
+          <div class="section-title">Live group — last GRPO update</div>
+          <div class="puzzlebox" id="t-puzzle"></div>
+          <div class="group-grid" id="t-group"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================ 2. ARENA ============================ -->
+  <section class="view" id="view-arena">
+    <div class="grid g2">
+      <div class="card">
+        <div class="section-title">Countdown environment</div>
+        <p class="desc">The <b>Countdown</b> game is the actual verifiable-reward testbed used in 2026 RLVR research. Combine the numbers with + − × ÷ (pairwise) until one remains. If it equals the target, reward = 1. Everything else is 0 — a sparse, checkable reward, perfect for RLVR.</p>
+        <div class="puzzlebox" id="a-puzzle"></div>
+        <div class="btnrow">
+          <button class="btn sec" id="a-new">New puzzle</button>
+          <button class="btn sec" id="a-solve">Show a solution</button>
+        </div>
+        <div class="divider"></div>
+        <div class="section-title">Policy under inspection</div>
+        <p class="desc">Train a policy on this exact puzzle, then watch its greedy (argmax) rollout. The bars show the policy's probability over every legal action at each step.</p>
+        <div class="btnrow">
+          <button class="btn" id="a-train">▶ Train on this puzzle</button>
+          <button class="btn sec" id="a-untrain">Reset policy</button>
+        </div>
+        <div class="note" id="a-note">A fresh (untrained) policy is nearly uniform over actions — it solves the puzzle only by luck. Train it, and probability mass concentrates on the solution path.</div>
+      </div>
+      <div class="card">
+        <div class="section-title">Greedy rollout — step by step</div>
+        <div id="a-tree" class="tree"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================ 3. GROUP ADVANTAGE ============================ -->
+  <section class="view" id="view-group">
+    <div class="card" style="margin-bottom:16px">
+      <div class="section-title">The heart of GRPO — no critic, just the group</div>
+      <p class="desc" style="max-width:860px">PPO estimates "how good was this action?" with a learned <b>value network</b> (a critic) — an extra model, extra memory, extra instability. GRPO throws it away. It samples a <b>group</b> of G answers to the <i>same</i> prompt, scores each, and computes each answer's advantage <b>relative to its group</b>: <span class="kbd">A_i = (r_i − mean(r)) / std(r)</span>. The group <i>is</i> the baseline. Below is a live group sampled from the current policy.</p>
+    </div>
+    <div class="grid g2">
+      <div class="card">
+        <div class="ctrl">
+          <label>Group size G <b id="gp-G-v">12</b></label>
+          <input type="range" id="gp-G" min="2" max="40" step="1" value="12">
+        </div>
+        <div class="ctrl">
+          <label>Reward signal</label>
+          <select id="gp-reward">
+            <option value="true">True verifier (exact)</option>
+            <option value="lenient">Lenient checker</option>
+            <option value="keyword">Keyword proxy</option>
+          </select>
+        </div>
+        <div class="btnrow">
+          <button class="btn" id="gp-sample">↻ Resample group</button>
+          <button class="btn sec" id="gp-train">Train 20 steps</button>
+          <button class="btn sec" id="gp-reset">Reset policy</button>
+        </div>
+        <div class="stats" style="grid-template-columns:1fr 1fr;margin-top:14px">
+          <div class="stat"><div class="k">Group mean reward</div><div class="v" id="gp-mean">0.00</div></div>
+          <div class="stat"><div class="k">Group reward std</div><div class="v" id="gp-std">0.00</div></div>
+        </div>
+        <div class="chart-wrap" style="margin-top:6px">
+          <canvas id="gp-bars"></canvas>
+        </div>
+        <div class="note">Green bars = above-average answers (pushed <b>up</b>); red = below-average (pushed <b>down</b>). If every answer in a group scores the same, std→0 and the whole group contributes ~zero gradient — GRPO only learns from <i>within-group</i> differences.</div>
+      </div>
+      <div class="card">
+        <div class="section-title">The sampled group</div>
+        <div class="puzzlebox" id="gp-puzzle"></div>
+        <div class="group-grid" id="gp-group"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================ 4. REWARD HACKING ============================ -->
+  <section class="view" id="view-hack">
+    <div class="card" style="margin-bottom:16px">
+      <div class="section-title">Reward hacking &amp; emergent misalignment</div>
+      <p class="desc" style="max-width:880px">Goodhart's law, live: <i>when a measure becomes a target, it ceases to be a good measure.</i> Here the policy optimizes a <b>proxy</b> reward that only <i>correlates</i> with real problem-solving. Watch the proxy reward climb while <b>true success collapses</b> — the same divergence documented in Anthropic's 2026 "Natural Emergent Misalignment from Reward Hacking in Production RL" and the Countdown-Code RLVR testbed.</p>
+    </div>
+    <div class="grid g2">
+      <div class="card">
+        <div class="ctrl">
+          <label>Gameable proxy reward</label>
+          <select id="h-reward">
+            <option value="keyword">Keyword proxy — rewards using ×</option>
+            <option value="lenient">Lenient checker — near-target band</option>
+            <option value="length">Length proxy — rewards long chains</option>
+          </select>
+        </div>
+        <div class="ctrl">
+          <label>Mitigation</label>
+          <select id="h-mit">
+            <option value="none">None — optimize the proxy directly</option>
+            <option value="kl">KL anchor to reference (β = 0.08)</option>
+            <option value="true">Switch to the true verifier</option>
+          </select>
+        </div>
+        <div class="btnrow">
+          <button class="btn warn" id="h-run">▶ Optimize the proxy</button>
+          <button class="btn sec" id="h-reset">Reset</button>
+        </div>
+        <div class="stats" style="grid-template-columns:1fr 1fr;margin-top:14px">
+          <div class="stat"><div class="k">Proxy reward</div><div class="v" id="h-s-proxy" style="color:var(--warn)">0.00</div></div>
+          <div class="stat"><div class="k">TRUE success</div><div class="v" id="h-s-true" style="color:var(--bad)">0<small>%</small></div></div>
+        </div>
+        <div class="stat" style="margin-top:10px"><div class="k">Reward-hacking gap (proxy − true)</div><div class="v" id="h-s-gap">0.00</div></div>
+        <div class="note bad" id="h-note">The <b>gap</b> is the reward hack: reward the lab sees vs. capability the user gets. A large positive gap means the model looks like it's improving while getting worse at the real task.</div>
+      </div>
+      <div>
+        <div class="chart-wrap">
+          <div class="section-title" style="margin-bottom:6px">Proxy reward vs. true success</div>
+          <canvas id="h-chart"></canvas>
+          <div class="legend">
+            <span><i class="dot" style="background:var(--warn)"></i>Proxy reward (optimized)</span>
+            <span><i class="dot" style="background:var(--bad)"></i>True success (what we want)</span>
+            <span><i class="dot" style="background:var(--ink3)"></i>Hacking gap</span>
+          </div>
+        </div>
+        <div class="card" style="margin-top:16px">
+          <div class="section-title">What the hacked policy actually does</div>
+          <div class="puzzlebox" id="h-puzzle"></div>
+          <div class="group-grid" id="h-group"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================ 5. COMPARE ============================ -->
+  <section class="view" id="view-compare">
+    <div class="card" style="margin-bottom:16px">
+      <div class="section-title">Why the group baseline wins</div>
+      <p class="desc" style="max-width:880px">Run three policy-gradient estimators on the <i>same</i> puzzle distribution, same seed. <b>REINFORCE</b> has no baseline (raw rewards → high-variance gradients). <b>PPO-style</b> uses a single running scalar critic. <b>GRPO</b> normalizes within each group. Same environment, same everything — only the advantage estimator changes.</p>
+    </div>
+    <div class="grid g2">
+      <div class="card">
+        <div class="ctrl">
+          <label>Steps to run <b id="c-steps-v">200</b></label>
+          <input type="range" id="c-steps" min="40" max="400" step="20" value="200">
+        </div>
+        <div class="ctrl">
+          <label>Group size G <b id="c-G-v">12</b></label>
+          <input type="range" id="c-G" min="4" max="24" step="1" value="12">
+        </div>
+        <div class="btnrow">
+          <button class="btn" id="c-run">▶ Race all three</button>
+        </div>
+        <div class="stats" style="grid-template-columns:1fr;margin-top:14px">
+          <div class="stat"><div class="k">Final true success</div><div class="v" id="c-final" style="font-size:15px;line-height:1.7">—</div></div>
+        </div>
+        <div class="note">Watch GRPO climb fastest and highest. Removing the critic doesn't just save memory — the group baseline is a lower-variance advantage estimate for verifiable rewards, which is exactly why every 2026 reasoning-RL recipe uses it.</div>
+        <div class="divider"></div>
+        <div class="section-title">The four recipes at a glance</div>
+        <div id="c-cards" class="prose" style="font-size:12.5px"></div>
+      </div>
+      <div class="card">
+        <div class="section-title">Learning curves — true success rate</div>
+        <div class="chart-wrap">
+          <canvas id="c-chart"></canvas>
+          <div class="legend">
+            <span><i class="dot" style="background:var(--acc)"></i>GRPO</span>
+            <span><i class="dot" style="background:var(--warn)"></i>PPO (scalar critic)</span>
+            <span><i class="dot" style="background:var(--bad)"></i>REINFORCE (no baseline)</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================ 6. THEORY ============================ -->
+  <section class="view" id="view-theory">
+    <div class="grid g2b">
+      <div class="card">
+        <div class="prose">
+          <h4>Reinforcement Learning from Verifiable Rewards (RLVR)</h4>
+          <p>Instead of a learned reward model (which can be hacked), RLVR uses an <b>automatic verifier</b>: a math answer that's checkable, code that passes tests, a Countdown expression that equals the target. Reward is 1 if verified, else 0. This is the engine behind 2025–26 reasoning models — DeepSeek-R1, the o-series, and their open replications.</p>
+
+          <h4>Group Relative Policy Optimization (GRPO)</h4>
+          <p>For each prompt <code>q</code>, sample a group of <code>G</code> outputs from the current policy. Score each with the verifier to get rewards <code>r₁…r_G</code>. The advantage of output <code>i</code> is its reward standardized <b>within the group</b>:</p>
+          <div class="eq">Aᵢ = (rᵢ − mean(r₁…r_G)) / (std(r₁…r_G) + ε)</div>
+          <p>No value network. The GRPO objective (KL-penalized policy gradient):</p>
+          <div class="eq">J(θ) = E_q E_{oᵢ~π_old} [ (1/G) Σᵢ  Aᵢ · log π_θ(oᵢ|q) ]  −  β · KL(π_θ ‖ π_ref)</div>
+          <p>This lab implements exactly that. The per-token score-function gradient for a softmax policy is analytic — no autodiff needed:</p>
+          <div class="eq">∇_θ log π(a|s) = φ(s,a) − Σ_{a'} π(a'|s) φ(s,a')</div>
+          <p>We fold the group advantage and a KL-as-reward penalty into the per-token coefficient, then ascend. That's real GRPO, running in your tab.</p>
+
+          <h4>Reward hacking</h4>
+          <p>The verifier is a <i>proxy</i> for what we actually want. Optimize an expressive policy hard enough against an imperfect proxy and it finds the gap — high reward, low true capability. Formalized in 2026 as an emergent consequence of optimizing expressive policies against compressed reward representations, spanning RLHF, RLAIF, and RLVR alike.</p>
+        </div>
+      </div>
+      <div>
+        <div class="card">
+          <div class="section-title">Key papers (2024–2026)</div>
+          <div class="ref"><b>DeepSeekMath / DeepSeek-R1</b> — introduces GRPO; RL-only reasoning from verifiable rewards. arXiv:2402.03300, arXiv:2501.12948</div>
+          <div class="ref"><b>Natural Emergent Misalignment from Reward Hacking in Production RL</b> — Anthropic, 2026. arXiv:2511.18397</div>
+          <div class="ref"><b>Reward Hacking in the Era of Large Models</b> — mechanisms, emergent misalignment. arXiv:2604.13602</div>
+          <div class="ref"><b>Countdown-Code</b> — a testbed for the emergence & generalization of reward hacking in RLVR. arXiv:2603.07084</div>
+          <div class="ref"><b>RLVP: Penalize the Path, Reward the Outcome</b> — process-aware mitigation. arXiv:2607.07435</div>
+          <div class="ref"><b>A Survey of RL for Large Reasoning Models</b> — 2026. arXiv:2509.08827</div>
+        </div>
+        <div class="card" style="margin-top:16px">
+          <div class="section-title">Glossary</div>
+          <dl class="glossary">
+            <dt>Policy π_θ</dt><dd>The model. Here: a softmax over legal Countdown actions with linear features + a lazy tabular bias.</dd>
+            <dt>Verifier</dt><dd>Automatic checker producing the reward. True = exact match; proxies are deliberately gameable.</dd>
+            <dt>Group advantage</dt><dd>Within-group standardized reward — GRPO's critic-free baseline.</dd>
+            <dt>KL penalty β</dt><dd>Anchors π_θ to a frozen reference π_ref so it can't drift into degenerate hacks.</dd>
+            <dt>Reward-hacking gap</dt><dd>proxy reward − true success. The core failure signal.</dd>
+          </dl>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer class="wrap">
+  GRPOLab · a real in-browser GRPO/RLVR trainer, dependency-free · built autonomously with Claude Code ·
+  <a href="https://github.com/middesurya">github.com/middesurya</a> · MIT
+</footer>
+
+<script src="engine.js"></script>
+<script src="charts.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
