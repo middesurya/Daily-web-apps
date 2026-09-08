@@ -1,0 +1,1182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>InferLab — LLM Inference Systems & Tokenomics Laboratory</title>
+<meta name="description" content="An interactive laboratory for the systems layer of LLM serving: prefill vs decode, the roofline, PagedAttention KV-cache, continuous batching, tensor parallelism, and the $/token frontier. Zero dependencies.">
+<style>
+  :root{
+    --bg:#080a0e; --bg2:#0e1218; --panel:#12171f; --panel2:#191f2a; --line:#232c3a;
+    --ink:#e9eef6; --mut:#8493a8; --dim:#586a82;
+    --acc:#37e0c8;      /* silicon teal */
+    --acc2:#ffb347;     /* amber - compute/heat */
+    --acc3:#7aa2ff;     /* memory blue */
+    --good:#46e6a0; --warn:#ffcf5c; --bad:#ff6b6b; --violet:#c08bff;
+    --mono:'SF Mono',ui-monospace,'JetBrains Mono',Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);
+    font-family:'Inter',system-ui,-apple-system,Segoe UI,Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+  a{color:var(--acc);text-decoration:none}
+  a:hover{text-decoration:underline}
+  .wrap{max-width:1200px;margin:0 auto;padding:0 20px}
+  header.top{border-bottom:1px solid var(--line);background:linear-gradient(180deg,#0b0f15,#080a0e);
+    position:sticky;top:0;z-index:50;backdrop-filter:blur(8px)}
+  .brand{display:flex;align-items:center;gap:15px;padding:17px 0}
+  .logo{width:44px;height:44px;border-radius:12px;flex:0 0 auto;position:relative;overflow:hidden;
+    background:linear-gradient(135deg,#0e6b60,#37e0c8 55%,#ffb347);box-shadow:0 0 28px rgba(55,224,200,.30)}
+  .logo::before{content:"";position:absolute;inset:0;
+    background:
+      repeating-linear-gradient(90deg,transparent 0 5px,rgba(8,10,14,.55) 5px 6px),
+      repeating-linear-gradient(0deg,transparent 0 5px,rgba(8,10,14,.55) 5px 6px)}
+  .logo::after{content:"";position:absolute;inset:12px;border-radius:5px;border:2px solid rgba(8,10,14,.9);
+    background:rgba(8,10,14,.35)}
+  .brand h1{font-size:21px;margin:0;letter-spacing:.3px}
+  .brand h1 b{color:var(--acc)}
+  .brand .sub{color:var(--mut);font-size:12.5px;margin-top:3px;max-width:760px;line-height:1.5}
+  .brand .sub b{color:var(--ink)}
+  .brand .badge{margin-left:auto;font-family:var(--mono);font-size:11px;color:var(--acc2);
+    border:1px solid var(--line);padding:5px 10px;border-radius:20px;background:var(--panel);white-space:nowrap;align-self:flex-start}
+  nav.tabs{display:flex;gap:2px;overflow-x:auto;padding:4px 0 0;border-top:1px solid var(--line)}
+  nav.tabs button{flex:0 0 auto;background:none;border:none;color:var(--mut);font-family:var(--mono);
+    font-size:12.5px;padding:11px 13px;cursor:pointer;border-bottom:2px solid transparent;white-space:nowrap;transition:.15s}
+  nav.tabs button:hover{color:var(--ink)}
+  nav.tabs button.active{color:var(--ink);border-bottom-color:var(--acc)}
+  nav.tabs button .n{color:var(--dim);margin-right:6px}
+  main{padding:26px 0 90px}
+  .panel{display:none;animation:fade .35s ease}
+  .panel.active{display:block}
+  @keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+  .hd{margin-bottom:18px}
+  .hd h2{font-size:24px;margin:0 0 7px;letter-spacing:.2px}
+  .hd p{color:var(--mut);margin:0;font-size:14px;line-height:1.65;max-width:820px}
+  .hd p b{color:var(--ink)}
+  .grid{display:grid;gap:16px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:17px}
+  .card h3{margin:0 0 4px;font-size:14px;letter-spacing:.3px;display:flex;align-items:center;gap:8px}
+  .card h3 .t{color:var(--dim);font-family:var(--mono);font-weight:400;font-size:11px}
+  .card .desc{color:var(--mut);font-size:12.5px;line-height:1.6;margin:0 0 14px}
+  .ctrls{display:flex;flex-wrap:wrap;gap:15px;align-items:flex-end}
+  .ctrl{display:flex;flex-direction:column;gap:6px;min-width:150px;flex:1}
+  .ctrl label{font-size:11px;color:var(--mut);font-family:var(--mono);display:flex;justify-content:space-between;gap:8px}
+  .ctrl label b{color:var(--acc);font-weight:600}
+  input[type=range]{-webkit-appearance:none;appearance:none;height:4px;border-radius:3px;background:var(--line);outline:none;width:100%}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:15px;height:15px;border-radius:50%;
+    background:var(--acc);cursor:pointer;box-shadow:0 0 8px rgba(55,224,200,.6)}
+  input[type=range]::-moz-range-thumb{width:15px;height:15px;border:none;border-radius:50%;background:var(--acc);cursor:pointer}
+  select,input[type=text]{background:var(--bg2);border:1px solid var(--line);color:var(--ink);
+    border-radius:8px;padding:8px 10px;font-family:var(--mono);font-size:12px;width:100%}
+  button.btn{background:var(--panel2);border:1px solid var(--line);color:var(--ink);border-radius:9px;
+    padding:9px 15px;font-family:var(--mono);font-size:12px;cursor:pointer;transition:.15s}
+  button.btn:hover{border-color:var(--acc);color:#fff}
+  button.btn.primary{background:linear-gradient(180deg,#0e6b60,#0a4f47);border-color:#178a7c;color:#d6fff8}
+  button.btn.primary:hover{background:linear-gradient(180deg,#128a7c,#0d6157)}
+  button.btn:disabled{opacity:.4;cursor:not-allowed}
+  button.btn.tog.on{background:rgba(55,224,200,.16);border-color:var(--acc);color:#c9fff6}
+  canvas{display:block;max-width:100%;border-radius:8px;background:var(--bg2)}
+  .stats{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+  .stat{background:var(--bg2);border:1px solid var(--line);border-radius:9px;padding:9px 13px;min-width:104px;flex:1}
+  .stat .k{font-size:10px;color:var(--dim);font-family:var(--mono);text-transform:uppercase;letter-spacing:.6px}
+  .stat .v{font-size:18px;font-family:var(--mono);margin-top:4px;line-height:1.1}
+  .stat .v small{font-size:11px;color:var(--mut)}
+  .v.good{color:var(--good)} .v.warn{color:var(--warn)} .v.bad{color:var(--bad)}
+  .v.acc{color:var(--acc)} .v.acc2{color:var(--acc2)} .v.acc3{color:var(--acc3)}
+  .two{grid-template-columns:1fr 1fr}
+  .three{grid-template-columns:1fr 1fr 1fr}
+  .side{grid-template-columns:360px 1fr}
+  @media(max-width:860px){.two,.three,.side{grid-template-columns:1fr}}
+  @media(max-width:640px){.brand .badge{display:none}.brand h1{font-size:19px}}
+  .note{font-size:12.5px;color:var(--mut);line-height:1.65;background:var(--bg2);border-left:3px solid var(--acc2);
+    border-radius:0 8px 8px 0;padding:12px 15px;margin-top:14px}
+  .note b{color:var(--ink)}
+  .note.blue{border-left-color:var(--acc3)}
+  .note.teal{border-left-color:var(--acc)}
+  .legend{display:flex;gap:16px;flex-wrap:wrap;font-family:var(--mono);font-size:11px;color:var(--mut);margin-top:10px}
+  .legend i{width:11px;height:11px;border-radius:3px;display:inline-block;margin-right:5px;vertical-align:-1px}
+  .barrow{display:flex;align-items:center;gap:8px;margin:5px 0;font-family:var(--mono);font-size:11px}
+  .barrow .lab{width:110px;color:var(--mut);flex:0 0 auto;text-align:right}
+  .barrow .track{flex:1;height:16px;background:var(--bg2);border-radius:4px;overflow:hidden;border:1px solid var(--line)}
+  .barrow .fill{height:100%;transition:width .3s}
+  .barrow .val{width:92px;text-align:right;color:var(--ink);flex:0 0 auto}
+  footer{border-top:1px solid var(--line);color:var(--dim);font-size:12px;padding:28px 0;text-align:center;font-family:var(--mono);line-height:1.9}
+  footer a{color:var(--mut)}
+  .pill{display:inline-block;font-family:var(--mono);font-size:10.5px;padding:3px 9px;border-radius:20px;
+    border:1px solid var(--line);color:var(--mut);margin:3px 5px 3px 0}
+  .pill.on{border-color:var(--acc);color:var(--acc)}
+  .kicker{font-family:var(--mono);font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:var(--acc);margin-bottom:8px}
+  .lede{font-size:15px;line-height:1.75;color:var(--ink);max-width:860px}
+  .lede b{color:var(--acc)}
+  .flow{display:flex;flex-wrap:wrap;gap:10px;margin:6px 0}
+  .flow .step{flex:1;min-width:150px;background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:13px}
+  .flow .step .num{font-family:var(--mono);font-size:11px;color:var(--acc2)}
+  .flow .step .ti{font-size:13px;margin:4px 0 5px;font-weight:600}
+  .flow .step .dd{font-size:11.5px;color:var(--mut);line-height:1.55}
+  table.data{width:100%;border-collapse:collapse;font-size:12px;font-family:var(--mono);margin-top:6px}
+  table.data th,table.data td{text-align:right;padding:7px 10px;border-bottom:1px solid var(--line)}
+  table.data th{color:var(--dim);font-weight:400;text-transform:uppercase;font-size:10px;letter-spacing:.5px}
+  table.data td:first-child,table.data th:first-child{text-align:left;color:var(--mut)}
+  table.data tr:hover td{background:var(--bg2)}
+  .eq{font-family:var(--mono);font-size:12px;background:var(--bg2);border:1px solid var(--line);border-radius:8px;
+    padding:10px 13px;margin:10px 0;color:var(--acc);overflow-x:auto;line-height:1.7}
+  .eq .c{color:var(--mut)}
+  .mods{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px;margin-top:8px}
+  .mod{background:var(--bg2);border:1px solid var(--line);border-radius:11px;padding:14px;cursor:pointer;transition:.15s}
+  .mod:hover{border-color:var(--acc);transform:translateY(-2px)}
+  .mod .mn{font-family:var(--mono);font-size:11px;color:var(--dim)}
+  .mod .mt{font-size:14px;font-weight:600;margin:5px 0}
+  .mod .md{font-size:12px;color:var(--mut);line-height:1.5}
+  .radio{display:flex;gap:0;border:1px solid var(--line);border-radius:9px;overflow:hidden;font-family:var(--mono);font-size:11.5px}
+  .radio button{flex:1;background:var(--bg2);border:none;color:var(--mut);padding:8px 6px;cursor:pointer;transition:.12s;border-right:1px solid var(--line)}
+  .radio button:last-child{border-right:none}
+  .radio button.on{background:var(--panel2);color:var(--acc)}
+  .tag{font-family:var(--mono);font-size:10px;padding:2px 7px;border-radius:5px;background:var(--panel2);border:1px solid var(--line);color:var(--mut)}
+  .split{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .canvaswrap{overflow-x:auto}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <div class="brand">
+      <div class="logo"></div>
+      <div>
+        <h1>Infer<b>Lab</b></h1>
+        <div class="sub">The <b>systems layer</b> of large-language-model serving, made interactive — prefill vs decode, the roofline, <b>PagedAttention</b> KV-cache, continuous batching, tensor parallelism &amp; the <b>$/token frontier</b>. Every number is computed live from first principles.</div>
+      </div>
+      <div class="badge">no deps · pure JS · systems ≠ training</div>
+    </div>
+    <nav class="tabs" id="tabs">
+      <button data-tab="intro" class="active"><span class="n">00</span>Overview</button>
+      <button data-tab="phases"><span class="n">01</span>Prefill vs Decode</button>
+      <button data-tab="roofline"><span class="n">02</span>Roofline</button>
+      <button data-tab="kv"><span class="n">03</span>PagedAttention</button>
+      <button data-tab="batch"><span class="n">04</span>Continuous Batching</button>
+      <button data-tab="parallel"><span class="n">05</span>Parallelism</button>
+      <button data-tab="econ"><span class="n">06</span>Tokenomics</button>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+
+<!-- ============ 00 OVERVIEW ============ -->
+<section class="panel active" id="tab-intro">
+  <div class="hd">
+    <div class="kicker">Inference is the new training</div>
+    <h2>Where the tokens actually come from</h2>
+    <p class="lede">Everyone learns how transformers are <b>trained</b>. Almost no one learns how they are <b>served</b> — yet serving is where the money, the latency, and the GPUs go. The breakthroughs that made ChatGPT-scale inference economical came out of a very specific place: <b>the Bay Area systems labs</b>. PagedAttention and vLLM were born at <b>UC Berkeley's Sky Computing Lab</b> in 2023; continuous batching, SGLang, and speculative decoding matured across Berkeley, Stanford, and the SF inference startups. This lab reverse-engineers that stack.</p>
+  </div>
+
+  <div class="grid two">
+    <div class="card">
+      <h3>The one idea that changes everything <span class="t">memory ≫ compute</span></h3>
+      <p class="desc">Training is <b>compute-bound</b>: you push billions of tokens through matmuls. Autoregressive decoding is <b>memory-bound</b>: to emit <em>one</em> token you must stream every weight of the model out of HBM, do a tiny amount of math, and throw the bandwidth away. A modern GPU can do ~300 floating-point operations in the time it takes to read <em>one</em> number from memory — so at batch size 1, your $30,000 accelerator runs at a few percent utilization.</p>
+      <div class="eq">decode step time  ≈  <span style="color:var(--acc3)">weights_bytes / HBM_bandwidth</span>   <span class="c">// not compute!</span></div>
+      <p class="desc" style="margin-bottom:0">Every trick in this lab — batching, paging, parallelism — exists to claw back the wasted bandwidth. That reframing is the whole game.</p>
+    </div>
+    <div class="card">
+      <h3>The serving stack, top to bottom <span class="t">what happens per request</span></h3>
+      <div class="flow" style="flex-direction:column">
+        <div class="step"><span class="num">PHASE 1 · PREFILL</span><div class="ti">Read the whole prompt at once →</div><div class="dd">One big parallel matmul over all prompt tokens. Compute-bound. Sets <b>time-to-first-token</b>.</div></div>
+        <div class="step"><span class="num">PHASE 2 · DECODE</span><div class="ti">Emit tokens one at a time ←</div><div class="dd">One token per forward pass, reusing a growing <b>KV cache</b>. Memory-bound. Sets <b>time-per-output-token</b>.</div></div>
+        <div class="step"><span class="num">SCHEDULER</span><div class="ti">Pack many requests onto one GPU</div><div class="dd"><b>Continuous batching</b> + <b>PagedAttention</b> keep the accelerator busy and the KV cache un-fragmented.</div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:16px">
+    <h3>Six instruments <span class="t">click to jump — each computes real numbers from your inputs</span></h3>
+    <div class="mods" id="modjump">
+      <div class="mod" data-go="phases"><div class="mn">01</div><div class="mt">Prefill vs Decode</div><div class="md">The two-phase anatomy. Watch TTFT and TPOT split apart, and see why one token costs as much bandwidth as a thousand.</div></div>
+      <div class="mod" data-go="roofline"><div class="mn">02</div><div class="mt">The Roofline</div><div class="md">Plot your operators against the hardware's compute/bandwidth ceiling. Find the ridge point and the memory wall.</div></div>
+      <div class="mod" data-go="kv"><div class="mn">03</div><div class="mt">PagedAttention</div><div class="md">Berkeley's 2023 breakthrough. Allocate the KV cache the naive way vs. in pages and watch fragmentation evaporate.</div></div>
+      <div class="mod" data-go="batch"><div class="mn">04</div><div class="mt">Continuous Batching</div><div class="md">A live scheduler. Race static batching against iteration-level batching on a stream of ragged requests.</div></div>
+      <div class="mod" data-go="parallel"><div class="mn">05</div><div class="mt">Parallelism</div><div class="md">Shard a model that won't fit on one GPU. Trade compute for all-reduce traffic and find where scaling dies.</div></div>
+      <div class="mod" data-go="econ"><div class="mn">06</div><div class="mt">Tokenomics</div><div class="md">The frontier everyone argues about on X: batch size ↔ latency ↔ throughput ↔ $/1M tokens. Beat the API price.</div></div>
+    </div>
+    <div class="note teal"><b>What's real here:</b> the model presets carry true layer counts, GQA head configs and parameter budgets; the GPU presets carry published HBM bandwidth and dense FP16 peaks. Timings use the roofline approximation (step time ≈ max of the compute-bound and memory-bound times), which predicts real serving behaviour to within a small constant factor — good enough to <em>reason</em> with, not a substitute for a profiler. Numbers marked <span class="tag">≈</span> are illustrative.</div>
+  </div>
+
+  <div class="card" style="margin-top:16px">
+    <h3>Why this, why now <span class="t">the X timeline &amp; the Bay Area lineage</span></h3>
+    <div class="grid three" style="margin-top:4px">
+      <div>
+        <div class="pill on">2023 · Berkeley</div>
+        <p class="desc" style="margin-top:8px">The Sky Computing Lab publishes <b>PagedAttention</b> and open-sources <b>vLLM</b>. KV-cache waste drops from 60–80% to under 4%; throughput jumps 2–4×. Serving stops being an afterthought.</p>
+      </div>
+      <div>
+        <div class="pill on">2024 · the batching wars</div>
+        <p class="desc" style="margin-top:8px"><b>Continuous / iteration-level batching</b> becomes table stakes. SGLang, TensorRT-LLM, TGI compete on tokens/sec/GPU. "Tokens per dollar" becomes a benchmark people screenshot on X.</p>
+      </div>
+      <div>
+        <div class="pill on">2025–26 · the price war</div>
+        <p class="desc" style="margin-top:8px">MoE models (few active params, huge weights) and prefill/decode <b>disaggregation</b> push $/Mtok toward zero. Every timeline argument about "is this API losing money?" is really an argument about this stack.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 01 PREFILL vs DECODE ============ -->
+<section class="panel" id="tab-phases">
+  <div class="hd">
+    <h2>Prefill vs Decode — the two-phase anatomy</h2>
+    <p>A single generation is really two very different workloads. <b>Prefill</b> ingests your entire prompt in one parallel pass — lots of math, high efficiency. <b>Decode</b> then emits output tokens one at a time, each pass re-reading the whole model from memory to produce a single token. Move the sliders and watch the phases diverge.</p>
+  </div>
+  <div class="grid side">
+    <div class="card">
+      <h3>Workload <span class="t">01·config</span></h3>
+      <div class="grid" style="gap:14px">
+        <div class="ctrl">
+          <label>Model</label>
+          <select id="ph-model"></select>
+        </div>
+        <div class="ctrl">
+          <label>GPU</label>
+          <select id="ph-gpu"></select>
+        </div>
+        <div class="ctrl">
+          <label>Prompt length (prefill)<b id="ph-plen-v">2,048 tok</b></label>
+          <input type="range" id="ph-plen" min="128" max="32768" step="128" value="2048">
+        </div>
+        <div class="ctrl">
+          <label>Tokens to generate (decode)<b id="ph-glen-v">512 tok</b></label>
+          <input type="range" id="ph-glen" min="16" max="4096" step="16" value="512">
+        </div>
+        <div class="ctrl">
+          <label>Batch size (concurrent seqs)<b id="ph-bs-v">1</b></label>
+          <input type="range" id="ph-bs" min="1" max="256" step="1" value="1">
+        </div>
+      </div>
+      <div class="note blue" id="ph-verdict"></div>
+    </div>
+    <div class="card">
+      <h3>Time budget of one request <span class="t">01·result</span></h3>
+      <div class="stats" id="ph-stats"></div>
+      <div style="margin-top:16px">
+        <div class="legend"><span><i style="background:var(--acc2)"></i>Prefill (compute-bound)</span><span><i style="background:var(--acc3)"></i>Decode (memory-bound)</span></div>
+        <div class="canvaswrap"><canvas id="ph-canvas" width="760" height="220"></canvas></div>
+      </div>
+      <div style="margin-top:14px">
+        <div class="barrow"><span class="lab">Prefill FLOPs</span><div class="track"><div class="fill" id="ph-bar-pf" style="background:var(--acc2)"></div></div><span class="val" id="ph-pf-flops"></span></div>
+        <div class="barrow"><span class="lab">Decode FLOPs</span><div class="track"><div class="fill" id="ph-bar-df" style="background:var(--acc2)"></div></div><span class="val" id="ph-df-flops"></span></div>
+        <div class="barrow"><span class="lab">Prefill HBM read</span><div class="track"><div class="fill" id="ph-bar-pm" style="background:var(--acc3)"></div></div><span class="val" id="ph-pf-mem"></span></div>
+        <div class="barrow"><span class="lab">Decode HBM read</span><div class="track"><div class="fill" id="ph-bar-dm" style="background:var(--acc3)"></div></div><span class="val" id="ph-df-mem"></span></div>
+      </div>
+      <div class="note" id="ph-note"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 02 ROOFLINE ============ -->
+<section class="panel" id="tab-roofline">
+  <div class="hd">
+    <h2>The Roofline — compute ceiling meets memory wall</h2>
+    <p>Every operator has an <b>arithmetic intensity</b>: how many FLOPs it does per byte it moves. The hardware imposes a ceiling shaped like a roof — a slanted memory-bandwidth wall on the left, a flat compute ceiling on the right, meeting at the <b>ridge point</b>. Anything to the left of the ridge is memory-bound and can never reach peak FLOPs, no matter how fast the cores are. This is <em>the</em> mental model for inference.</p>
+  </div>
+  <div class="grid side">
+    <div class="card">
+      <h3>Machine &amp; workload <span class="t">02·config</span></h3>
+      <div class="grid" style="gap:14px">
+        <div class="ctrl"><label>GPU</label><select id="rf-gpu"></select></div>
+        <div class="ctrl"><label>Model</label><select id="rf-model"></select></div>
+        <div class="ctrl">
+          <label>Decode batch size<b id="rf-bs-v">1</b></label>
+          <input type="range" id="rf-bs" min="1" max="512" step="1" value="1">
+        </div>
+        <div class="ctrl">
+          <label>Prefill sequence length<b id="rf-seq-v">2,048</b></label>
+          <input type="range" id="rf-seq" min="128" max="16384" step="128" value="2048">
+        </div>
+      </div>
+      <div class="stats" id="rf-stats"></div>
+      <div class="note" id="rf-note"></div>
+    </div>
+    <div class="card">
+      <h3>Roofline diagram <span class="t">log–log · FLOP·s⁻¹ vs FLOP·byte⁻¹</span></h3>
+      <div class="canvaswrap"><canvas id="rf-canvas" width="760" height="440"></canvas></div>
+      <div class="legend">
+        <span><i style="background:var(--acc3)"></i>Decode (batch = intensity)</span>
+        <span><i style="background:var(--acc2)"></i>Prefill (big GEMM)</span>
+        <span><i style="background:var(--violet)"></i>Ridge point</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 03 PAGED ATTENTION ============ -->
+<section class="panel" id="tab-kv">
+  <div class="hd">
+    <h2>PagedAttention — the KV cache, allocated like virtual memory</h2>
+    <p>The KV cache grows one block per token, per request, and its <em>final</em> length is unknown when a request arrives. The naive fix — reserve <code>max_seq_len</code> contiguously for every request — wastes enormous memory (internal + external fragmentation). <b>PagedAttention</b> (Kwon et al., Berkeley, 2023) borrows the OS trick: store the cache in fixed-size <b>blocks</b> tracked by a page table, allocated on demand. Fragmentation falls to under one block per sequence. Watch it happen.</p>
+  </div>
+  <div class="grid side">
+    <div class="card">
+      <h3>Allocator <span class="t">03·config</span></h3>
+      <div class="grid" style="gap:14px">
+        <div class="ctrl"><label>Model</label><select id="kv-model"></select></div>
+        <div class="ctrl"><label>GPU</label><select id="kv-gpu"></select></div>
+        <div class="ctrl">
+          <label>Max context reserved<b id="kv-max-v">8,192</b></label>
+          <input type="range" id="kv-max" min="1024" max="131072" step="1024" value="8192">
+        </div>
+        <div class="ctrl">
+          <label>Avg. actual sequence length<b id="kv-avg-v">900</b></label>
+          <input type="range" id="kv-avg" min="64" max="16384" step="64" value="900">
+        </div>
+        <div class="ctrl">
+          <label>Page block size<b id="kv-blk-v">16 tok</b></label>
+          <input type="range" id="kv-blk" min="1" max="64" step="1" value="16">
+        </div>
+      </div>
+      <div class="split" style="margin-top:14px">
+        <span style="font-family:var(--mono);font-size:11px;color:var(--mut)">Allocator:</span>
+        <div class="radio" id="kv-mode" style="flex:1">
+          <button data-m="contig" class="on">Contiguous (naive)</button>
+          <button data-m="paged">PagedAttention</button>
+        </div>
+      </div>
+      <div class="stats" id="kv-stats"></div>
+    </div>
+    <div class="card">
+      <h3>GPU memory map <span class="t">03·live · each cell = one page block</span></h3>
+      <div class="canvaswrap"><canvas id="kv-canvas" width="760" height="300"></canvas></div>
+      <div class="legend">
+        <span><i style="background:var(--acc)"></i>KV cache in use</span>
+        <span><i style="background:#3a2530"></i>Reserved but wasted</span>
+        <span><i style="background:var(--bg2);border:1px solid var(--line)"></i>Free</span>
+      </div>
+      <div class="note teal" id="kv-note"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 04 CONTINUOUS BATCHING ============ -->
+<section class="panel" id="tab-batch">
+  <div class="hd">
+    <h2>Continuous Batching — keeping the GPU off the bench</h2>
+    <p>Static batching runs a fixed group of requests to completion before starting the next group — so the whole batch waits on its <em>slowest</em> member while finished sequences sit idle, burning GPU time. <b>Continuous (iteration-level) batching</b> evicts a sequence the instant it emits its stop token and slots a waiting request into the freed lane on the very next step. Hit <b>Run</b> and race them on the same stream of ragged requests.</p>
+  </div>
+  <div class="grid side">
+    <div class="card">
+      <h3>Traffic <span class="t">04·config</span></h3>
+      <div class="grid" style="gap:14px">
+        <div class="ctrl"><label>Max batch lanes<b id="cb-lanes-v">6</b></label><input type="range" id="cb-lanes" min="2" max="12" step="1" value="6"></div>
+        <div class="ctrl"><label>Requests in queue<b id="cb-n-v">18</b></label><input type="range" id="cb-n" min="6" max="40" step="1" value="18"></div>
+        <div class="ctrl"><label>Length spread (variance)<b id="cb-var-v">high</b></label><input type="range" id="cb-var" min="0" max="100" step="1" value="70"></div>
+        <div class="ctrl"><label>Speed<b id="cb-spd-v">1.0×</b></label><input type="range" id="cb-spd" min="1" max="40" step="1" value="12"></div>
+      </div>
+      <div class="split" style="margin-top:14px;gap:10px">
+        <button class="btn primary" id="cb-run">▶ Run race</button>
+        <button class="btn" id="cb-reset">Reset / new traffic</button>
+      </div>
+      <div class="stats" id="cb-stats"></div>
+      <div class="note" id="cb-note"></div>
+    </div>
+    <div class="card">
+      <h3>Scheduler timelines <span class="t">04·live</span></h3>
+      <div style="font-family:var(--mono);font-size:11px;color:var(--acc2);margin:2px 0 6px">▸ STATIC BATCHING</div>
+      <div class="canvaswrap"><canvas id="cb-static" width="760" height="170"></canvas></div>
+      <div style="font-family:var(--mono);font-size:11px;color:var(--acc);margin:14px 0 6px">▸ CONTINUOUS BATCHING</div>
+      <div class="canvaswrap"><canvas id="cb-cont" width="760" height="170"></canvas></div>
+      <div class="legend">
+        <span><i style="background:var(--acc3)"></i>Prompt / decoding</span>
+        <span><i style="background:var(--bg2);border:1px solid var(--line)"></i>Idle lane (wasted GPU)</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 05 PARALLELISM ============ -->
+<section class="panel" id="tab-parallel">
+  <div class="hd">
+    <h2>Parallelism — when the model won't fit on one card</h2>
+    <p>A 70B model in FP16 needs ~140&nbsp;GB just for weights — more than any single GPU. <b>Tensor parallelism</b> splits every matrix across N GPUs so each does 1/N of the math, then they <b>all-reduce</b> the partial results every layer. That communication is pure overhead, and it grows as you add GPUs — so speedup flattens and can even reverse. Find the sweet spot where the model fits <em>and</em> scaling still pays.</p>
+  </div>
+  <div class="grid side">
+    <div class="card">
+      <h3>Cluster <span class="t">05·config</span></h3>
+      <div class="grid" style="gap:14px">
+        <div class="ctrl"><label>Model</label><select id="pp-model"></select></div>
+        <div class="ctrl"><label>GPU</label><select id="pp-gpu"></select></div>
+        <div class="ctrl"><label>Tensor-parallel degree<b id="pp-tp-v">1</b></label><input type="range" id="pp-tp" min="1" max="16" step="1" value="1"></div>
+        <div class="ctrl"><label>Interconnect<b id="pp-link-v">NVLink</b></label><input type="range" id="pp-link" min="0" max="2" step="1" value="0"></div>
+        <div class="ctrl"><label>Decode batch size<b id="pp-bs-v">32</b></label><input type="range" id="pp-bs" min="1" max="256" step="1" value="32"></div>
+      </div>
+      <div class="stats" id="pp-stats"></div>
+      <div class="note blue" id="pp-note"></div>
+    </div>
+    <div class="card">
+      <h3>Scaling curve <span class="t">05·speedup &amp; efficiency vs GPUs</span></h3>
+      <div class="canvaswrap"><canvas id="pp-canvas" width="760" height="330"></canvas></div>
+      <div class="legend">
+        <span><i style="background:var(--acc)"></i>Actual speedup</span>
+        <span><i style="background:var(--dim)"></i>Ideal (linear)</span>
+        <span><i style="background:var(--acc2)"></i>All-reduce overhead</span>
+      </div>
+      <div style="margin-top:12px" id="pp-mem"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 06 TOKENOMICS ============ -->
+<section class="panel" id="tab-econ">
+  <div class="hd">
+    <h2>Tokenomics — the $/token frontier</h2>
+    <p>This is the argument every AI timeline eventually has: <em>"how is that API only $X per million tokens?"</em> The answer is batching. Serving one user at a time is ruinously expensive; packing hundreds of users into one forward pass amortizes the fixed memory cost across all of them — driving cost per token down by orders of magnitude, at the price of each user's latency. Explore the frontier and try to beat a published API price.</p>
+  </div>
+  <div class="grid side">
+    <div class="card">
+      <h3>Deployment <span class="t">06·config</span></h3>
+      <div class="grid" style="gap:14px">
+        <div class="ctrl"><label>Model</label><select id="ec-model"></select></div>
+        <div class="ctrl"><label>GPU</label><select id="ec-gpu"></select></div>
+        <div class="ctrl"><label>GPU rental $/hr<b id="ec-price-v">$2.80</b></label><input type="range" id="ec-price" min="20" max="1200" step="5" value="280"></div>
+        <div class="ctrl"><label>Operating batch size<b id="ec-bs-v">64</b></label><input type="range" id="ec-bs" min="1" max="512" step="1" value="64"></div>
+        <div class="ctrl"><label>Avg. context length<b id="ec-ctx-v">4,096</b></label><input type="range" id="ec-ctx" min="256" max="32768" step="256" value="4096"></div>
+      </div>
+      <div class="stats" id="ec-stats"></div>
+      <div class="note teal" id="ec-note"></div>
+    </div>
+    <div class="card">
+      <h3>The batching frontier <span class="t">06·cost &amp; latency vs batch size</span></h3>
+      <div class="canvaswrap"><canvas id="ec-canvas" width="760" height="330"></canvas></div>
+      <div class="legend">
+        <span><i style="background:var(--good)"></i>$ / 1M output tokens (log)</span>
+        <span><i style="background:var(--bad)"></i>Per-user latency (TPOT)</span>
+        <span><i style="background:var(--acc2)"></i>Your operating point</span>
+      </div>
+      <div class="note" id="ec-verdict"></div>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer class="wrap">
+  <div>InferLab · a Daily Webapp · reverse-engineering the LLM serving stack, one instrument at a time.</div>
+  <div style="margin-top:6px;color:var(--dim)">Built autonomously with Claude Code · MIT License · <a href="https://github.com/middesurya">github.com/middesurya</a></div>
+  <div style="margin-top:6px;color:var(--dim)">Lineage: PagedAttention/vLLM (Kwon et al., UC Berkeley Sky Computing Lab, 2023) · Orca continuous batching (Yu et al., 2022) · the roofline model (Williams, Waterman & Patterson, Berkeley, 2009).</div>
+</footer>
+
+<script>
+"use strict";
+(function(){
+/* ---------- constants & data ---------- */
+var FP16 = 2; // bytes per element
+// Models: p=total params, ap=active params (MoE), L=layers, dm=d_model, h=heads, kvh=kv heads, hd=head_dim
+var MODELS = [
+  {id:"llama8b",  name:"Llama-3 8B",            p:8.03e9,  ap:8.03e9,  L:32, dm:4096, h:32, kvh:8,  hd:128},
+  {id:"mistral7b",name:"Mistral 7B",            p:7.24e9,  ap:7.24e9,  L:32, dm:4096, h:32, kvh:8,  hd:128},
+  {id:"qwen32b",  name:"Qwen2.5 32B",           p:32.5e9,  ap:32.5e9,  L:64, dm:5120, h:40, kvh:8,  hd:128},
+  {id:"llama70b", name:"Llama-3 70B",           p:70.6e9,  ap:70.6e9,  L:80, dm:8192, h:64, kvh:8,  hd:128},
+  {id:"dsv3",     name:"DeepSeek-V3 (MoE 671B / 37B active)", p:671e9, ap:37e9, L:61, dm:7168, h:128, kvh:128, hd:128},
+];
+// GPUs: mem bytes, bw bytes/s, fp16 dense TFLOP/s (as FLOP/s), typical rent $/hr
+var GPUS = [
+  {id:"rtx4090",name:"RTX 4090 · 24GB", mem:24e9,  bw:1.008e12, flops:165e12,  price:0.40},
+  {id:"a100",   name:"A100 · 80GB",     mem:80e9,  bw:2.039e12, flops:312e12,  price:1.60},
+  {id:"h100",   name:"H100 SXM · 80GB", mem:80e9,  bw:3.35e12,  flops:989e12,  price:2.80},
+  {id:"h200",   name:"H200 · 141GB",    mem:141e9, bw:4.8e12,   flops:989e12,  price:3.50},
+  {id:"b200",   name:"B200 · 192GB",    mem:192e9, bw:8.0e12,   flops:2250e12, price:6.00},
+];
+var LINKS = [
+  {name:"NVLink",   bw:900e9},   // ~900 GB/s effective NVLink
+  {name:"PCIe 5.0", bw:64e9},    // ~64 GB/s
+  {name:"Ethernet", bw:12.5e9},  // ~100 GbE
+];
+
+function M(id){for(var i=0;i<MODELS.length;i++)if(MODELS[i].id===id)return MODELS[i];return MODELS[0];}
+function G(id){for(var i=0;i<GPUS.length;i++)if(GPUS[i].id===id)return GPUS[i];return GPUS[2];}
+function kvPerToken(m){ return 2 * m.L * m.kvh * m.hd * FP16; } // bytes per token (K and V)
+function weightBytes(m){ return m.p * FP16; }            // memory footprint uses TOTAL params
+function activeWeightBytes(m){ return m.ap * FP16; }     // bandwidth per decode step uses ACTIVE params
+
+/* ---------- formatting ---------- */
+function si(x, unit, digits){
+  unit = unit||""; if(digits===undefined) digits=2;
+  var neg = x<0; x=Math.abs(x);
+  var u=["","K","M","G","T","P","E"], i=0;
+  while(x>=1000 && i<u.length-1){x/=1000;i++;}
+  var s=(x<10?x.toFixed(digits):x<100?x.toFixed(Math.max(0,digits-1)):x.toFixed(0));
+  return (neg?"-":"")+s+" "+u[i]+unit;
+}
+function bytesH(x){
+  var neg=x<0;x=Math.abs(x);
+  var u=["B","KiB","MiB","GiB","TiB"],i=0;
+  while(x>=1024&&i<u.length-1){x/=1024;i++;}
+  return (neg?"-":"")+(x<10?x.toFixed(2):x<100?x.toFixed(1):x.toFixed(0))+" "+u[i];
+}
+function ms(x){ // seconds -> human
+  if(x>=1) return x.toFixed(2)+" s";
+  if(x>=1e-3) return (x*1e3).toFixed(1)+" ms";
+  return (x*1e6).toFixed(0)+" µs";
+}
+function commas(n){ return Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g,","); }
+function usd(x){ return "$"+(x>=1?x.toFixed(2):x.toFixed(4)); }
+
+/* ---------- physics core ---------- */
+// One decode step: memory-bound time (read active weights + read KV for all seqs in batch) vs compute time.
+function decodeStep(m,g,batch,ctxLen){
+  var wBytes = activeWeightBytes(m);                    // read every active weight once
+  var kvBytes = batch * ctxLen * kvPerToken(m);         // read the whole KV cache for the batch
+  var memBytes = wBytes + kvBytes;
+  var tMem = memBytes / g.bw;
+  var flops = 2 * m.ap * batch;                          // 2*P per token per seq (fwd)
+  var tCompute = flops / g.flops;
+  var t = Math.max(tMem, tCompute);
+  return {t:t, tMem:tMem, tCompute:tCompute, memBytes:memBytes, flops:flops,
+          bound:(tMem>=tCompute?"memory":"compute"), intensity: flops/memBytes};
+}
+// Prefill: one big parallel pass over S tokens for the batch. GEMM compute + attention.
+function prefill(m,g,batch,S){
+  var gemmFlops = 2 * m.ap * S * batch;                  // dominant matmul term
+  var attnFlops = 2 * batch * m.L * m.h * m.hd * S * S;  // O(S^2) attention
+  var flops = gemmFlops + attnFlops;
+  var wBytes = activeWeightBytes(m);                     // weights read once, reused across all S tokens
+  var kvWrite = batch * S * kvPerToken(m);               // write KV for the prompt
+  var memBytes = wBytes + kvWrite;
+  var tCompute = flops / g.flops;
+  var tMem = memBytes / g.bw;
+  var t = Math.max(tCompute, tMem);
+  return {t:t, tMem:tMem, tCompute:tCompute, flops:flops, memBytes:memBytes,
+          bound:(tCompute>=tMem?"compute":"memory"), intensity: flops/memBytes};
+}
+
+/* ---------- generic canvas helpers ---------- */
+function ctxOf(id){var c=document.getElementById(id);var x=c.getContext("2d");return {c:c,x:x};}
+function clear(x,c,bg){x.fillStyle=bg||"#0e1218";x.fillRect(0,0,c.width,c.height);}
+function css(v){return getComputedStyle(document.documentElement).getPropertyValue(v).trim();}
+
+/* fill selects */
+function fillSel(id, arr, valfn, txtfn, def){
+  var s=document.getElementById(id); if(!s)return; s.innerHTML="";
+  arr.forEach(function(o){var op=document.createElement("option");op.value=valfn(o);op.textContent=txtfn(o);s.appendChild(op);});
+  if(def!==undefined) s.value=def;
+}
+
+/* ---------- tabs ---------- */
+var tabs=document.getElementById("tabs");
+function activate(name){
+  var bs=tabs.querySelectorAll("button");
+  bs.forEach(function(b){b.classList.toggle("active",b.dataset.tab===name);});
+  document.querySelectorAll(".panel").forEach(function(p){p.classList.toggle("active",p.id==="tab-"+name);});
+  if(RENDER[name]) RENDER[name]();
+}
+tabs.addEventListener("click",function(e){var b=e.target.closest("button");if(b)activate(b.dataset.tab);});
+document.getElementById("modjump").addEventListener("click",function(e){
+  var m=e.target.closest(".mod"); if(m)activate(m.dataset.go);
+});
+
+var RENDER={};
+
+/* ================= 01 PREFILL vs DECODE ================= */
+(function(){
+  fillSel("ph-model",MODELS,function(m){return m.id;},function(m){return m.name;},"llama70b");
+  fillSel("ph-gpu",GPUS,function(g){return g.id;},function(g){return g.name;},"h100");
+  var els=["ph-model","ph-gpu","ph-plen","ph-glen","ph-bs"].map(function(i){return document.getElementById(i);});
+  function draw(){
+    var m=M(els[0].value), g=G(els[1].value);
+    var plen=+els[2].value, glen=+els[3].value, bs=+els[4].value;
+    document.getElementById("ph-plen-v").textContent=commas(plen)+" tok";
+    document.getElementById("ph-glen-v").textContent=commas(glen)+" tok";
+    document.getElementById("ph-bs-v").textContent=bs;
+
+    var pf=prefill(m,g,bs,plen);
+    // decode: average context grows from plen to plen+glen; use midpoint for the whole gen
+    var avgCtx=plen+glen/2;
+    var ds=decodeStep(m,g,bs,avgCtx);
+    var tDecodeTotal=ds.t*glen;
+    var ttft=pf.t;
+    var tpot=ds.t;
+    var total=ttft+tDecodeTotal;
+
+    // stats
+    var st=document.getElementById("ph-stats");
+    st.innerHTML="";
+    function stat(k,v,cls,sub){st.innerHTML+='<div class="stat"><div class="k">'+k+'</div><div class="v '+(cls||"")+'">'+v+(sub?' <small>'+sub+'</small>':'')+'</div></div>';}
+    stat("TTFT (prefill)",ms(ttft),"acc2");
+    stat("TPOT (per token)",ms(tpot),"acc3");
+    stat("Total latency",ms(total),"");
+    stat("Output speed",(1/tpot).toFixed(0),"good","tok/s");
+    stat("Decode % of time",(100*tDecodeTotal/total).toFixed(0)+"%","warn");
+    stat("Decode GPU util",(100*ds.tCompute/ds.t).toFixed(1)+"%",(ds.tCompute/ds.t<0.3?"bad":"warn"));
+
+    // timeline canvas: prefill block then decode blocks
+    var o=ctxOf("ph-canvas"), x=o.x, c=o.c; clear(x,c);
+    var padL=10,padR=10,y0=40,barH=44;
+    var W=c.width-padL-padR;
+    var pfFrac=ttft/total, dcFrac=tDecodeTotal/total;
+    x.font="11px "+css("--mono");
+    // prefill block
+    var pw=Math.max(6,W*pfFrac);
+    x.fillStyle=css("--acc2"); x.fillRect(padL,y0,pw,barH);
+    // decode block
+    x.fillStyle=css("--acc3"); x.fillRect(padL+pw,y0,W-pw,barH);
+    x.fillStyle="#08111a"; x.textAlign="center";
+    if(pw>44){x.fillText("PREFILL",padL+pw/2,y0+barH/2+4);}
+    x.fillText("DECODE  ("+glen+" steps)",padL+pw+(W-pw)/2,y0+barH/2+4);
+    // labels
+    x.fillStyle=css("--mut"); x.textAlign="left";
+    x.fillText("0",padL,y0-8);
+    x.textAlign="right"; x.fillText(ms(total),padL+W,y0-8);
+    x.textAlign="left";
+    x.fillText("← "+ms(ttft)+" to first token",padL,y0+barH+22);
+    x.textAlign="right";
+    x.fillText(ms(tpot)+"/token →",padL+W,y0+barH+22);
+    // decode step ticks
+    x.strokeStyle="rgba(8,17,26,.5)";
+    var steps=Math.min(glen,120);
+    for(var i=1;i<steps;i++){var xx=padL+pw+(W-pw)*i/steps;x.beginPath();x.moveTo(xx,y0);x.lineTo(xx,y0+barH);x.stroke();}
+    // annotation
+    x.textAlign="center";x.fillStyle=css("--dim");
+    x.fillText("one long parallel pass",padL+pw/2,y0+barH+50);
+    x.fillText("thousands of tiny memory-bound passes",padL+pw+(W-pw)/2,y0+barH+50);
+
+    // bars (normalize FLOPs and mem separately across the 4 to compare magnitudes)
+    var pfF=pf.flops, dfF=ds.flops*glen, pfM=pf.memBytes, dfM=ds.memBytes*glen;
+    var maxF=Math.max(pfF,dfF), maxM=Math.max(pfM,dfM);
+    document.getElementById("ph-bar-pf").style.width=(100*pfF/maxF)+"%";
+    document.getElementById("ph-bar-df").style.width=(100*dfF/maxF)+"%";
+    document.getElementById("ph-bar-pm").style.width=(100*pfM/maxM)+"%";
+    document.getElementById("ph-bar-dm").style.width=(100*dfM/maxM)+"%";
+    document.getElementById("ph-pf-flops").textContent=si(pfF,"F",1);
+    document.getElementById("ph-df-flops").textContent=si(dfF,"F",1);
+    document.getElementById("ph-pf-mem").textContent=bytesH(pfM);
+    document.getElementById("ph-df-mem").textContent=bytesH(dfM);
+
+    document.getElementById("ph-verdict").innerHTML=
+      "This request moves <b>"+bytesH(dfM)+"</b> of weights across HBM during decode but does only <b>"+si(dfF,"FLOP",1)+
+      "</b> of math — an arithmetic intensity of <b>"+ds.intensity.toFixed(1)+" FLOP/byte</b>. The GPU can sustain <b>"+
+      (g.flops/g.bw).toFixed(0)+" FLOP/byte</b> before it runs out of math, so decode leaves ~<b>"+
+      (100-100*ds.tCompute/ds.t).toFixed(0)+"%</b> of the silicon idle.";
+    document.getElementById("ph-note").innerHTML=
+      "<b>Read it this way:</b> prefill is a sprint (compute-bound, "+(100*pf.tCompute/pf.t).toFixed(0)+
+      "% util), decode is a slow drip (memory-bound). The only way to raise decode utilization is to <b>batch</b> — "+
+      "share that one expensive weight-read across many users. Bump batch size and watch the util climb. "+
+      "MoE models like DeepSeek-V3 cheat here: they read only ~37B active params per token, not all 671B — "+
+      (m.ap<m.p? "which is exactly what this preset does ("+si(m.ap,"",0)+" of "+si(m.p,"",0)+" params active)." : "the current dense model reads every one of its "+si(m.p,"",0)+" params each step.");
+  }
+  els.forEach(function(e){e.addEventListener("input",draw);});
+  RENDER.phases=draw;
+})();
+
+/* ================= 02 ROOFLINE ================= */
+(function(){
+  fillSel("rf-gpu",GPUS,function(g){return g.id;},function(g){return g.name;},"h100");
+  fillSel("rf-model",MODELS,function(m){return m.id;},function(m){return m.name;},"llama70b");
+  var els=["rf-gpu","rf-model","rf-bs","rf-seq"].map(function(i){return document.getElementById(i);});
+  function draw(){
+    var g=G(els[0].value), m=M(els[1].value), bs=+els[2].value, seq=+els[3].value;
+    document.getElementById("rf-bs-v").textContent=bs;
+    document.getElementById("rf-seq-v").textContent=commas(seq);
+    var ridge=g.flops/g.bw;
+    var dec=decodeStep(m,g,bs,seq);
+    var pre=prefill(m,g,1,seq);
+
+    var o=ctxOf("rf-canvas"),x=o.x,c=o.c; clear(x,c);
+    var padL=58,padB=42,padT=18,padR=16;
+    var W=c.width-padL-padR, H=c.height-padB-padT;
+    // log axes: intensity 0.1 .. 10000 ; perf: 1 TFLOP .. peak*1.5
+    var ix0=0.1, ix1=1e4;
+    var py0=1e12, py1=g.flops*1.6;
+    function X(I){return padL + (Math.log10(I)-Math.log10(ix0))/(Math.log10(ix1)-Math.log10(ix0))*W;}
+    function Y(P){return padT + H - (Math.log10(P)-Math.log10(py0))/(Math.log10(py1)-Math.log10(py0))*H;}
+    // grid
+    x.strokeStyle=css("--line");x.fillStyle=css("--dim");x.font="10px "+css("--mono");x.lineWidth=1;
+    var decs=[0.1,1,10,100,1000,10000];
+    x.textAlign="center";
+    decs.forEach(function(I){var xx=X(I);x.globalAlpha=.5;x.beginPath();x.moveTo(xx,padT);x.lineTo(xx,padT+H);x.stroke();x.globalAlpha=1;
+      x.fillText(I<1?I:si(I,"",0).trim(),xx,padT+H+15);});
+    x.textAlign="right";
+    [1e12,1e13,1e14,1e15,1e16].forEach(function(P){ if(P>py1)return; var yy=Y(P);x.globalAlpha=.5;x.beginPath();x.moveTo(padL,yy);x.lineTo(padL+W,yy);x.stroke();x.globalAlpha=1;
+      x.fillText(si(P,"F",0),padL-6,yy+3);});
+    // axis titles
+    x.fillStyle=css("--mut");x.textAlign="center";
+    x.fillText("arithmetic intensity  (FLOP / byte)  →",padL+W/2,padT+H+34);
+    x.save();x.translate(14,padT+H/2);x.rotate(-Math.PI/2);x.fillText("attainable  FLOP/s  →",0,0);x.restore();
+
+    // roofline: slanted (I*bw) then flat (peak)
+    x.strokeStyle=css("--good");x.lineWidth=2.5;x.beginPath();
+    var first=true;
+    for(var I=ix0;I<=ix1;I*=1.08){var perf=Math.min(g.flops,I*g.bw);var xx=X(I),yy=Y(perf);if(first){x.moveTo(xx,yy);first=false;}else x.lineTo(xx,yy);}
+    x.stroke();
+    // shade memory-bound region
+    var rx=X(ridge),ry=Y(g.flops);
+    x.fillStyle="rgba(122,162,255,.06)";x.fillRect(padL,padT,rx-padL,H);
+    x.fillStyle=css("--acc3");x.globalAlpha=.7;x.font="10px "+css("--mono");x.textAlign="center";
+    x.fillText("MEMORY-BOUND",(padL+rx)/2,padT+14);x.globalAlpha=1;
+    x.fillStyle=css("--acc2");x.globalAlpha=.7;x.textAlign="center";
+    x.fillText("COMPUTE-BOUND",Math.min(padL+W-70,(rx+padL+W)/2),padT+14);x.globalAlpha=1;
+    // ridge point marker + label (below the roof so it never collides with the region tags)
+    x.fillStyle=css("--violet");x.beginPath();x.arc(rx,ry,5,0,7);x.fill();
+    x.fillStyle=css("--violet");x.textAlign="center";x.font="10px "+css("--mono");
+    x.fillText("ridge "+ridge.toFixed(0)+" F/B",Math.min(rx,padL+W-42),ry+20);
+
+    // plot points (flip label side near the right edge; drop it below the region tags near the top roof)
+    function pt(I,perf,color,label){
+      var xx=X(Math.max(ix0,Math.min(ix1,I))),yy=Y(Math.min(perf,py1));
+      x.strokeStyle="rgba(8,10,14,.9)";x.lineWidth=2;
+      x.fillStyle=color;x.beginPath();x.arc(xx,yy,6,0,7);x.fill();x.stroke();
+      x.fillStyle=color;x.font="11px "+css("--mono");
+      var ly = yy<padT+40 ? yy+24 : yy+4;
+      if(xx>padL+W*0.62){x.textAlign="right";x.fillText(label,xx-11,ly);}
+      else{x.textAlign="left";x.fillText(label,xx+11,ly);}
+    }
+    // decode point: intensity = dec.intensity, attained perf = min(peak, I*bw)
+    var decPerf=Math.min(g.flops,dec.intensity*g.bw);
+    var prePerf=Math.min(g.flops,pre.intensity*g.bw);
+    pt(pre.intensity,prePerf,css("--acc2"),"prefill  I="+pre.intensity.toFixed(0));
+    pt(dec.intensity,decPerf,css("--acc3"),"decode  I="+dec.intensity.toFixed(1));
+
+    // stats
+    var st=document.getElementById("rf-stats");st.innerHTML="";
+    function stat(k,v,cls){st.innerHTML+='<div class="stat"><div class="k">'+k+'</div><div class="v '+(cls||"")+'">'+v+'</div></div>';}
+    stat("Ridge point",ridge.toFixed(0)+" F/B","violet");
+    stat("Decode intensity",dec.intensity.toFixed(1)+" F/B","acc3");
+    stat("Decode util",(100*decPerf/g.flops).toFixed(1)+"%",(decPerf/g.flops<0.3?"bad":"warn"));
+    stat("Prefill util",(100*prePerf/g.flops).toFixed(0)+"%","acc2");
+
+    document.getElementById("rf-note").innerHTML=
+      "To reach peak FLOPs you need intensity ≥ the ridge (<b>"+ridge.toFixed(0)+" FLOP/byte</b>). "+
+      "Decode at batch "+bs+" sits at <b>"+dec.intensity.toFixed(1)+"</b> — "+
+      (dec.intensity<ridge? "still on the memory wall. It would take a batch of ~<b>"+Math.ceil(ridge)+"</b> to become compute-bound."
+        : "past the ridge: you're finally compute-bound and using the cores.")+
+      " Prefill lives on the flat roof because it reuses each weight across "+commas(seq)+" tokens.";
+  }
+  els.forEach(function(e){e.addEventListener("input",draw);});
+  RENDER.roofline=draw;
+})();
+
+/* ================= 03 PAGED ATTENTION ================= */
+(function(){
+  fillSel("kv-model",MODELS,function(m){return m.id;},function(m){return m.name;},"llama8b");
+  fillSel("kv-gpu",GPUS,function(g){return g.id;},function(g){return g.name;},"a100");
+  var mode="contig";
+  var modeEl=document.getElementById("kv-mode");
+  modeEl.addEventListener("click",function(e){var b=e.target.closest("button");if(!b)return;
+    mode=b.dataset.m;modeEl.querySelectorAll("button").forEach(function(x){x.classList.toggle("on",x===b);});draw();});
+  var els=["kv-model","kv-gpu","kv-max","kv-avg","kv-blk"].map(function(i){return document.getElementById(i);});
+  function draw(){
+    var m=M(els[0].value),g=G(els[1].value);
+    var maxc=+els[2].value, avg=+els[3].value, blk=+els[4].value;
+    if(avg>maxc){avg=maxc;els[3].value=maxc;}
+    document.getElementById("kv-max-v").textContent=commas(maxc);
+    document.getElementById("kv-avg-v").textContent=commas(avg);
+    document.getElementById("kv-blk-v").textContent=blk+" tok";
+
+    var perTok=kvPerToken(m);
+    // KV budget = GPU mem minus weights (assume weights resident)
+    var kvBudget=Math.max(0, g.mem - weightBytes(m) - 0.10*g.mem); // reserve ~10% for activations/overhead
+    var blockBytes=blk*perTok;
+
+    var reqBytes, wastePer, concurrency, usedBytes;
+    if(mode==="contig"){
+      reqBytes = maxc*perTok;                       // reserve max for every request
+      concurrency = Math.floor(kvBudget/reqBytes);
+      usedBytes = concurrency*avg*perTok;
+      wastePer = (maxc-avg)*perTok;
+    } else {
+      // paged: round the actual length up to whole blocks
+      var blocksNeeded = Math.ceil(avg/blk);
+      reqBytes = blocksNeeded*blockBytes;
+      concurrency = Math.floor(kvBudget/reqBytes);
+      usedBytes = concurrency*avg*perTok;
+      wastePer = (blocksNeeded*blk-avg)*perTok;
+    }
+    var reservedBytes=concurrency*reqBytes;
+    var util = reservedBytes>0 ? usedBytes/reservedBytes : 0;
+
+    var st=document.getElementById("kv-stats");st.innerHTML="";
+    function stat(k,v,cls,sub){st.innerHTML+='<div class="stat"><div class="k">'+k+'</div><div class="v '+(cls||"")+'">'+v+(sub?' <small>'+sub+'</small>':'')+'</div></div>';}
+    stat("KV / token",bytesH(perTok),"acc3");
+    stat("KV budget",bytesH(kvBudget),"");
+    stat("Concurrent reqs",commas(concurrency),(mode==="paged"?"good":"warn"));
+    stat("Memory used",(100*util).toFixed(0)+"%",(util>0.85?"good":util>0.5?"warn":"bad"));
+    stat("Waste / request",bytesH(wastePer),(mode==="paged"?"good":"bad"));
+
+    // canvas memory map
+    var o=ctxOf("kv-canvas"),x=o.x,c=o.c; clear(x,c);
+    var cols=48, rows=18, cellsTotal=cols*rows;
+    var cw=(c.width-20)/cols, ch=(c.height-40)/rows;
+    var bytesPerCell=kvBudget/cellsTotal;
+    // fill cells: for each request, "used" cells then "wasted" cells (contig) ; paged interleaves used with tiny waste
+    var usedCells=Math.round(usedBytes/bytesPerCell);
+    var reservedCells=Math.round(reservedBytes/bytesPerCell);
+    reservedCells=Math.min(reservedCells,cellsTotal);
+    usedCells=Math.min(usedCells,reservedCells);
+    x.font="10px "+css("--mono");
+    for(var i=0;i<cellsTotal;i++){
+      var cx=10+(i%cols)*cw, cy=10+Math.floor(i/cols)*ch;
+      var col;
+      if(mode==="contig"){
+        // group into per-request stripes of reqCells; within stripe, first avgCells used, rest wasted
+        var reqCells=reservedCells/Math.max(1,concurrency);
+        var pos=i%Math.max(1,Math.round(reqCells));
+        var reqIdx=Math.floor(i/Math.max(1,Math.round(reqCells)));
+        var avgCells=avg/maxc*reqCells;
+        if(i>=reservedCells) col=null;
+        else if(pos<avgCells) col=css("--acc");
+        else col="#3a2530";
+      } else {
+        if(i>=reservedCells) col=null;
+        else if(i<usedCells) col=css("--acc");
+        else col="#3a2530";
+      }
+      if(col){x.fillStyle=col;x.fillRect(cx+0.5,cy+0.5,cw-1.5,ch-1.5);}
+      else{x.strokeStyle=css("--line");x.strokeRect(cx+0.5,cy+0.5,cw-1.5,ch-1.5);}
+    }
+    x.fillStyle=css("--mut");x.textAlign="left";
+    x.fillText((mode==="contig"?"Contiguous: each request reserves max_context — the tail sits idle":
+      "Paged: cache stored in "+blk+"-token blocks, allocated on demand — waste ≤ 1 block/req"),12,c.height-14);
+
+    var gain = "";
+    document.getElementById("kv-note").innerHTML=
+      (mode==="contig"
+        ? "Reserving <b>"+commas(maxc)+"</b> tokens per request when the average is only <b>"+commas(avg)+
+          "</b> throws away <b>"+bytesH(wastePer)+"</b> per request. That caps you at <b>"+commas(concurrency)+
+          "</b> concurrent users and <b>"+(100*util).toFixed(0)+"%</b> memory utilization. Switch the allocator to PagedAttention →"
+        : "By allocating "+blk+"-token blocks on demand, waste drops to <b>"+bytesH(wastePer)+
+          "</b> per request (at most one partial block). You now fit <b>"+commas(concurrency)+
+          "</b> concurrent users at <b>"+(100*util).toFixed(0)+"%</b> utilization. This is why vLLM served 2–4× more traffic on the same GPUs — no model change, just memory management.");
+  }
+  els.forEach(function(e){e.addEventListener("input",draw);});
+  RENDER.kv=draw;
+})();
+
+/* ================= 04 CONTINUOUS BATCHING ================= */
+(function(){
+  var lanesEl=document.getElementById("cb-lanes"),nEl=document.getElementById("cb-n"),
+      varEl=document.getElementById("cb-var"),spdEl=document.getElementById("cb-spd");
+  var reqs=[], running=false, raf=null;
+  function rnd(seed){ // deterministic-ish per traffic
+    return Math.random();
+  }
+  function genTraffic(){
+    var n=+nEl.value, variance=+varEl.value/100;
+    reqs=[];
+    for(var i=0;i<n;i++){
+      var base=8;
+      var spread=variance* (2+30*Math.random());
+      var len=Math.max(2,Math.round(base + spread + (Math.random()*10-5)));
+      reqs.push({id:i, len:len, arrive:Math.floor(Math.random()*Math.max(1,n*0.4))});
+    }
+    reqs.sort(function(a,b){return a.arrive-b.arrive;});
+    document.getElementById("cb-lanes-v").textContent=lanesEl.value;
+    document.getElementById("cb-n-v").textContent=n;
+    document.getElementById("cb-var-v").textContent=variance<0.33?"low":variance<0.66?"medium":"high";
+    document.getElementById("cb-spd-v").textContent=(spdEl.value/12).toFixed(1)+"×";
+  }
+  // simulate static batching: process in groups of `lanes`; group finishes when its longest member done
+  function simStatic(lanes){
+    var timeline=[]; // per step, array of lane occupancy {id or null}
+    var q=reqs.slice();
+    var t=0, done=0, busySteps=0, totalSteps=0;
+    var completion={};
+    while(q.length){
+      var group=q.splice(0,lanes);
+      var maxLen=0; group.forEach(function(r){if(r.len>maxLen)maxLen=r.len;});
+      for(var s=0;s<maxLen;s++){
+        var row=[];
+        for(var l=0;l<lanes;l++){
+          var r=group[l];
+          if(r && s<r.len){row.push(r.id);busySteps++;}
+          else row.push(null);
+          totalSteps++;
+        }
+        timeline.push(row);
+      }
+      group.forEach(function(r){if(r)completion[r.id]=timeline.length;});
+    }
+    return {timeline:timeline, busy:busySteps, total:totalSteps, steps:timeline.length, completion:completion};
+  }
+  // continuous batching: greedy fill lanes each step, evict finished, admit next
+  function simCont(lanes){
+    var timeline=[];
+    var q=reqs.slice();
+    var active=[]; // {id,rem}
+    var busySteps=0,totalSteps=0,step=0;
+    var completion={};
+    var arrived=function(tt){ // admit any request whose arrive<=tt (compress arrivals to step index proportion)
+    };
+    var qi=0;
+    while(qi<q.length || active.length){
+      // admit
+      while(active.length<lanes && qi<q.length){ active.push({id:q[qi].id,rem:q[qi].len}); qi++; }
+      var row=[];
+      for(var l=0;l<lanes;l++){
+        if(l<active.length){row.push(active[l].id);active[l].rem--;busySteps++;}
+        else row.push(null);
+        totalSteps++;
+      }
+      timeline.push(row);
+      // evict finished
+      for(var a=active.length-1;a>=0;a--){ if(active[a].rem<=0){completion[active[a].id]=timeline.length;active.splice(a,1);} }
+      step++;
+      if(step>5000)break;
+    }
+    return {timeline:timeline, busy:busySteps, total:totalSteps, steps:timeline.length, completion:completion};
+  }
+  var stat, cont, progress=0;
+  function drawTimeline(canvasId,sim,color,upto){
+    var o=ctxOf(canvasId),x=o.x,c=o.c; clear(x,c);
+    var lanes=+lanesEl.value;
+    var steps=sim.steps;
+    var padL=8,padT=8,padB=8;
+    var laneH=(c.height-padT-padB)/lanes;
+    var stepW=(c.width-padL-8)/Math.max(1,steps);
+    var shown=Math.floor(steps*upto);
+    for(var s=0;s<shown;s++){
+      var row=sim.timeline[s];
+      for(var l=0;l<lanes;l++){
+        var cx=padL+s*stepW, cy=padT+l*laneH;
+        if(row[l]!==null){
+          // color by request id hue for variety
+          var hue=(row[l]*47)%360;
+          x.fillStyle="hsl("+hue+",55%,58%)";
+          x.fillRect(cx,cy+1,Math.max(1,stepW-0.3),laneH-2);
+        } else {
+          x.strokeStyle=css("--line");x.globalAlpha=.4;
+          x.strokeRect(cx+0.5,cy+1.5,Math.max(1,stepW-1),laneH-3);x.globalAlpha=1;
+        }
+      }
+    }
+    // progress cursor
+    if(upto<1){var px=padL+shown*stepW;x.strokeStyle="#fff";x.globalAlpha=.6;x.beginPath();x.moveTo(px,0);x.lineTo(px,c.height);x.stroke();x.globalAlpha=1;}
+  }
+  function updStats(upto){
+    var s1=stat, s2=cont;
+    var lanes=+lanesEl.value;
+    var u1=s1.busy/s1.total, u2=s2.busy/s2.total;
+    var st=document.getElementById("cb-stats");st.innerHTML="";
+    function row(k,v,cls){st.innerHTML+='<div class="stat"><div class="k">'+k+'</div><div class="v '+(cls||"")+'">'+v+'</div></div>';}
+    row("Static steps",commas(s1.steps),"warn");
+    row("Continuous steps",commas(s2.steps),"good");
+    row("Static GPU util",(100*u1).toFixed(0)+"%",(u1<0.6?"bad":"warn"));
+    row("Continuous util",(100*u2).toFixed(0)+"%","good");
+    var speedup=s1.steps/s2.steps;
+    row("Throughput gain",speedup.toFixed(2)+"×","good");
+    document.getElementById("cb-note").innerHTML=
+      "Same "+nEl.value+" requests, same "+lanes+" lanes. Static batching wastes <b>"+(100*(1-u1)).toFixed(0)+
+      "%</b> of GPU-steps waiting on the slowest sequence in each group. Continuous batching backfills freed lanes immediately, "+
+      "finishing <b>"+speedup.toFixed(2)+"× sooner</b> at <b>"+(100*u2).toFixed(0)+"%</b> utilization. "+
+      "The gap widens with length variance — try the variance slider.";
+  }
+  function build(){ genTraffic(); stat=simStatic(+lanesEl.value); cont=simCont(+lanesEl.value); progress=1; drawTimeline("cb-static",stat,null,1); drawTimeline("cb-cont",cont,null,1); updStats(1); }
+  function run(){
+    if(running)return; build(); running=true; progress=0;
+    var speed=+spdEl.value/12;
+    function frame(){
+      progress+=0.006*speed*4;
+      if(progress>=1){progress=1;running=false;}
+      drawTimeline("cb-static",stat,null,progress);
+      drawTimeline("cb-cont",cont,null,progress);
+      if(running) raf=requestAnimationFrame(frame); else updStats(1);
+    }
+    updStats(1);
+    frame();
+  }
+  document.getElementById("cb-run").addEventListener("click",run);
+  document.getElementById("cb-reset").addEventListener("click",function(){if(raf)cancelAnimationFrame(raf);running=false;build();});
+  [lanesEl,nEl,varEl].forEach(function(e){e.addEventListener("input",function(){if(raf)cancelAnimationFrame(raf);running=false;build();});});
+  spdEl.addEventListener("input",function(){document.getElementById("cb-spd-v").textContent=(spdEl.value/12).toFixed(1)+"×";});
+  RENDER.batch=function(){ if(!stat) build(); };
+})();
+
+/* ================= 05 PARALLELISM ================= */
+(function(){
+  fillSel("pp-model",MODELS,function(m){return m.id;},function(m){return m.name;},"llama70b");
+  fillSel("pp-gpu",GPUS,function(g){return g.id;},function(g){return g.name;},"h100");
+  var els=["pp-model","pp-gpu","pp-tp","pp-link","pp-bs"].map(function(i){return document.getElementById(i);});
+  // model: decode step time on N GPUs (tensor parallel). compute/N + comm.
+  // comm per layer ~ all-reduce of activations: 2*(N-1)/N * batch * d_model * FP16 bytes, twice per layer (attn+mlp)
+  function stepTime(m,g,N,batch,linkBw,ctx){
+    var wBytesPer = activeWeightBytes(m)/N;        // each GPU holds 1/N of weights
+    var kvPer = batch*ctx*kvPerToken(m)/N;
+    var tMem = (wBytesPer+kvPer)/g.bw;
+    var tCompute = (2*m.ap*batch/N)/g.flops;
+    var tCore = Math.max(tMem,tCompute);
+    // all-reduce: ~2 collectives per layer, each moves 2*(N-1)/N*batch*dm*2 bytes
+    var commBytes = N>1 ? 2*m.L*2*(N-1)/N*batch*m.dm*FP16 : 0;
+    var tComm = commBytes/linkBw;
+    return {t:tCore+tComm, tCore:tCore, tComm:tComm};
+  }
+  function draw(){
+    var m=M(els[0].value),g=G(els[1].value),tp=+els[2].value,link=LINKS[+els[3].value],bs=+els[4].value;
+    document.getElementById("pp-tp-v").textContent=tp;
+    document.getElementById("pp-link-v").textContent=link.name;
+    document.getElementById("pp-bs-v").textContent=bs;
+    var ctx=4096;
+
+    var wPerGpu=weightBytes(m)/tp;
+    var kvPerGpu=bs*ctx*kvPerToken(m)/tp;
+    var needPer=wPerGpu+kvPerGpu;
+    var fits=needPer < g.mem*0.92;
+    var minGpus=Math.ceil(weightBytes(m)/(g.mem*0.85));
+
+    var base=stepTime(m,g,1,bs,link.bw,ctx);
+    var cur=stepTime(m,g,tp,bs,link.bw,ctx);
+    var speedup= base.t/cur.t;
+    var eff=speedup/tp;
+
+    var st=document.getElementById("pp-stats");st.innerHTML="";
+    function stat(k,v,cls,sub){st.innerHTML+='<div class="stat"><div class="k">'+k+'</div><div class="v '+(cls||"")+'">'+v+(sub?' <small>'+sub+'</small>':'')+'</div></div>';}
+    stat("Mem / GPU",bytesH(needPer),(fits?"good":"bad"));
+    stat("Fits?",fits?"yes":"NO — OOM",(fits?"good":"bad"));
+    stat("Min GPUs to fit",minGpus,"acc");
+    stat("Speedup @ TP="+tp,speedup.toFixed(2)+"×",(eff>0.7?"good":eff>0.4?"warn":"bad"));
+    stat("Parallel efficiency",(100*eff).toFixed(0)+"%",(eff>0.7?"good":eff>0.4?"warn":"bad"));
+    stat("Comm overhead",(100*cur.tComm/cur.t).toFixed(0)+"%",(cur.tComm/cur.t>0.3?"bad":"warn"));
+
+    // curve
+    var o=ctxOf("pp-canvas"),x=o.x,c=o.c;clear(x,c);
+    var padL=48,padB=36,padT=16,padR=16;
+    var W=c.width-padL-padR,H=c.height-padB-padT;
+    var maxN=16;
+    var speeds=[],effs=[],comms=[];
+    for(var N=1;N<=maxN;N++){var s=stepTime(m,g,N,bs,link.bw,ctx);speeds.push(base.t/s.t);comms.push(s.tComm/s.t);}
+    var maxS=maxN;
+    function X(N){return padL+(N-1)/(maxN-1)*W;}
+    function Y(s){return padT+H-(s/maxS)*H;}
+    // grid
+    x.strokeStyle=css("--line");x.fillStyle=css("--dim");x.font="10px "+css("--mono");x.globalAlpha=.5;
+    for(var s=0;s<=maxS;s+=2){var yy=Y(s);x.beginPath();x.moveTo(padL,yy);x.lineTo(padL+W,yy);x.stroke();}
+    x.globalAlpha=1;x.textAlign="right";
+    for(s=0;s<=maxS;s+=2){x.fillText(s+"×",padL-6,Y(s)+3);}
+    x.textAlign="center";x.fillStyle=css("--mut");
+    for(var N2=1;N2<=maxN;N2+=(maxN>8?2:1)){x.fillText(N2,X(N2),padT+H+16);}
+    x.fillText("tensor-parallel GPUs →",padL+W/2,padT+H+30);
+    // ideal line
+    x.strokeStyle=css("--dim");x.setLineDash([4,4]);x.lineWidth=1.5;x.beginPath();x.moveTo(X(1),Y(1));x.lineTo(X(maxN),Y(maxN));x.stroke();x.setLineDash([]);
+    // actual speedup
+    x.strokeStyle=css("--acc");x.lineWidth=2.5;x.beginPath();
+    speeds.forEach(function(s,i){var xx=X(i+1),yy=Y(s);if(i===0)x.moveTo(xx,yy);else x.lineTo(xx,yy);});x.stroke();
+    // comm overhead (secondary, scaled to top)
+    x.strokeStyle=css("--acc2");x.lineWidth=1.5;x.globalAlpha=.8;x.beginPath();
+    comms.forEach(function(cm,i){var xx=X(i+1),yy=padT+H-(cm)*H;if(i===0)x.moveTo(xx,yy);else x.lineTo(xx,yy);});x.stroke();x.globalAlpha=1;
+    // current point
+    x.fillStyle=css("--acc");x.beginPath();x.arc(X(tp),Y(Math.min(maxS,speedup)),6,0,7);x.fill();
+    x.fillStyle=css("--ink");x.textAlign="left";x.font="11px "+css("--mono");
+    x.fillText("TP="+tp+"  "+speedup.toFixed(1)+"×",X(tp)+9,Y(Math.min(maxS,speedup))-6);
+
+    document.getElementById("pp-note").innerHTML=
+      (fits? "The model fits: <b>"+bytesH(needPer)+"</b> per GPU under the "+bytesH(g.mem)+" cap. "
+           : "<b style='color:var(--bad)'>Out of memory</b> at TP="+tp+": needs "+bytesH(needPer)+"/GPU. Raise the TP degree until it fits (min "+Math.max(tp,Math.ceil(weightBytes(m)/(g.mem*0.85)))+").")+
+      " With the "+link.name+" interconnect ("+bytesH(link.bw)+"/s), all-reduce eats <b>"+(100*cur.tComm/cur.t).toFixed(0)+
+      "%</b> of each step at TP="+tp+". "+
+      (eff<0.5? "Efficiency has collapsed below 50% — you're paying for GPUs that mostly talk to each other. A slower link (PCIe/Ethernet) makes this dramatically worse."
+              : "Scaling still pays here. Switch the interconnect to PCIe or Ethernet to watch efficiency crater.");
+    document.getElementById("pp-mem").innerHTML=
+      '<div class="barrow"><span class="lab">weights/GPU</span><div class="track"><div class="fill" style="background:var(--acc);width:'+
+      Math.min(100,100*wPerGpu/g.mem)+'%"></div></div><span class="val">'+bytesH(wPerGpu)+'</span></div>'+
+      '<div class="barrow"><span class="lab">KV/GPU</span><div class="track"><div class="fill" style="background:var(--acc3);width:'+
+      Math.min(100,100*kvPerGpu/g.mem)+'%"></div></div><span class="val">'+bytesH(kvPerGpu)+'</span></div>';
+  }
+  els.forEach(function(e){e.addEventListener("input",draw);});
+  RENDER.parallel=draw;
+})();
+
+/* ================= 06 TOKENOMICS ================= */
+(function(){
+  fillSel("ec-model",MODELS,function(m){return m.id;},function(m){return m.name;},"llama8b");
+  fillSel("ec-gpu",GPUS,function(g){return g.id;},function(g){return g.name;},"h100");
+  var els=["ec-model","ec-gpu","ec-price","ec-bs","ec-ctx"].map(function(i){return document.getElementById(i);});
+  document.getElementById("ec-gpu").addEventListener("change",function(){
+    var g=G(document.getElementById("ec-gpu").value);
+    document.getElementById("ec-price").value=Math.round(g.price*100);
+    draw();
+  });
+  function metrics(m,g,batch,ctx,pricePerHr){
+    var ds=decodeStep(m,g,batch,ctx);
+    var throughput=batch/ds.t;                  // tokens/sec across all users
+    var tpot=ds.t;                              // per-user latency per token
+    var pricePerSec=pricePerHr/3600;
+    var costPer1M= pricePerSec/throughput*1e6;  // $ per 1M output tokens
+    return {throughput:throughput, tpot:tpot, costPer1M:costPer1M, ds:ds};
+  }
+  function draw(){
+    var m=M(els[0].value),g=G(els[1].value),price=+els[2].value/100,bs=+els[3].value,ctx=+els[4].value;
+    document.getElementById("ec-price-v").textContent=usd(price);
+    document.getElementById("ec-bs-v").textContent=bs;
+    document.getElementById("ec-ctx-v").textContent=commas(ctx);
+
+    // check memory feasibility of batch
+    var kvBudget=Math.max(0,g.mem-weightBytes(m)-0.10*g.mem);
+    var maxBatch=Math.floor(kvBudget/(ctx*kvPerToken(m)));
+    var feasible=bs<=maxBatch;
+
+    var cur=metrics(m,g,bs,ctx,price);
+
+    var st=document.getElementById("ec-stats");st.innerHTML="";
+    function stat(k,v,cls,sub){st.innerHTML+='<div class="stat"><div class="k">'+k+'</div><div class="v '+(cls||"")+'">'+v+(sub?' <small>'+sub+'</small>':'')+'</div></div>';}
+    stat("$ / 1M tokens",usd(cur.costPer1M),(cur.costPer1M<1?"good":cur.costPer1M<5?"warn":"bad"));
+    stat("Throughput",si(cur.throughput,"",0).trim(),"acc","tok/s");
+    stat("Per-user speed",(1/cur.tpot).toFixed(0),(1/cur.tpot>20?"good":"warn"),"tok/s");
+    stat("Max batch (mem)",commas(maxBatch),(feasible?"good":"bad"));
+    stat("GPU util",(100*cur.ds.tCompute/cur.ds.t).toFixed(0)+"%","");
+
+    // curve: cost/1M and tpot vs batch
+    var o=ctxOf("ec-canvas"),x=o.x,c=o.c;clear(x,c);
+    var padL=54,padR=54,padB=36,padT=16;
+    var W=c.width-padL-padR,H=c.height-padB-padT;
+    var B0=1,B1=Math.max(64,Math.min(512,maxBatch||512));
+    var pts=[];
+    for(var b=B0;b<=B1;b=Math.ceil(b*1.15)){pts.push(metricsAt(b));}
+    if(pts[pts.length-1].b!==B1)pts.push(metricsAt(B1));
+    function metricsAt(b){var mm=metrics(m,g,b,ctx,price);return {b:b,cost:mm.costPer1M,tpot:mm.tpot};}
+    var costMin=Infinity,costMax=0,tpotMax=0;
+    pts.forEach(function(p){costMin=Math.min(costMin,p.cost);costMax=Math.max(costMax,p.cost);tpotMax=Math.max(tpotMax,p.tpot);});
+    function X(b){return padL+(Math.log10(b)-Math.log10(B0))/(Math.log10(B1)-Math.log10(B0)+1e-9)*W;}
+    function Yc(v){var lo=Math.log10(costMin),hi=Math.log10(costMax);return padT+H-(Math.log10(v)-lo)/(hi-lo+1e-9)*H;}
+    function Yt(v){return padT+H-(v/tpotMax)*H;}
+    // grid & x labels
+    x.strokeStyle=css("--line");x.globalAlpha=.5;x.fillStyle=css("--dim");x.font="10px "+css("--mono");
+    [1,2,4,8,16,32,64,128,256,512].forEach(function(b){if(b<B0||b>B1)return;var xx=X(b);x.beginPath();x.moveTo(xx,padT);x.lineTo(xx,padT+H);x.stroke();});
+    x.globalAlpha=1;x.textAlign="center";x.fillStyle=css("--mut");
+    [1,4,16,64,256].forEach(function(b){if(b<B0||b>B1)return;x.fillText(b,X(b),padT+H+15);});
+    x.fillText("batch size (log) →",padL+W/2,padT+H+30);
+    // cost curve (green)
+    x.strokeStyle=css("--good");x.lineWidth=2.5;x.beginPath();
+    pts.forEach(function(p,i){var xx=X(p.b),yy=Yc(p.cost);if(i===0)x.moveTo(xx,yy);else x.lineTo(xx,yy);});x.stroke();
+    // tpot curve (red)
+    x.strokeStyle=css("--bad");x.lineWidth=2;x.globalAlpha=.9;x.beginPath();
+    pts.forEach(function(p,i){var xx=X(p.b),yy=Yt(p.tpot);if(i===0)x.moveTo(xx,yy);else x.lineTo(xx,yy);});x.stroke();x.globalAlpha=1;
+    // axis labels
+    x.fillStyle=css("--good");x.textAlign="left";x.font="10px "+css("--mono");
+    x.fillText("$/1M "+usd(costMax),padL+4,Yc(costMax)+4);
+    x.fillText("$/1M "+usd(costMin),padL+4,Yc(costMin)-4);
+    x.fillStyle=css("--bad");x.textAlign="right";
+    x.fillText(ms(tpotMax)+"/tok",padL+W-4,Yt(tpotMax)+10);
+    // operating point
+    if(feasible){
+      var ox=X(Math.min(B1,bs));
+      x.strokeStyle=css("--acc2");x.setLineDash([4,3]);x.beginPath();x.moveTo(ox,padT);x.lineTo(ox,padT+H);x.stroke();x.setLineDash([]);
+      x.fillStyle=css("--acc2");x.beginPath();x.arc(ox,Yc(cur.costPer1M),5,0,7);x.fill();
+      x.beginPath();x.arc(ox,Yt(cur.tpot),5,0,7);x.fill();
+    }
+
+    // verdict vs a "published API price"
+    var apiPrice=0.60; // illustrative blended $/1M output for a mid model
+    document.getElementById("ec-note").innerHTML=
+      "Serving one user (batch 1) costs <b>"+usd(metrics(m,g,1,ctx,price).costPer1M)+
+      "</b> per 1M tokens on this GPU. Packing <b>"+bs+"</b> users into each pass drops that to <b>"+usd(cur.costPer1M)+
+      "</b> — a <b>"+(metrics(m,g,1,ctx,price).costPer1M/cur.costPer1M).toFixed(0)+"×</b> reduction — because they all share one weight-read. "+
+      (feasible?"":"<br><b style='color:var(--bad)'>⚠ This batch won't fit in memory</b> (max "+commas(maxBatch)+" at "+commas(ctx)+"-token context). Shrink context or batch.");
+    document.getElementById("ec-verdict").innerHTML=
+      "At your operating point each user still gets <b>"+(1/cur.tpot).toFixed(0)+" tok/s</b>"+
+      ((1/cur.tpot)<15?" — <b style='color:var(--warn)'>sluggish</b>; the batch is starving individual latency to win on cost." :" — snappy enough for chat.")+
+      " Your marginal cost of <b>"+usd(cur.costPer1M)+"/1M</b> "+
+      (cur.costPer1M<apiPrice? "<b style='color:var(--good)'>undercuts</b> a typical ~"+usd(apiPrice)+"/1M API price — this deployment could be profitable."
+        : "sits <b style='color:var(--bad)'>above</b> a typical ~"+usd(apiPrice)+"/1M API price. To compete you need bigger batches, a cheaper GPU-hour, an MoE model, or quantization.")+
+      " This single tradeoff — cost↓ vs latency↑ as batch grows — is the entire economics of the inference business.";
+  }
+  els.forEach(function(e){e.addEventListener("input",draw);});
+  RENDER.econ=draw;
+})();
+
+/* initial paint */
+RENDER.phases && RENDER.phases();
+})();
+</script>
+</body>
+</html>
