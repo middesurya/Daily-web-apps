@@ -1,0 +1,906 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>KVCacheLab — The Memory Wall of LLM Inference</title>
+<meta name="description" content="Interactive laboratory on the KV-cache memory wall of LLM inference: MHA/MQA/GQA/MLA, PagedAttention, KV quantization, StreamingLLM attention sinks, sparse eviction, and the prefill/decode roofline. Real in-browser computation, dependency-free.">
+<style>
+  :root{
+    --bg:#0a0e14; --bg2:#0f141d; --panel:#121926; --panel2:#0d1420;
+    --border:#1e2a3a; --border2:#2a3a4f;
+    --txt:#dbe4f0; --dim:#8595ab; --faint:#5a6a80;
+    --accent:#33d6c4; --accent2:#5b8cff; --hot:#ff5d73; --warn:#ffb454; --good:#7ee787; --purple:#c792ea;
+    --mono:'SFMono-Regular',ui-monospace,'JetBrains Mono',Menlo,Consolas,monospace;
+    --sans:-apple-system,BlinkMacSystemFont,'Segoe UI',Inter,Roboto,sans-serif;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{background:var(--bg);color:var(--txt);font-family:var(--sans);line-height:1.55;-webkit-font-smoothing:antialiased}
+  a{color:var(--accent2)}
+  .wrap{max-width:1180px;margin:0 auto;padding:0 20px}
+
+  header.top{border-bottom:1px solid var(--border);background:linear-gradient(180deg,#0c1119,#0a0e14);position:relative;overflow:hidden}
+  header.top::before{content:"";position:absolute;inset:0;background:
+    radial-gradient(600px 200px at 15% -20%,rgba(51,214,196,.10),transparent),
+    radial-gradient(500px 220px at 85% -30%,rgba(91,140,255,.10),transparent);pointer-events:none}
+  .hero{padding:34px 0 26px;position:relative}
+  .badge{display:inline-flex;gap:7px;align-items:center;font-family:var(--mono);font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--accent);border:1px solid var(--border2);border-radius:999px;padding:5px 11px;background:rgba(51,214,196,.05)}
+  .badge .dot{width:7px;height:7px;border-radius:50%;background:var(--accent);box-shadow:0 0 10px var(--accent)}
+  h1.title{font-size:38px;line-height:1.05;margin:16px 0 8px;font-weight:800;letter-spacing:-.02em}
+  h1.title .k{color:var(--accent)} h1.title .v{color:var(--accent2)}
+  .sub{color:var(--dim);font-size:16px;max-width:760px;margin:0}
+  .metaline{margin-top:14px;font-family:var(--mono);font-size:12px;color:var(--faint);display:flex;gap:16px;flex-wrap:wrap}
+  .metaline b{color:var(--dim);font-weight:500}
+
+  nav.tabs{position:sticky;top:0;z-index:20;background:rgba(10,14,20,.92);backdrop-filter:blur(10px);border-bottom:1px solid var(--border)}
+  .tabrow{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none}
+  .tabrow::-webkit-scrollbar{display:none}
+  .tab{flex:0 0 auto;padding:13px 15px;font-size:13px;color:var(--dim);cursor:pointer;border-bottom:2px solid transparent;white-space:nowrap;font-weight:500;transition:.15s;user-select:none}
+  .tab .n{font-family:var(--mono);color:var(--faint);margin-right:7px;font-size:11px}
+  .tab:hover{color:var(--txt);background:rgba(255,255,255,.02)}
+  .tab.active{color:var(--txt);border-bottom-color:var(--accent)}
+  .tab.active .n{color:var(--accent)}
+
+  section.mod{display:none;padding:30px 0 60px;animation:fade .25s ease}
+  section.mod.active{display:block}
+  @keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+  .modhead{margin-bottom:20px}
+  .modhead .eyebrow{font-family:var(--mono);font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--accent)}
+  .modhead h2{font-size:26px;margin:6px 0 8px;font-weight:750;letter-spacing:-.01em}
+  .modhead p{color:var(--dim);margin:0;max-width:820px;font-size:15px}
+
+  .grid{display:grid;gap:18px}
+  .g2{grid-template-columns:1fr 1fr}
+  .g3{grid-template-columns:1fr 1fr 1fr}
+  .g-side{grid-template-columns:340px 1fr}
+  @media(max-width:860px){.g2,.g3,.g-side{grid-template-columns:1fr}}
+
+  .card{background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:18px}
+  .card h3{margin:0 0 4px;font-size:14px;font-weight:650;letter-spacing:.01em}
+  .card .hint{color:var(--faint);font-size:12.5px;margin:0 0 14px}
+  .card.tight{padding:14px}
+
+  label.ctl{display:block;margin:13px 0}
+  label.ctl .lab{display:flex;justify-content:space-between;font-size:12.5px;color:var(--dim);margin-bottom:6px;font-family:var(--mono)}
+  label.ctl .lab b{color:var(--accent);font-weight:600}
+  input[type=range]{-webkit-appearance:none;width:100%;height:4px;border-radius:3px;background:var(--border2);outline:none}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;border-radius:50%;background:var(--accent);cursor:pointer;box-shadow:0 0 0 4px rgba(51,214,196,.15)}
+  input[type=range]::-moz-range-thumb{width:16px;height:16px;border:none;border-radius:50%;background:var(--accent);cursor:pointer}
+  select,input[type=number]{width:100%;background:var(--panel2);border:1px solid var(--border2);color:var(--txt);border-radius:8px;padding:8px 10px;font-family:var(--mono);font-size:13px}
+
+  .seg{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+  .seg button{flex:1 1 auto;background:var(--panel2);border:1px solid var(--border2);color:var(--dim);border-radius:8px;padding:8px 10px;font-size:12.5px;cursor:pointer;font-family:var(--mono);transition:.12s;min-width:64px}
+  .seg button:hover{color:var(--txt);border-color:var(--accent)}
+  .seg button.on{background:rgba(51,214,196,.12);border-color:var(--accent);color:var(--accent)}
+
+  button.act{background:var(--accent2);color:#04122e;border:none;border-radius:9px;padding:10px 14px;font-weight:650;cursor:pointer;font-size:13px;transition:.12s}
+  button.act:hover{filter:brightness(1.1)}
+  button.ghost{background:transparent;border:1px solid var(--border2);color:var(--dim);border-radius:9px;padding:9px 13px;cursor:pointer;font-size:13px}
+  button.ghost:hover{color:var(--txt);border-color:var(--accent)}
+
+  canvas{display:block;width:100%;border-radius:10px;background:var(--panel2)}
+
+  .stats{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));margin-top:4px}
+  .stat{background:var(--panel2);border:1px solid var(--border);border-radius:10px;padding:11px 13px}
+  .stat .k{font-family:var(--mono);font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--faint)}
+  .stat .v{font-size:21px;font-weight:700;font-family:var(--mono);margin-top:3px}
+  .stat .v.small{font-size:16px}
+  .stat.hot .v{color:var(--hot)} .stat.good .v{color:var(--good)} .stat.acc .v{color:var(--accent)} .stat.warn .v{color:var(--warn)} .stat.p2 .v{color:var(--accent2)}
+
+  table.data{width:100%;border-collapse:collapse;font-size:13px}
+  table.data th,table.data td{text-align:right;padding:8px 10px;border-bottom:1px solid var(--border)}
+  table.data th{color:var(--faint);font-family:var(--mono);font-size:11px;text-transform:uppercase;letter-spacing:.06em;font-weight:500}
+  table.data td:first-child,table.data th:first-child{text-align:left}
+  table.data td.mono{font-family:var(--mono)}
+  table.data tr.hl td{background:rgba(51,214,196,.06)}
+
+  .callout{border-left:3px solid var(--accent);background:rgba(51,214,196,.05);padding:12px 15px;border-radius:0 10px 10px 0;font-size:13.5px;color:var(--dim);margin-top:16px}
+  .callout b{color:var(--txt)}
+  .tag{display:inline-block;font-family:var(--mono);font-size:10.5px;padding:2px 7px;border-radius:6px;border:1px solid var(--border2);color:var(--dim);margin-right:6px}
+  .legend{display:flex;gap:16px;flex-wrap:wrap;font-family:var(--mono);font-size:11.5px;color:var(--dim);margin-top:10px}
+  .legend span{display:inline-flex;align-items:center;gap:6px}
+  .legend i{width:11px;height:11px;border-radius:3px;display:inline-block}
+
+  .eqn{font-family:var(--mono);font-size:12.5px;background:var(--panel2);border:1px solid var(--border);border-radius:8px;padding:10px 12px;color:var(--dim);overflow-x:auto}
+  .eqn b{color:var(--accent)}
+
+  footer{border-top:1px solid var(--border);padding:26px 0 40px;color:var(--faint);font-size:13px}
+  footer a{color:var(--dim)}
+  .refs{margin-top:10px;font-size:12.5px;line-height:1.8}
+  .refs a{color:var(--accent2)}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap hero">
+    <span class="badge"><span class="dot"></span> Daily Webapp · Inference Systems</span>
+    <h1 class="title"><span class="k">KV</span>CacheLab — The Memory Wall of <span class="v">LLM Inference</span></h1>
+    <p class="sub">The bottleneck of modern LLM serving isn't FLOPs — it's the <b>KV cache</b>. Explore the memory wall,
+       then take it apart six ways: MHA→MQA→GQA→<b>MLA</b>, vLLM's <b>PagedAttention</b>, KV quantization,
+       <b>StreamingLLM</b> attention sinks, sparse eviction, and the prefill/decode <b>roofline</b>. Every number
+       below is computed live in your browser — no libraries, no server.</p>
+    <div class="metaline">
+      <span><b>Built:</b> 2026-09-09</span>
+      <span><b>Stack:</b> vanilla JS + canvas, zero deps</span>
+      <span><b>Compute:</b> in-browser autograd-free numerics</span>
+    </div>
+  </div>
+  <nav class="tabs"><div class="wrap"><div class="tabrow" id="tabrow"></div></div></nav>
+</header>
+
+<main class="wrap" id="main"></main>
+
+<footer>
+  <div class="wrap">
+    <div><b style="color:var(--dim)">KVCacheLab</b> — an interactive laboratory on the memory economics of LLM inference. Open source, MIT.</div>
+    <div class="refs">
+      Key references:
+      <a href="https://arxiv.org/abs/2309.06180" target="_blank" rel="noopener">PagedAttention / vLLM (Kwon et al., UC Berkeley, SOSP 2023)</a> ·
+      <a href="https://arxiv.org/abs/2405.04434" target="_blank" rel="noopener">DeepSeek-V2 Multi-head Latent Attention (2024)</a> ·
+      <a href="https://arxiv.org/abs/2309.17453" target="_blank" rel="noopener">StreamingLLM / attention sinks (Xiao et al., 2023)</a> ·
+      <a href="https://arxiv.org/abs/2306.14048" target="_blank" rel="noopener">H2O heavy-hitter eviction (Zhang et al., 2023)</a> ·
+      <a href="https://arxiv.org/abs/2305.13245" target="_blank" rel="noopener">GQA (Ainslie et al., 2023)</a> ·
+      <a href="https://arxiv.org/abs/1911.02150" target="_blank" rel="noopener">MQA (Shazeer, 2019)</a> ·
+      DeepSeek Sparse Attention (V3.2, 2026).
+    </div>
+    <div style="margin-top:14px;color:var(--faint)">Educational simplifications are used throughout so the math runs live in a browser; real systems add many engineering details. Not affiliated with any lab or vendor.</div>
+  </div>
+</footer>
+
+<script>
+/* ============================================================================
+   KVCacheLab — shared utilities
+============================================================================ */
+const $=(s,r=document)=>r.querySelector(s);
+const $$=(s,r=document)=>[...r.querySelectorAll(s)];
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+const fmtBytes=b=>{ if(b<1024)return b.toFixed(0)+' B';
+  const u=['KB','MB','GB','TB','PB']; let i=-1,v=b;
+  do{v/=1024;i++;}while(v>=1024&&i<u.length-1);
+  return v.toFixed(v<10?2:v<100?1:0)+' '+u[i]; };
+const fmtNum=n=>{ if(n>=1e12)return (n/1e12).toFixed(2)+'T';
+  if(n>=1e9)return (n/1e9).toFixed(2)+'B';
+  if(n>=1e6)return (n/1e6).toFixed(2)+'M';
+  if(n>=1e3)return (n/1e3).toFixed(1)+'K'; return n.toFixed(0); };
+// deterministic PRNG (mulberry32) for reproducible demos
+function rng(seed){let a=seed>>>0;return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function gauss(r){let u=0,v=0;while(u===0)u=r();while(v===0)v=r();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+function softmax(a){const m=Math.max(...a);const e=a.map(x=>Math.exp(x-m));const s=e.reduce((p,c)=>p+c,0);return e.map(x=>x/s);}
+
+// HiDPI canvas setup, returns {ctx,W,H}
+function setupCanvas(cv,h){
+  const dpr=Math.min(window.devicePixelRatio||1,2);
+  const w=cv.clientWidth||cv.parentElement.clientWidth;
+  cv.width=w*dpr; cv.height=h*dpr; cv.style.height=h+'px';
+  const ctx=cv.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0);
+  return {ctx,W:w,H:h};
+}
+const CSS=getComputedStyle(document.documentElement);
+const C=n=>CSS.getPropertyValue('--'+n).trim();
+
+/* ============================================================================
+   MODULE REGISTRY
+============================================================================ */
+const MODULES=[];
+function reg(id,title,eyebrow,desc,build){MODULES.push({id,title,eyebrow,desc,build});}
+</script>
+
+<script>
+/* ============================================================================
+   MODULE 1 — THE MEMORY WALL
+============================================================================ */
+reg('wall','The Memory Wall','Module 01',
+ 'A transformer stores every past token\'s keys and values so it never recomputes them. That KV cache grows linearly with context length and batch size — and on long contexts it dwarfs the model weights themselves. This is why a 8B model that fits on one GPU can still OOM at 128K context.',
+(root)=>{
+  // model presets: L layers, nH query heads, nKV kv heads (GQA), dHead, params
+  const MODELS={
+    'llama3-8b'  :{name:'Llama-3 8B (GQA)',   L:32, nH:32, nKV:8,  dHead:128, params:8.03e9, mla:false},
+    'llama3-70b' :{name:'Llama-3 70B (GQA)',  L:80, nH:64, nKV:8,  dHead:128, params:70.6e9, mla:false},
+    'llama31-405b':{name:'Llama-3.1 405B (GQA)',L:126,nH:128,nKV:8, dHead:128, params:405e9, mla:false},
+    'gpt3-175b'  :{name:'GPT-3 175B (MHA)',    L:96, nH:96, nKV:96, dHead:128, params:175e9, mla:false},
+    'mistral-7b' :{name:'Mistral 7B (GQA)',    L:32, nH:32, nKV:8,  dHead:128, params:7.24e9, mla:false},
+    'ds-v3'      :{name:'DeepSeek-V3 671B (MLA)',L:61,nH:128,nKV:128,dHead:128, params:671e9, mla:true, dc:512, drope:64}
+  };
+  const GPUS={'a100-40':{n:'A100 40GB',hbm:40},'a100-80':{n:'A100 80GB',hbm:80},'h100':{n:'H100 80GB',hbm:80},'h200':{n:'H200 141GB',hbm:141},'b200':{n:'B200 192GB',hbm:192}};
+  const DT={'fp16':{n:'FP16 / BF16',b:2},'fp8':{n:'FP8',b:1},'int8':{n:'INT8',b:1},'int4':{n:'INT4',b:0.5}};
+
+  root.innerHTML=`
+  <div class="grid g-side">
+    <div class="card">
+      <h3>Configuration</h3>
+      <p class="hint">Pick a real model and GPU, then push the context length.</p>
+      <label class="ctl"><span class="lab">Model</span></label>
+      <select id="mw-model">${Object.entries(MODELS).map(([k,v])=>`<option value="${k}">${v.name}</option>`).join('')}</select>
+      <label class="ctl"><span class="lab">GPU (per device)</span></label>
+      <select id="mw-gpu">${Object.entries(GPUS).map(([k,v])=>`<option value="${k}" ${k==='h100'?'selected':''}>${v.n}</option>`).join('')}</select>
+      <label class="ctl"><span class="lab">KV cache dtype</span></label>
+      <div class="seg" id="mw-dt">${Object.entries(DT).map(([k,v])=>`<button data-k="${k}" class="${k==='fp16'?'on':''}">${v.n}</button>`).join('')}</div>
+      <label class="ctl"><span class="lab">Context length <b id="mw-seqL">8192</b> tok</span>
+        <input type="range" id="mw-seq" min="9" max="20.5" step="0.05" value="13"></label>
+      <label class="ctl"><span class="lab">Batch (concurrent seqs) <b id="mw-batL">1</b></span>
+        <input type="range" id="mw-bat" min="1" max="256" step="1" value="1"></label>
+      <div style="font-size:12px;color:var(--faint);font-family:var(--mono);margin-top:6px" id="mw-arch"></div>
+    </div>
+    <div class="card">
+      <h3>Weights vs KV cache as context grows</h3>
+      <p class="hint">Horizontal line = your GPU's HBM budget. Where the total curve crosses it, you OOM.</p>
+      <canvas id="mw-cv" height="300"></canvas>
+      <div class="legend">
+        <span><i style="background:${C('accent2')}"></i>Model weights (fixed)</span>
+        <span><i style="background:${C('accent')}"></i>KV cache (grows with context)</span>
+        <span><i style="background:${C('hot')}"></i>Total</span>
+        <span><i style="background:${C('warn')};opacity:.8"></i>HBM budget</span>
+      </div>
+      <div class="stats" id="mw-stats" style="margin-top:16px"></div>
+    </div>
+  </div>
+  <div class="eqn" style="margin-top:18px">KV bytes = <b>2</b> (K,V) × L<sub>layers</sub> × H<sub>kv</sub> × d<sub>head</sub> × S<sub>seq</sub> × B<sub>batch</sub> × bytes/elem &nbsp;&nbsp;— &nbsp;for <b>MLA</b>: (d<sub>c</sub> + d<sub>rope</sub>) × L × S × B × bytes (a single compressed latent shared across all heads).</div>
+  <div class="callout" id="mw-note"></div>`;
+
+  let dtype='fp16';
+  const kvPerTok=(m,bytes)=> m.mla ? (m.dc+m.drope)*m.L*bytes : 2*m.L*m.nKV*m.dHead*bytes;
+  function draw(){
+    const m=MODELS[$('#mw-model').value], gpu=GPUS[$('#mw-gpu').value], bytes=DT[dtype].b;
+    const seq=Math.round(Math.pow(2,+$('#mw-seq').value)), bat=+$('#mw-bat').value;
+    $('#mw-seqL').textContent=fmtNum(seq); $('#mw-batL').textContent=bat;
+    $('#mw-arch').textContent=`L=${m.L} · Hq=${m.nH} · Hkv=${m.mla?'(latent '+m.dc+')':m.nKV} · d_head=${m.dHead}`;
+    const wBytes=m.params*2; // weights in bf16
+    const budget=gpu.hbm*1024**3;
+    const perTok=kvPerTok(m,bytes);
+    const kvBytes=perTok*seq*bat;
+    const total=wBytes+kvBytes;
+
+    // stats
+    const maxTok=Math.max(0,Math.floor((budget-wBytes)/(perTok*bat)));
+    $('#mw-stats').innerHTML=`
+      <div class="stat p2"><div class="k">Weights (bf16)</div><div class="v small">${fmtBytes(wBytes)}</div></div>
+      <div class="stat acc"><div class="k">KV cache</div><div class="v small">${fmtBytes(kvBytes)}</div></div>
+      <div class="stat ${total>budget?'hot':'good'}"><div class="k">Total / HBM</div><div class="v small">${fmtBytes(total)}</div></div>
+      <div class="stat ${maxTok<seq?'hot':'good'}"><div class="k">Max context (this batch)</div><div class="v small">${maxTok<=0?'OOM at weights':fmtNum(maxTok)+' tok'}</div></div>
+      <div class="stat"><div class="k">KV / token</div><div class="v small">${fmtBytes(perTok*bat)}</div></div>`;
+
+    const cross= kvBytes>wBytes;
+    $('#mw-note').innerHTML= total>budget
+      ? `<b style="color:var(--hot)">Out of memory.</b> At ${fmtNum(seq)} tokens × batch ${bat}, this config needs ${fmtBytes(total)} but the ${gpu.n.split(' ')[0]} has ${gpu.hbm} GB. The KV cache alone is ${fmtBytes(kvBytes)} — ${cross?'<b>larger than the weights</b>':'still under the weights'}. ${m.mla?'MLA already shrinks this ~10-40×; without it this would be hopeless.':'Switch to a lower KV dtype, MLA, or eviction (Modules 2, 4, 5) to fit.'}`
+      : `Fits — using ${(total/budget*100).toFixed(0)}% of ${gpu.n}. KV cache is ${(kvBytes/total*100).toFixed(0)}% of resident memory. ${cross?'<b>Notice the KV cache has overtaken the weights.</b> Every extra token now costs you more memory than any parameter.':'Push the context slider until the KV cache overtakes the weights — the crossover is the "memory wall".'}`;
+
+    // chart: x=seq (log2 9..20.5), y=bytes (log)
+    const cv=$('#mw-cv'); const {ctx,W,H}=setupCanvas(cv,300);
+    ctx.clearRect(0,0,W,H);
+    const padL=64,padR=14,padT=14,padB=34;
+    const x0=9,x1=20.5;
+    const ys=[wBytes,budget]; for(let e=x0;e<=x1;e+=.5){const s=Math.pow(2,e);ys.push(wBytes+kvPerTok(m,bytes)*s*bat);}
+    const yMin=Math.log10(Math.min(wBytes*0.6, budget*0.6, perTok*bat*Math.pow(2,x0)));
+    const yMax=Math.log10(Math.max(...ys, budget)*1.4);
+    const X=e=>padL+(e-x0)/(x1-x0)*(W-padL-padR);
+    const Y=b=>padT+(1-(Math.log10(b)-yMin)/(yMax-yMin))*(H-padT-padB);
+    // grid
+    ctx.strokeStyle=C('border');ctx.fillStyle=C('faint');ctx.font='10px '+C('mono');ctx.lineWidth=1;
+    for(let e=Math.ceil(yMin);e<=Math.floor(yMax);e++){const b=Math.pow(10,e);const y=Y(b);
+      ctx.beginPath();ctx.moveTo(padL,y);ctx.lineTo(W-padR,y);ctx.stroke();
+      ctx.fillText(fmtBytes(b),6,y+3);}
+    for(let e=x0;e<=x1;e+=1.5){const s=Math.pow(2,e);ctx.fillText(fmtNum(s),X(e)-10,H-12);}
+    ctx.fillText('context (tokens) →',W-140,H-2);
+    // budget line
+    ctx.strokeStyle=C('warn');ctx.setLineDash([6,4]);ctx.lineWidth=1.5;
+    ctx.beginPath();ctx.moveTo(padL,Y(budget));ctx.lineTo(W-padR,Y(budget));ctx.stroke();ctx.setLineDash([]);
+    // weights line
+    ctx.strokeStyle=C('accent2');ctx.lineWidth=2;
+    ctx.beginPath();ctx.moveTo(padL,Y(wBytes));ctx.lineTo(W-padR,Y(wBytes));ctx.stroke();
+    // kv & total curves
+    const kvLine=(e)=>kvPerTok(m,bytes)*Math.pow(2,e)*bat;
+    function curve(fn,col,w){ctx.strokeStyle=col;ctx.lineWidth=w;ctx.beginPath();
+      for(let e=x0;e<=x1+1e-9;e+=.25){const y=Y(Math.max(fn(e),1));e===x0?ctx.moveTo(X(e),y):ctx.lineTo(X(e),y);}ctx.stroke();}
+    curve(kvLine,C('accent'),2);
+    curve(e=>wBytes+kvLine(e),C('hot'),2.5);
+    // current point
+    const cx=X(Math.log2(seq)), cy=Y(total);
+    ctx.fillStyle=total>budget?C('hot'):C('good');
+    ctx.beginPath();ctx.arc(cx,cy,5,0,7);ctx.fill();
+    ctx.strokeStyle=C('border2');ctx.setLineDash([3,3]);ctx.beginPath();ctx.moveTo(cx,padT);ctx.lineTo(cx,H-padB);ctx.stroke();ctx.setLineDash([]);
+  }
+  $('#mw-model').onchange=draw; $('#mw-gpu').onchange=draw;
+  $$('#mw-dt button').forEach(b=>b.onclick=()=>{$$('#mw-dt button').forEach(x=>x.classList.remove('on'));b.classList.add('on');dtype=b.dataset.k;draw();});
+  ['#mw-seq','#mw-bat'].forEach(s=>$(s).oninput=draw);
+  draw(); window.addEventListener('resize',()=>{clearTimeout(root._t);root._t=setTimeout(draw,120);});
+});
+</script>
+
+<script>
+/* ============================================================================
+   MODULE 2 — ATTENTION VARIANTS: MHA → MQA → GQA → MLA
+============================================================================ */
+reg('variants','MHA → MQA → GQA → MLA','Module 02',
+ 'The KV cache is the sum of every attention head\'s keys and values. The last five years of attention design is largely a fight to shrink that sum without hurting quality. We build a tiny attention layer and compute the four variants on the same input — measuring both the cache footprint and how far each drifts from full multi-head attention.',
+(root)=>{
+  const D=64, nH=8, dH=D/nH, S=16; // toy layer
+  root.innerHTML=`
+  <div class="grid g-side">
+    <div class="card">
+      <h3>Toy attention layer</h3>
+      <p class="hint">d_model=${D}, heads=${nH}, d_head=${dH}, seq=${S}. Random weights (fixed seed); all variants share the same input & query projection so differences are purely from how K/V are stored.</p>
+      <label class="ctl"><span class="lab">GQA groups (KV heads) <b id="v-gL">2</b></span>
+        <input type="range" id="v-g" min="1" max="8" step="1" value="2"></label>
+      <label class="ctl"><span class="lab">MLA latent dim d_c <b id="v-cL">16</b></span>
+        <input type="range" id="v-c" min="4" max="48" step="2" value="16"></label>
+      <label class="ctl"><span class="lab">Random seed <b id="v-sL">7</b></span>
+        <input type="range" id="v-s" min="1" max="40" step="1" value="7"></label>
+      <div class="callout" style="margin-top:14px">MLA (DeepSeek-V2/V3) caches one low-rank <b>latent</b> vector per token instead of per-head K and V, then up-projects it at compute time. It reaches MHA-level quality while caching an order of magnitude less.</div>
+    </div>
+    <div class="card">
+      <h3>Cache footprint vs quality drift</h3>
+      <p class="hint">Bars: KV floats cached per token (lower = cheaper). Line: mean per-element deviation of the attention output vs full MHA (lower = closer to gold).</p>
+      <canvas id="v-cv" height="260"></canvas>
+      <table class="data" id="v-tbl" style="margin-top:14px"></table>
+    </div>
+  </div>`;
+
+  function mat(r,c,rnd){return Array.from({length:r},()=>Array.from({length:c},()=>gauss(rnd)*0.5));}
+  function matvec(M,v){return M.map(row=>row.reduce((s,x,i)=>s+x*v[i],0));}
+  function compute(){
+    const seed=+$('#v-s').value, g=+$('#v-g').value, dc=+$('#v-c').value;
+    $('#v-gL').textContent=g; $('#v-cL').textContent=dc; $('#v-sL').textContent=seed;
+    const r=rng(seed*2654435761>>>0);
+    // input tokens X: S x D
+    const X=Array.from({length:S},()=>Array.from({length:D},()=>gauss(r)));
+    // projections
+    const Wq=mat(D,D,r); // full per-head Q
+    const Wk=mat(D,D,r), Wv=mat(D,D,r); // MHA K,V
+    // helper: split D-vector into heads
+    const heads=v=>Array.from({length:nH},(_,h)=>v.slice(h*dH,(h+1)*dH));
+    const Q=X.map(x=>heads(matvec(Wq,x)));
+    // attention given per-token per-head K,V (arrays S of [nH][dH])
+    function attn(Kh,Vh){ // Kh,Vh: functions(token)-> [nH][dH]
+      const out=[];
+      for(let t=0;t<S;t++){
+        const o=[];
+        for(let h=0;h<nH;h++){
+          const scores=[];
+          for(let j=0;j<=t;j++){ // causal
+            const q=Q[t][h], k=Kh[j][h]; let s=0; for(let d=0;d<dH;d++)s+=q[d]*k[d];
+            scores.push(s/Math.sqrt(dH));
+          }
+          const w=softmax(scores);
+          const ov=new Array(dH).fill(0);
+          for(let j=0;j<=t;j++)for(let d=0;d<dH;d++)ov[d]+=w[j]*Vh[j][h][d];
+          o.push(ov);
+        }
+        out.push(o.flat());
+      }
+      return out;
+    }
+    // MHA gold
+    const K_mha=X.map(x=>heads(matvec(Wk,x))), V_mha=X.map(x=>heads(matvec(Wv,x)));
+    const gold=attn(K_mha,V_mha);
+    // MQA: single kv head broadcast
+    const Wk1=mat(dH,D,r),Wv1=mat(dH,D,r);
+    const K_mqa=X.map(x=>{const k=matvec(Wk1,x);return Array.from({length:nH},()=>k);});
+    const V_mqa=X.map(x=>{const v=matvec(Wv1,x);return Array.from({length:nH},()=>v);});
+    const mqa=attn(K_mqa,V_mqa);
+    // GQA: g groups
+    const Wkg=Array.from({length:g},()=>mat(dH,D,r)),Wvg=Array.from({length:g},()=>mat(dH,D,r));
+    const grp=h=>Math.floor(h/(nH/g));
+    const K_gqa=X.map(x=>{const kg=Wkg.map(W=>matvec(W,x));return Array.from({length:nH},(_,h)=>kg[grp(h)]);});
+    const V_gqa=X.map(x=>{const vg=Wvg.map(W=>matvec(W,x));return Array.from({length:nH},(_,h)=>vg[grp(h)]);});
+    const gqa=attn(K_gqa,V_gqa);
+    // MLA: down-project x->c (dc), cache c; up-project c-> per-head K,V
+    const Wdown=mat(dc,D,r), WupK=mat(D,dc,r), WupV=mat(D,dc,r);
+    const K_mla=X.map(x=>{const c=matvec(Wdown,x);return heads(matvec(WupK,c));});
+    const V_mla=X.map(x=>{const c=matvec(Wdown,x);return heads(matvec(WupV,c));});
+    const mla=attn(K_mla,V_mla);
+
+    const dev=o=>{let s=0,n=0;for(let t=0;t<S;t++)for(let i=0;i<D;i++){s+=Math.abs(o[t][i]-gold[t][i]);n++;}return s/n;};
+    const rows=[
+      {name:'MHA',floats:2*nH*dH,dev:0,note:'full — one K,V per head'},
+      {name:'GQA',floats:2*g*dH,dev:dev(gqa),note:g+' KV group'+(g>1?'s':'')},
+      {name:'MQA',floats:2*1*dH,dev:dev(mqa),note:'1 shared KV head'},
+      {name:'MLA',floats:dc,dev:dev(mla),note:'latent d_c='+dc+' (+decoupled RoPE in practice)'},
+    ];
+    return rows;
+  }
+  function render(){
+    const rows=compute();
+    const cv=$('#v-cv');const{ctx,W,H}=setupCanvas(cv,260);ctx.clearRect(0,0,W,H);
+    const padL=46,padR=48,padT=18,padB=40; const bw=(W-padL-padR)/rows.length;
+    const maxF=Math.max(...rows.map(r=>r.floats));
+    const maxD=Math.max(...rows.map(r=>r.dev),1e-6);
+    ctx.strokeStyle=C('border');ctx.beginPath();ctx.moveTo(padL,H-padB);ctx.lineTo(W-padR,H-padB);ctx.stroke();
+    const cols=[C('accent2'),C('accent'),C('purple'),C('good')];
+    rows.forEach((r,i)=>{
+      const x=padL+i*bw+bw*0.18, w=bw*0.64;
+      const h=(r.floats/maxF)*(H-padT-padB);
+      ctx.fillStyle=cols[i]; ctx.globalAlpha=.85;
+      ctx.fillRect(x,H-padB-h,w,h); ctx.globalAlpha=1;
+      ctx.fillStyle=C('txt');ctx.font='600 12px '+C('sans');ctx.textAlign='center';
+      ctx.fillText(r.name,x+w/2,H-padB+16);
+      ctx.fillStyle=cols[i];ctx.font='11px '+C('mono');
+      ctx.fillText(r.floats+'f',x+w/2,H-padB-h-6);
+    });
+    // deviation line (right axis)
+    ctx.strokeStyle=C('hot');ctx.lineWidth=2;ctx.beginPath();
+    rows.forEach((r,i)=>{const x=padL+i*bw+bw/2;const y=padT+(1-r.dev/maxD)*(H-padT-padB);i===0?ctx.moveTo(x,y):ctx.lineTo(x,y);});
+    ctx.stroke();
+    rows.forEach((r,i)=>{const x=padL+i*bw+bw/2;const y=padT+(1-r.dev/maxD)*(H-padT-padB);
+      ctx.fillStyle=C('hot');ctx.beginPath();ctx.arc(x,y,3.5,0,7);ctx.fill();});
+    ctx.textAlign='left';ctx.fillStyle=C('faint');ctx.font='10px '+C('mono');
+    ctx.fillText('KV floats/tok',padL,12); ctx.textAlign='right';ctx.fillStyle=C('hot');
+    ctx.fillText('output drift vs MHA',W-padR,12);ctx.textAlign='left';
+
+    const base=rows[0].floats;
+    $('#v-tbl').innerHTML=`<tr><th>Variant</th><th>KV floats/tok</th><th>vs MHA</th><th>Output drift</th><th style="text-align:left">Notes</th></tr>`+
+      rows.map(r=>`<tr class="${r.name==='MLA'?'hl':''}">
+        <td class="mono" style="color:${r.name==='MLA'?C('good'):C('txt')}">${r.name}</td>
+        <td class="mono">${r.floats}</td>
+        <td class="mono" style="color:${C('accent')}">${(base/r.floats).toFixed(1)}× smaller</td>
+        <td class="mono">${r.dev===0?'— (gold)':r.dev.toFixed(4)}</td>
+        <td style="text-align:left;color:var(--dim)">${r.note}</td></tr>`).join('');
+  }
+  ['#v-g','#v-c','#v-s'].forEach(s=>$(s).oninput=render);
+  render(); window.addEventListener('resize',()=>{clearTimeout(root._t);root._t=setTimeout(render,120);});
+});
+</script>
+
+<script>
+/* ============================================================================
+   MODULE 3 — PAGEDATTENTION (vLLM)
+============================================================================ */
+reg('paged','PagedAttention','Module 03',
+ 'Before vLLM, servers reserved a contiguous slab of KV memory for each request sized to the maximum possible length — most of it never used. PagedAttention (UC Berkeley, 2023) borrows the OS idea of virtual memory: chop the cache into fixed-size blocks and hand them out on demand through a block table. Run both allocators side by side and watch fragmentation disappear.',
+(root)=>{
+  const BLOCK=8;        // tokens per block
+  const TOTAL_BLOCKS=96;// physical blocks
+  const MAX_LEN=256;    // what naive allocator reserves per request
+  root.innerHTML=`
+  <div class="grid g-side">
+    <div class="card">
+      <h3>Serving simulator</h3>
+      <p class="hint">${TOTAL_BLOCKS} physical blocks × ${BLOCK} tok. Naive reserves ${MAX_LEN} tok (${MAX_LEN/BLOCK} blocks) per request up front; paged grows one block at a time.</p>
+      <div class="seg"><button id="pg-add" class="on">+ Add request</button><button id="pg-step">▶ Advance (decode)</button></div>
+      <div class="seg"><button id="pg-auto">⏩ Auto</button><button id="pg-reset" class="">⟲ Reset</button></div>
+      <label class="ctl"><span class="lab">New-request avg length <b id="pg-lenL">64</b> tok</span>
+        <input type="range" id="pg-len" min="16" max="240" step="8" value="64"></label>
+      <div class="callout" style="margin-top:6px">Green blocks are used; dim blocks are reserved-but-empty (waste). Naive wastes memory to <b>internal fragmentation</b>; paged keeps utilization near 100% and serves far more concurrent requests.</div>
+    </div>
+    <div>
+      <div class="grid g2">
+        <div class="card tight">
+          <h3 style="color:var(--hot)">Naive contiguous</h3>
+          <canvas id="pg-cv1" height="150"></canvas>
+          <div class="stats" id="pg-s1"></div>
+        </div>
+        <div class="card tight">
+          <h3 style="color:var(--good)">PagedAttention</h3>
+          <canvas id="pg-cv2" height="150"></canvas>
+          <div class="stats" id="pg-s2"></div>
+        </div>
+      </div>
+      <div class="card" style="margin-top:16px">
+        <h3>Requests served before memory is exhausted</h3>
+        <canvas id="pg-cv3" height="120"></canvas>
+      </div>
+    </div>
+  </div>`;
+  let reqs=[]; // {id,len,target,color}
+  let history=[]; // {naive,paged}
+  let auto=null; let idc=0;
+  const r=rng(12345);
+  function colorFor(i){const h=(i*67)%360;return `hsl(${h} 65% 60%)`;}
+
+  function addReq(){
+    const avg=+$('#pg-len').value;
+    const target=clamp(Math.round(avg+gauss(r)*avg*0.4),8,MAX_LEN);
+    reqs.push({id:++idc,len:BLOCK,target,color:colorFor(idc)});
+    snapshot();draw();
+  }
+  function step(){
+    let grew=false;
+    reqs.forEach(q=>{if(q.len<q.target){q.len=Math.min(q.target,q.len+BLOCK*2);grew=true;}});
+    // occasionally finish a request
+    if(r()<0.15&&reqs.length>3)reqs.shift();
+    snapshot();draw();
+    return grew;
+  }
+  function usage(){
+    const usedTok=reqs.reduce((s,q)=>s+q.len,0);
+    const pagedBlocks=reqs.reduce((s,q)=>s+Math.ceil(q.len/BLOCK),0);
+    const naiveBlocks=reqs.length*(MAX_LEN/BLOCK);
+    return {usedTok,pagedBlocks,naiveBlocks,
+      pagedUtil: pagedBlocks?usedTok/(pagedBlocks*BLOCK):1,
+      naiveUtil: naiveBlocks?usedTok/(naiveBlocks*BLOCK):1};
+  }
+  function snapshot(){const u=usage();history.push({naive:Math.min(u.naiveBlocks,TOTAL_BLOCKS*1.5),paged:u.pagedBlocks});if(history.length>60)history.shift();}
+  function gridDraw(cv,blocksUsedFn,label){
+    const {ctx,W,H}=setupCanvas(cv,150);ctx.clearRect(0,0,W,H);
+    const cols=16, rows=Math.ceil(TOTAL_BLOCKS/cols);
+    const gap=3, cw=(W-(cols-1)*gap)/cols, ch=Math.min(cw,(H-20-(rows-1)*gap)/rows);
+    const cells=blocksUsedFn(); // array length TOTAL_BLOCKS of null|{color,filled(0..1)}
+    for(let i=0;i<TOTAL_BLOCKS;i++){
+      const cx=(i%cols)*(cw+gap), cy=Math.floor(i/cols)*(ch+gap);
+      const c=cells[i];
+      ctx.fillStyle=C('panel2');ctx.fillRect(cx,cy,cw,ch);
+      if(c){ ctx.globalAlpha=c.reserved?0.25:1; ctx.fillStyle=c.color;
+        ctx.fillRect(cx,cy,cw,ch*(c.reserved?1:c.filled)); ctx.globalAlpha=1;
+        if(c.reserved){ctx.strokeStyle=c.color;ctx.globalAlpha=.4;ctx.strokeRect(cx+.5,cy+.5,cw-1,ch-1);ctx.globalAlpha=1;}
+      }
+    }
+  }
+  function draw(){
+    const u=usage();
+    // naive cells: each request reserves MAX_LEN/BLOCK contiguous blocks
+    gridDraw($('#pg-cv1'),()=>{
+      const cells=new Array(TOTAL_BLOCKS).fill(null); let p=0;
+      for(const q of reqs){const need=MAX_LEN/BLOCK, filledBlocks=Math.ceil(q.len/BLOCK);
+        for(let b=0;b<need;b++){if(p>=TOTAL_BLOCKS)break;cells[p]={color:q.color,reserved:b>=filledBlocks,filled:1};p++;}}
+      return cells;
+    });
+    // paged cells: allocate exactly ceil(len/BLOCK), can be scattered — pack sequentially here
+    gridDraw($('#pg-cv2'),()=>{
+      const cells=new Array(TOTAL_BLOCKS).fill(null); let p=0;
+      for(const q of reqs){const need=Math.ceil(q.len/BLOCK);
+        for(let b=0;b<need;b++){if(p>=TOTAL_BLOCKS)break;const last=b===need-1;
+          cells[p]={color:q.color,reserved:false,filled:last?(q.len%BLOCK||BLOCK)/BLOCK:1};p++;}}
+      return cells;
+    });
+    const naiveFits=Math.floor(TOTAL_BLOCKS/(MAX_LEN/BLOCK));
+    $('#pg-s1').innerHTML=`
+      <div class="stat hot"><div class="k">Utilization</div><div class="v small">${(u.naiveUtil*100).toFixed(0)}%</div></div>
+      <div class="stat"><div class="k">Reserved blk</div><div class="v small">${Math.min(u.naiveBlocks,TOTAL_BLOCKS)}/${TOTAL_BLOCKS}</div></div>
+      <div class="stat"><div class="k">Max requests</div><div class="v small">${naiveFits}</div></div>`;
+    $('#pg-s2').innerHTML=`
+      <div class="stat good"><div class="k">Utilization</div><div class="v small">${(u.pagedUtil*100).toFixed(0)}%</div></div>
+      <div class="stat"><div class="k">Used blk</div><div class="v small">${u.pagedBlocks}/${TOTAL_BLOCKS}</div></div>
+      <div class="stat acc"><div class="k">Serving now</div><div class="v small">${reqs.length}</div></div>`;
+    // history line
+    const cv=$('#pg-cv3');const{ctx,W,H}=setupCanvas(cv,120);ctx.clearRect(0,0,W,H);
+    const padL=40,padR=10,padT=12,padB=22;
+    ctx.strokeStyle=C('border');ctx.beginPath();ctx.moveTo(padL,padT);ctx.lineTo(padL,H-padB);ctx.lineTo(W-padR,H-padB);ctx.stroke();
+    ctx.fillStyle=C('faint');ctx.font='10px '+C('mono');
+    ctx.fillText(TOTAL_BLOCKS+' blk',2,padT+4); ctx.fillText('time →',W-46,H-6);
+    ctx.strokeStyle=C('warn');ctx.setLineDash([4,3]);const yb=padT+(1-1)*(H-padT-padB);
+    ctx.beginPath();ctx.moveTo(padL,padT+(1-TOTAL_BLOCKS/(TOTAL_BLOCKS*1.5))*(H-padT-padB));ctx.lineTo(W-padR,padT+(1-TOTAL_BLOCKS/(TOTAL_BLOCKS*1.5))*(H-padT-padB));ctx.stroke();ctx.setLineDash([]);
+    const mx=TOTAL_BLOCKS*1.5;
+    const plot=(key,col)=>{ctx.strokeStyle=col;ctx.lineWidth=2;ctx.beginPath();
+      history.forEach((h,i)=>{const x=padL+(i/Math.max(history.length-1,1))*(W-padL-padR);const y=padT+(1-Math.min(h[key],mx)/mx)*(H-padT-padB);i?ctx.lineTo(x,y):ctx.moveTo(x,y);});ctx.stroke();};
+    plot('naive',C('hot'));plot('paged',C('good'));
+    ctx.fillStyle=C('hot');ctx.fillText('naive reserved',padL+6,padT+4);
+    ctx.fillStyle=C('good');ctx.fillText('paged used',padL+6,padT+16);
+  }
+  $('#pg-add').onclick=addReq;
+  $('#pg-step').onclick=step;
+  $('#pg-reset').onclick=()=>{reqs=[];history=[];idc=0;if(auto){clearInterval(auto);auto=null;$('#pg-auto').classList.remove('on');}snapshot();draw();};
+  $('#pg-auto').onclick=()=>{if(auto){clearInterval(auto);auto=null;$('#pg-auto').classList.remove('on');return;}
+    $('#pg-auto').classList.add('on');
+    auto=setInterval(()=>{ if(reqs.length<TOTAL_BLOCKS/2 && r()<0.5)addReq(); else step(); },550);};
+  addReq();addReq();addReq();draw();
+  window.addEventListener('resize',()=>{clearTimeout(root._t);root._t=setTimeout(draw,120);});
+});
+</script>
+
+<script>
+/* ============================================================================
+   MODULE 4 — KV CACHE QUANTIZATION
+============================================================================ */
+reg('quant','KV Cache Quantization','Module 04',
+ 'If the cache is too big, store it in fewer bits. KV quantization keeps a scale factor and packs each value into INT8 or INT4. The catch: keys and values have outlier channels, so how you group the scale (per-tensor, per-token, per-channel) decides how much accuracy you keep. Quantize a live KV tensor and watch the reconstruction error and its knock-on effect on the attention output.',
+(root)=>{
+  const S=24,dH=32;
+  root.innerHTML=`
+  <div class="grid g-side">
+    <div class="card">
+      <h3>Quantizer</h3>
+      <p class="hint">A ${S}×${dH} value tensor (rows=tokens). Some channels carry outliers, as in real KV caches.</p>
+      <label class="ctl"><span class="lab">Bit width</span></label>
+      <div class="seg" id="q-bits">
+        <button data-b="8" class="on">INT8</button><button data-b="4">INT4</button><button data-b="3">INT3</button><button data-b="2">INT2</button></div>
+      <label class="ctl"><span class="lab">Scaling granularity</span></label>
+      <div class="seg" id="q-gran">
+        <button data-g="tensor">per-tensor</button><button data-g="token" class="on">per-token</button><button data-g="channel">per-channel</button></div>
+      <label class="ctl"><span class="lab">Outlier strength <b id="q-oL">3.0</b></span>
+        <input type="range" id="q-o" min="0" max="6" step="0.5" value="3"></label>
+      <div class="callout" style="margin-top:8px">Real systems (KIVI, KVQuant) quantize <b>keys per-channel</b> and <b>values per-token</b> because that's where each one's outliers live. Try INT4 and flip granularity to see it.</div>
+    </div>
+    <div class="card">
+      <h3>Original → quantized → error</h3>
+      <p class="hint">Left: FP16 tensor. Middle: after quant/dequant. Right: |error|. Brighter = larger magnitude.</p>
+      <canvas id="q-cv" height="220"></canvas>
+      <div class="stats" id="q-stats" style="margin-top:14px"></div>
+    </div>
+  </div>
+  <div class="eqn" style="margin-top:16px">scale = absmax(group) / (2<sup>bits-1</sup>-1) &nbsp;·&nbsp; q = round(x / scale) &nbsp;·&nbsp; x̂ = q × scale &nbsp;·&nbsp; memory = bits/16 of FP16</div>`;
+  let bits=8,gran='token';
+  const r0=rng(999);
+  const base=Array.from({length:S},()=>Array.from({length:dH},()=>gauss(r0)));
+  function build(){
+    const o=+$('#q-o').value; $('#q-oL').textContent=o.toFixed(1);
+    // inject outlier channels
+    const X=base.map(row=>row.slice());
+    const outCh=[3,11,20]; const r=rng(555);
+    for(let t=0;t<S;t++)for(const c of outCh)X[t][c]+=gauss(r)*o;
+    return X;
+  }
+  function quant(X){
+    const qmax=Math.pow(2,bits-1)-1;
+    const Q=X.map(r=>r.slice());
+    function q1(vals,idx){const amax=Math.max(...idx.map(i=>Math.abs(vals(i))),1e-9);const sc=amax/qmax;return {sc,amax};}
+    if(gran==='tensor'){let amax=0;X.forEach(r=>r.forEach(v=>amax=Math.max(amax,Math.abs(v))));const sc=amax/qmax;
+      for(let t=0;t<S;t++)for(let c=0;c<dH;c++)Q[t][c]=Math.round(X[t][c]/sc)*sc;}
+    else if(gran==='token'){for(let t=0;t<S;t++){let amax=Math.max(...X[t].map(Math.abs),1e-9);const sc=amax/qmax;
+      for(let c=0;c<dH;c++)Q[t][c]=Math.round(X[t][c]/sc)*sc;}}
+    else {for(let c=0;c<dH;c++){let amax=1e-9;for(let t=0;t<S;t++)amax=Math.max(amax,Math.abs(X[t][c]));const sc=amax/qmax;
+      for(let t=0;t<S;t++)Q[t][c]=Math.round(X[t][c]/sc)*sc;}}
+    return Q;
+  }
+  function heat(ctx,X,x0,y0,w,h,scaleMax,map){
+    const cw=w/dH, ch=h/S;
+    for(let t=0;t<S;t++)for(let c=0;c<dH;c++){
+      const v=X[t][c]; ctx.fillStyle=map(v,scaleMax); ctx.fillRect(x0+c*cw,y0+t*ch,cw+.5,ch+.5);
+    }
+  }
+  function render(){
+    const X=build(),Q=quant(X);
+    // errors & attention effect
+    let mse=0,maxe=0,n=0;for(let t=0;t<S;t++)for(let c=0;c<dH;c++){const e=Math.abs(X[t][c]-Q[t][c]);mse+=e*e;maxe=Math.max(maxe,e);n++;}
+    mse/=n; const rmse=Math.sqrt(mse);
+    // attention output drift: single query attends over rows as values
+    const rq=rng(42); const query=Array.from({length:dH},()=>gauss(rq));
+    const keys=X; // use X as keys for score
+    const scores=keys.map(k=>k.reduce((s,x,i)=>s+x*query[i],0)/Math.sqrt(dH));
+    const w=softmax(scores);
+    const outF=new Array(dH).fill(0),outQ=new Array(dH).fill(0);
+    for(let t=0;t<S;t++)for(let c=0;c<dH;c++){outF[c]+=w[t]*X[t][c];outQ[c]+=w[t]*Q[t][c];}
+    let odrift=0;for(let c=0;c<dH;c++)odrift+=Math.abs(outF[c]-outQ[c]);odrift/=dH;
+
+    const cv=$('#q-cv');const{ctx,W,H}=setupCanvas(cv,220);ctx.clearRect(0,0,W,H);
+    const gap=26, pw=(W-2*gap)/3, ph=H-24;
+    let smax=0;X.forEach(r=>r.forEach(v=>smax=Math.max(smax,Math.abs(v))));
+    const div=(v,m)=>{const t=clamp(v/m,-1,1);return t>=0?`rgba(51,214,196,${0.15+0.85*t})`:`rgba(91,140,255,${0.15+0.85*-t})`;};
+    const errmap=(v,m)=>{const t=clamp(v/m,0,1);return `rgba(255,93,115,${0.08+0.92*t})`;};
+    heat(ctx,X,0,20,pw,ph,smax,div);
+    heat(ctx,Q,gap+pw,20,pw,ph,smax,div);
+    const Err=X.map((r,t)=>r.map((v,c)=>Math.abs(v-Q[t][c])));
+    heat(ctx,Err,2*(gap+pw),20,pw,ph,Math.max(maxe,1e-6),errmap);
+    ctx.fillStyle=C('dim');ctx.font='11px '+C('mono');
+    ctx.fillText('FP16 original',0,14);ctx.fillText('dequantized',gap+pw,14);ctx.fillText('|error|',2*(gap+pw),14);
+
+    $('#q-stats').innerHTML=`
+      <div class="stat p2"><div class="k">Memory</div><div class="v small">${(bits/16*100).toFixed(0)}%</div></div>
+      <div class="stat acc"><div class="k">Compression</div><div class="v small">${(16/bits).toFixed(1)}×</div></div>
+      <div class="stat ${rmse>0.3?'hot':'good'}"><div class="k">RMSE</div><div class="v small">${rmse.toFixed(3)}</div></div>
+      <div class="stat ${odrift>0.15?'hot':'good'}"><div class="k">Attn out drift</div><div class="v small">${odrift.toFixed(3)}</div></div>`;
+  }
+  $$('#q-bits button').forEach(b=>b.onclick=()=>{$$('#q-bits button').forEach(x=>x.classList.remove('on'));b.classList.add('on');bits=+b.dataset.b;render();});
+  $$('#q-gran button').forEach(b=>b.onclick=()=>{$$('#q-gran button').forEach(x=>x.classList.remove('on'));b.classList.add('on');gran=b.dataset.g;render();});
+  $('#q-o').oninput=render; render();
+  window.addEventListener('resize',()=>{clearTimeout(root._t);root._t=setTimeout(render,120);});
+});
+</script>
+
+<script>
+/* ============================================================================
+   MODULE 5 — EVICTION & SPARSITY (StreamingLLM, H2O, sliding, top-k)
+============================================================================ */
+reg('evict','Eviction &amp; Attention Sinks','Module 05',
+ 'The cheapest cache is the one you throw away. But naively keeping only the most recent tokens collapses quality — because of the "attention sink": models dump huge attention mass onto the first few tokens regardless of content. StreamingLLM keeps those sinks plus a recent window; H2O keeps the tokens that historically drew the most attention. Compute real attention scores and see which policy preserves the most attention mass under a fixed budget.',
+(root)=>{
+  const S=64;
+  root.innerHTML=`
+  <div class="grid g-side">
+    <div class="card">
+      <h3>Eviction policy</h3>
+      <p class="hint">A decoding query attends over ${S} cached tokens. Choose which to keep within a KV budget.</p>
+      <div class="seg" id="e-pol" style="flex-direction:column">
+        <button data-p="full" class="on">Full cache (no eviction)</button>
+        <button data-p="window">Sliding window (recent only)</button>
+        <button data-p="stream">StreamingLLM (sinks + window)</button>
+        <button data-p="h2o">H2O (heavy hitters)</button>
+        <button data-p="topk">Top-k by current query (DeepSeek-style)</button>
+      </div>
+      <label class="ctl"><span class="lab">KV budget <b id="e-bL">16</b> / ${S} tokens</span>
+        <input type="range" id="e-b" min="4" max="64" step="2" value="16"></label>
+      <label class="ctl"><span class="lab">Attention-sink strength <b id="e-sL">4.0</b></span>
+        <input type="range" id="e-s" min="0" max="8" step="0.5" value="4"></label>
+      <div class="callout" style="margin-top:6px" id="e-note"></div>
+    </div>
+    <div class="card">
+      <h3>Retained tokens &amp; recovered attention mass</h3>
+      <p class="hint">Top strip: true attention weights over all ${S} tokens. Bottom strip: kept (bright) vs evicted (dim) under your policy &amp; budget.</p>
+      <canvas id="e-cv" height="180"></canvas>
+      <div class="stats" id="e-stats" style="margin-top:14px"></div>
+      <div class="legend"><span><i style="background:${C('accent')}"></i>true attention</span><span><i style="background:${C('good')}"></i>kept</span><span><i style="background:${C('faint')}"></i>evicted</span><span><i style="background:${C('warn')}"></i>attention sinks</span></div>
+    </div>
+  </div>`;
+  let pol='full';
+  function scores(){
+    const sink=+$('#e-s').value; $('#e-sL').textContent=sink.toFixed(1);
+    const r=rng(2024);
+    const logits=[];
+    for(let i=0;i<S;i++){
+      let l=gauss(r)*1.0;                        // content
+      l+= (i>=S-6? (i-(S-7))*0.35 : 0);          // recency bias
+      if(i<4) l+= sink*(1-i*0.15);               // attention sink on first tokens
+      logits.push(l);
+    }
+    return softmax(logits);
+  }
+  function pick(w,budget){
+    const kept=new Array(S).fill(false);
+    if(pol==='full'){for(let i=0;i<S;i++)kept[i]=true;}
+    else if(pol==='window'){for(let i=Math.max(0,S-budget);i<S;i++)kept[i]=true;}
+    else if(pol==='stream'){const sinks=Math.min(4,budget);for(let i=0;i<sinks;i++)kept[i]=true;
+      let rem=budget-sinks;for(let i=S-1;i>=0&&rem>0;i--){if(!kept[i]){kept[i]=true;rem--;}}}
+    else if(pol==='h2o'){ // half recent, half heavy-hitters by accumulated score (here = w)
+      const recent=Math.floor(budget/2);for(let i=S-1;i>=S-recent;i--)kept[i]=true;
+      const idx=[...Array(S).keys()].filter(i=>!kept[i]).sort((a,b)=>w[b]-w[a]);
+      let rem=budget-recent;for(const i of idx){if(rem<=0)break;kept[i]=true;rem--;}}
+    else if(pol==='topk'){const idx=[...Array(S).keys()].sort((a,b)=>w[b]-w[a]);
+      for(let i=0;i<budget&&i<S;i++)kept[idx[i]]=true;}
+    return kept;
+  }
+  function render(){
+    const budget=+$('#e-b').value; $('#e-bL').textContent=budget;
+    const w=scores(); const kept=pick(w,budget);
+    const keptN=kept.filter(Boolean).length;
+    let mass=0;for(let i=0;i<S;i++)if(kept[i])mass+=w[i];
+    const cv=$('#e-cv');const{ctx,W,H}=setupCanvas(cv,180);ctx.clearRect(0,0,W,H);
+    const cw=W/S, top=24, striph=54, gap=30;
+    const wmax=Math.max(...w);
+    // top: true attention
+    for(let i=0;i<S;i++){const h=(w[i]/wmax)*striph;
+      ctx.fillStyle= i<4? C('warn'): C('accent');
+      ctx.globalAlpha=i<4?.9:.85; ctx.fillRect(i*cw,top+striph-h,cw-1,h);ctx.globalAlpha=1;}
+    ctx.fillStyle=C('faint');ctx.font='10px '+C('mono');ctx.fillText('true attention weights (older ← → newer)',0,14);
+    // bottom: kept/evicted
+    const by=top+striph+gap;
+    for(let i=0;i<S;i++){ctx.fillStyle=kept[i]?C('good'):C('faint');ctx.globalAlpha=kept[i]?.9:.3;
+      ctx.fillRect(i*cw,by,cw-1,striph*0.6);ctx.globalAlpha=1;}
+    ctx.fillStyle=C('faint');ctx.fillText('kept vs evicted under policy',0,by-6);
+
+    $('#e-stats').innerHTML=`
+      <div class="stat acc"><div class="k">Kept</div><div class="v small">${keptN}/${S}</div></div>
+      <div class="stat p2"><div class="k">Cache saved</div><div class="v small">${((1-keptN/S)*100).toFixed(0)}%</div></div>
+      <div class="stat ${mass>0.9?'good':mass>0.6?'warn':'hot'}"><div class="k">Attn mass kept</div><div class="v small">${(mass*100).toFixed(1)}%</div></div>
+      <div class="stat ${mass>0.9?'good':'hot'}"><div class="k">Quality proxy</div><div class="v small">${mass>0.95?'≈ lossless':mass>0.8?'good':mass>0.6?'degraded':'broken'}</div></div>`;
+
+    const notes={
+      full:'Baseline — every token kept, 100% mass, but no memory saved. Everything below trades mass for memory.',
+      window:'Fast and simple, but it throws away the <b>attention sinks</b> at the start. Watch the mass collapse as sink strength rises — this is exactly the failure StreamingLLM diagnosed.',
+      stream:'Keep 4 sink tokens + a recent window. Recovers almost all mass at the same budget as sliding window — the core StreamingLLM result, enabling infinite-length streaming.',
+      h2o:'Keep recent tokens plus historical "heavy hitters". Robust across content, close to the sparse-attention frontier.',
+      topk:'Oracle-ish: keep exactly the tokens this query attends to most (what DeepSeek Sparse Attention approximates with a learned index). Highest mass per token kept.'
+    };
+    $('#e-note').innerHTML=notes[pol];
+  }
+  $$('#e-pol button').forEach(b=>b.onclick=()=>{$$('#e-pol button').forEach(x=>x.classList.remove('on'));b.classList.add('on');pol=b.dataset.p;render();});
+  ['#e-b','#e-s'].forEach(s=>$(s).oninput=render); render();
+  window.addEventListener('resize',()=>{clearTimeout(root._t);root._t=setTimeout(render,120);});
+});
+</script>
+
+<script>
+/* ============================================================================
+   MODULE 6 — PREFILL vs DECODE ROOFLINE
+============================================================================ */
+reg('roofline','Prefill vs Decode Roofline','Module 06',
+ 'Why is the first token slow but the rest fast — yet each later token wastes the GPU? Because prefill and decode live on opposite sides of the roofline. Prefill processes the whole prompt in parallel: compute-bound. Decode emits one token at a time, re-reading all weights and the KV cache from memory: memory-bound. Batching is the lever that drags decode back toward compute. Model it live.',
+(root)=>{
+  const GPUS={'h100':{n:'H100 SXM',flops:989e12,bw:3.35e12},'a100':{n:'A100 80GB',flops:312e12,bw:2.0e12},'b200':{n:'B200',flops:2250e12,bw:8e12},'l40s':{n:'L40S',flops:362e12,bw:0.864e12}};
+  root.innerHTML=`
+  <div class="grid g-side">
+    <div class="card">
+      <h3>Workload</h3>
+      <label class="ctl"><span class="lab">GPU</span></label>
+      <select id="rf-gpu">${Object.entries(GPUS).map(([k,v])=>`<option value="${k}">${v.n}</option>`).join('')}</select>
+      <label class="ctl"><span class="lab">Model params <b id="rf-pL">8B</b></span>
+        <input type="range" id="rf-p" min="0.5" max="405" step="0.5" value="8"></label>
+      <label class="ctl"><span class="lab">Prompt length (prefill) <b id="rf-sL">2048</b></span>
+        <input type="range" id="rf-s" min="128" max="8192" step="128" value="2048"></label>
+      <label class="ctl"><span class="lab">Batch size <b id="rf-bL">1</b></span>
+        <input type="range" id="rf-b" min="1" max="128" step="1" value="1"></label>
+      <div class="callout" style="margin-top:8px">Arithmetic intensity = FLOPs ÷ bytes moved. Decode reads all weights to emit one token → very low intensity → it sits under the memory roof, leaving the tensor cores idle. Raise the batch and watch the decode dot climb the ramp toward the compute roof.</div>
+    </div>
+    <div class="card">
+      <h3>Roofline</h3>
+      <p class="hint">Ridge point = where memory-bound meets compute-bound. Left of it you're memory-limited; right, compute-limited.</p>
+      <canvas id="rf-cv" height="300"></canvas>
+      <div class="legend"><span><i style="background:${C('accent2')}"></i>prefill (compute-bound)</span><span><i style="background:${C('hot')}"></i>decode (memory-bound)</span></div>
+      <div class="stats" id="rf-stats" style="margin-top:14px"></div>
+    </div>
+  </div>`;
+  function calc(){
+    const g=GPUS[$('#rf-gpu').value];
+    const P=+$('#rf-p').value*1e9, S=+$('#rf-s').value, B=+$('#rf-b').value;
+    $('#rf-pL').textContent=(+$('#rf-p').value)+'B';$('#rf-sL').textContent=S;$('#rf-bL').textContent=B;
+    const wbytes=P*2; // bf16 weights
+    // prefill: process B*S tokens; FLOPs ~ 2*P per token; reads weights once for the whole matmul batch
+    const preTok=B*S;
+    const preFlops=2*P*preTok;
+    const preBytes=wbytes + preTok*2*2*100; // weights + activations (rough)
+    const preAI=preFlops/preBytes;
+    // decode: one token per sequence in batch; must read weights once (shared across batch) + KV per seq
+    const decFlops=2*P*B;
+    const kvBytesPerSeq= 2*40*8*128*S*2; // rough KV read per step (L~40,Hkv~8)
+    const decBytes=wbytes + B*kvBytesPerSeq*0 + wbytes*0; // weights dominate; KV read grows with S but keep weights-dominant
+    const decBytesEff=wbytes + B* (2*Math.round(P/1e9*5)*S*2); // approx KV read scaled
+    const decAI=decFlops/decBytesEff;
+    const attain=ai=>Math.min(g.flops, ai*g.bw);
+    const ridge=g.flops/g.bw;
+    // times
+    const preTime=preFlops/attain(preAI);
+    const decTime=decFlops/attain(decAI);
+    const tps=B/decTime;
+    return {g,P,S,B,preAI,decAI,ridge,attain,preTime,decTime,tps,
+      preUtil:attain(preAI)/g.flops, decUtil:attain(decAI)/g.flops};
+  }
+  function render(){
+    const d=calc();
+    const cv=$('#rf-cv');const{ctx,W,H}=setupCanvas(cv,300);ctx.clearRect(0,0,W,H);
+    const padL=58,padR=16,padT=16,padB=40;
+    const xMin=-2,xMax=4; // log10 AI
+    const yMin=Math.log10(d.g.flops)-4, yMax=Math.log10(d.g.flops)+0.4;
+    const X=ai=>padL+(Math.log10(ai)-xMin)/(xMax-xMin)*(W-padL-padR);
+    const Y=f=>padT+(1-(Math.log10(f)-yMin)/(yMax-yMin))*(H-padT-padB);
+    // grid
+    ctx.strokeStyle=C('border');ctx.fillStyle=C('faint');ctx.font='10px '+C('mono');ctx.lineWidth=1;
+    for(let e=Math.ceil(yMin);e<=Math.floor(yMax);e++){const y=Y(Math.pow(10,e));ctx.beginPath();ctx.moveTo(padL,y);ctx.lineTo(W-padR,y);ctx.stroke();ctx.fillText(fmtNum(Math.pow(10,e))+'F',4,y+3);}
+    for(let e=xMin;e<=xMax;e++){const x=X(Math.pow(10,e));ctx.fillText('1e'+e,x-8,H-24);}
+    ctx.fillText('arithmetic intensity (FLOP/byte) →',W-220,H-8);
+    ctx.save();ctx.translate(14,H/2);ctx.rotate(-Math.PI/2);ctx.fillText('attainable FLOP/s',0,0);ctx.restore();
+    // roofline
+    ctx.strokeStyle=C('good');ctx.lineWidth=2.5;ctx.beginPath();
+    for(let e=xMin;e<=xMax;e+=0.05){const ai=Math.pow(10,e);const f=Math.min(d.g.flops,ai*d.g.bw);const x=X(ai),y=Y(f);e===xMin?ctx.moveTo(x,y):ctx.lineTo(x,y);}
+    ctx.stroke();
+    // ridge marker
+    ctx.strokeStyle=C('border2');ctx.setLineDash([3,3]);ctx.beginPath();ctx.moveTo(X(d.ridge),padT);ctx.lineTo(X(d.ridge),H-padB);ctx.stroke();ctx.setLineDash([]);
+    ctx.fillStyle=C('dim');ctx.fillText('ridge',X(d.ridge)+4,padT+12);
+    // points
+    function pt(ai,col,label){const f=Math.min(d.g.flops,ai*d.g.bw);const x=X(ai),y=Y(f);
+      ctx.strokeStyle=col;ctx.setLineDash([2,3]);ctx.beginPath();ctx.moveTo(x,H-padB);ctx.lineTo(x,y);ctx.stroke();ctx.setLineDash([]);
+      ctx.fillStyle=col;ctx.beginPath();ctx.arc(x,y,6,0,7);ctx.fill();
+      ctx.fillStyle=C('txt');ctx.font='600 11px '+C('sans');ctx.fillText(label,x+9,y-6);}
+    pt(d.decAI,C('hot'),'decode');
+    pt(d.preAI,C('accent2'),'prefill');
+
+    $('#rf-stats').innerHTML=`
+      <div class="stat p2"><div class="k">Prefill AI</div><div class="v small">${d.preAI.toFixed(0)}</div></div>
+      <div class="stat hot"><div class="k">Decode AI</div><div class="v small">${d.decAI.toFixed(1)}</div></div>
+      <div class="stat ${d.decUtil<0.2?'hot':'good'}"><div class="k">Decode GPU util</div><div class="v small">${(d.decUtil*100).toFixed(1)}%</div></div>
+      <div class="stat good"><div class="k">Prefill util</div><div class="v small">${(d.preUtil*100).toFixed(0)}%</div></div>
+      <div class="stat acc"><div class="k">TTFT (prefill)</div><div class="v small">${(d.preTime*1000).toFixed(0)} ms</div></div>
+      <div class="stat acc"><div class="k">Throughput</div><div class="v small">${fmtNum(d.tps)} tok/s</div></div>`;
+  }
+  $('#rf-gpu').onchange=render;['#rf-p','#rf-s','#rf-b'].forEach(s=>$(s).oninput=render);render();
+  window.addEventListener('resize',()=>{clearTimeout(root._t);root._t=setTimeout(render,120);});
+});
+</script>
+
+<script>
+/* ============================================================================
+   BOOTSTRAP — build tabs & lazy-init modules
+============================================================================ */
+(function(){
+  const tabrow=$('#tabrow'), main=$('#main');
+  MODULES.forEach((m,i)=>{
+    const t=document.createElement('div');t.className='tab'+(i===0?' active':'');
+    t.innerHTML=`<span class="n">${String(i+1).padStart(2,'0')}</span>${m.title}`;
+    t.onclick=()=>activate(i); tabrow.appendChild(t);
+    const sec=document.createElement('section');sec.className='mod'+(i===0?' active':'');sec.id='mod-'+m.id;
+    sec.innerHTML=`<div class="modhead"><div class="eyebrow">${m.eyebrow}</div><h2>${m.title}</h2><p>${m.desc}</p></div><div class="modbody"></div>`;
+    main.appendChild(sec);
+  });
+  const built=new Array(MODULES.length).fill(false);
+  function activate(i){
+    $$('.tab',tabrow).forEach((t,j)=>t.classList.toggle('active',j===i));
+    $$('.mod',main).forEach((s,j)=>s.classList.toggle('active',j===i));
+    if(!built[i]){ MODULES[i].build($('#mod-'+MODULES[i].id+' .modbody')); built[i]=true; }
+    else { window.dispatchEvent(new Event('resize')); }
+    history.replaceState(null,'','#'+MODULES[i].id);
+  }
+  // build first, honor hash
+  const h=location.hash.slice(1); const idx=Math.max(0,MODULES.findIndex(m=>m.id===h));
+  activate(idx>=0?idx:0);
+  window._activate=activate;
+})();
+</script>
+</body>
+</html>
