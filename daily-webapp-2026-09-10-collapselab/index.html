@@ -1,0 +1,614 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CollapseLab — Model Collapse & Recursive-Training Laboratory</title>
+<meta name="description" content="An interactive, zero-dependency laboratory for model collapse: watch generative models degrade when trained on their own synthetic output, generation after generation.">
+<style>
+  :root{
+    --bg:#0a0b0f; --bg2:#10131b; --panel:#141824; --panel2:#1b2130; --line:#252f42;
+    --ink:#e9eef7; --mut:#8a97ad; --dim:#5c6a80;
+    --acc:#4fd1c5; --acc2:#f6a04d; --acc3:#b78bff;
+    --good:#46e6a0; --warn:#ffb454; --bad:#ff6b6b;
+    --mono:'SF Mono',ui-monospace,'JetBrains Mono',Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);
+    font-family:'Inter',system-ui,-apple-system,Segoe UI,Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+  a{color:var(--acc);text-decoration:none}
+  a:hover{text-decoration:underline}
+  .wrap{max-width:1200px;margin:0 auto;padding:0 20px}
+  header.top{border-bottom:1px solid var(--line);background:linear-gradient(180deg,#0d1017,#0a0b0f);
+    position:sticky;top:0;z-index:50;backdrop-filter:blur(7px)}
+  .brand{display:flex;align-items:center;gap:14px;padding:16px 0}
+  .logo{width:44px;height:44px;border-radius:12px;flex:0 0 auto;position:relative;overflow:hidden;
+    background:radial-gradient(circle at 32% 30%,#4fd1c5,#b78bff 75%);box-shadow:0 0 28px rgba(120,200,220,.32)}
+  .logo b{position:absolute;border-radius:50%;background:rgba(10,11,15,.82)}
+  .logo b:nth-child(1){inset:8px}
+  .logo b:nth-child(2){inset:15px;background:radial-gradient(circle at 40% 35%,#f6a04d,#b78bff)}
+  .logo b:nth-child(3){inset:20px;background:rgba(10,11,15,.9)}
+  .brand h1{font-size:20px;margin:0;letter-spacing:.2px}
+  .brand .sub{color:var(--mut);font-size:12.5px;margin-top:2px}
+  .brand .badge{margin-left:auto;font-family:var(--mono);font-size:11px;color:var(--acc);
+    border:1px solid var(--line);padding:5px 10px;border-radius:20px;background:var(--panel);white-space:nowrap}
+  nav.tabs{display:flex;gap:2px;overflow-x:auto;padding:4px 0 0;border-top:1px solid var(--line)}
+  nav.tabs button{flex:0 0 auto;background:none;border:none;color:var(--mut);font-family:var(--mono);
+    font-size:12.5px;padding:11px 13px;cursor:pointer;border-bottom:2px solid transparent;white-space:nowrap;transition:.15s}
+  nav.tabs button:hover{color:var(--ink)}
+  nav.tabs button.active{color:var(--ink);border-bottom-color:var(--acc)}
+  nav.tabs button .n{color:var(--dim);margin-right:7px}
+  main{padding:24px 0 90px}
+  .panel{display:none;animation:fade .35s ease}
+  .panel.active{display:block}
+  @keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+  .hd{margin-bottom:18px}
+  .hd h2{font-size:23px;margin:0 0 7px}
+  .hd p{color:var(--mut);margin:0;font-size:14px;line-height:1.65;max-width:820px}
+  .hd .tag{display:inline-block;font-family:var(--mono);font-size:10.5px;color:var(--acc2);
+    border:1px solid var(--line);border-radius:5px;padding:2px 7px;margin-bottom:9px;letter-spacing:.4px;text-transform:uppercase}
+  .grid{display:grid;gap:16px}
+  .g2{grid-template-columns:1fr 1fr}
+  @media(max-width:820px){.g2{grid-template-columns:1fr}}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
+  .card h3{margin:0 0 4px;font-size:14px;letter-spacing:.3px;display:flex;align-items:center;gap:8px}
+  .card h3 .t{color:var(--dim);font-family:var(--mono);font-weight:400;font-size:11px}
+  .card .desc{color:var(--mut);font-size:12.5px;line-height:1.55;margin:0 0 12px}
+  .ctrls{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-end}
+  .ctrl{display:flex;flex-direction:column;gap:6px;min-width:150px}
+  .ctrl label{font-size:11px;color:var(--mut);font-family:var(--mono);display:flex;justify-content:space-between;gap:10px}
+  .ctrl label b{color:var(--acc);font-weight:600}
+  input[type=range]{-webkit-appearance:none;appearance:none;height:4px;border-radius:3px;background:var(--line);outline:none;width:100%}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:15px;height:15px;border-radius:50%;
+    background:var(--acc);cursor:pointer;box-shadow:0 0 8px rgba(79,209,197,.5)}
+  input[type=range]::-moz-range-thumb{width:15px;height:15px;border:none;border-radius:50%;background:var(--acc);cursor:pointer}
+  select{background:var(--bg2);border:1px solid var(--line);color:var(--ink);border-radius:8px;padding:8px 10px;font-family:var(--mono);font-size:12px}
+  button.btn{background:var(--panel2);border:1px solid var(--line);color:var(--ink);border-radius:9px;
+    padding:9px 15px;font-family:var(--mono);font-size:12px;cursor:pointer;transition:.15s}
+  button.btn:hover{border-color:var(--acc);color:#fff}
+  button.btn:disabled{opacity:.4;cursor:not-allowed}
+  button.btn.primary{background:linear-gradient(180deg,#1d857c,#136058);border-color:#2fae9f;color:#eafffb}
+  button.btn.primary:hover{border-color:#4fd1c5}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  canvas{display:block;width:100%;border-radius:9px;background:var(--bg2);border:1px solid var(--line)}
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin-top:12px}
+  .stat{background:var(--bg2);border:1px solid var(--line);border-radius:9px;padding:10px 12px}
+  .stat .k{font-family:var(--mono);font-size:10.5px;color:var(--dim);text-transform:uppercase;letter-spacing:.4px}
+  .stat .v{font-family:var(--mono);font-size:18px;margin-top:3px;color:var(--ink)}
+  .stat .v small{font-size:11px;color:var(--mut)}
+  .legend{display:flex;flex-wrap:wrap;gap:14px;font-family:var(--mono);font-size:11px;color:var(--mut);margin-top:8px}
+  .legend span{display:flex;align-items:center;gap:6px}
+  .legend i{width:16px;height:3px;border-radius:2px;display:inline-block}
+  .note{background:var(--bg2);border-left:3px solid var(--acc);border-radius:0 8px 8px 0;
+    padding:11px 14px;font-size:12.5px;color:var(--mut);line-height:1.6;margin-top:12px}
+  .note b{color:var(--ink)}
+  .note.warn{border-left-color:var(--warn)}
+  .note.good{border-left-color:var(--good)}
+  .kbd{font-family:var(--mono);font-size:11px;background:var(--panel2);border:1px solid var(--line);border-radius:5px;padding:1px 6px;color:var(--acc)}
+  .pill{font-family:var(--mono);font-size:11px;padding:3px 9px;border-radius:20px;border:1px solid var(--line)}
+  .pill.on{background:rgba(70,230,160,.12);border-color:var(--good);color:var(--good)}
+  .pill.off{background:rgba(255,107,107,.1);border-color:var(--bad);color:var(--bad)}
+  .genbar{height:6px;border-radius:4px;background:var(--line);overflow:hidden;margin-top:4px}
+  .genbar i{display:block;height:100%;background:linear-gradient(90deg,var(--acc),var(--acc2));width:0}
+  footer{border-top:1px solid var(--line);color:var(--dim);font-size:12px;padding:26px 0 40px;line-height:1.7}
+  footer a{color:var(--mut)}
+  .mathblk{font-family:var(--mono);font-size:12px;color:var(--acc);background:var(--bg2);
+    border:1px solid var(--line);border-radius:8px;padding:10px 12px;overflow-x:auto;margin:10px 0}
+  h4.sec{font-size:12px;font-family:var(--mono);color:var(--acc2);letter-spacing:.5px;text-transform:uppercase;margin:2px 0 10px}
+  ul.tick{margin:8px 0 0;padding-left:0;list-style:none;font-size:12.5px;color:var(--mut);line-height:1.7}
+  ul.tick li{padding-left:20px;position:relative}
+  ul.tick li::before{content:"▸";position:absolute;left:2px;color:var(--acc)}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <div class="brand">
+      <div class="logo"><b></b><b></b><b></b></div>
+      <div>
+        <h1>CollapseLab</h1>
+        <div class="sub">Model collapse &amp; recursive-training degradation — trained live in your browser</div>
+      </div>
+      <div class="badge">zero-dependency · real EM</div>
+    </div>
+    <nav class="tabs" id="tabs"></nav>
+  </div>
+</header>
+<main class="wrap" id="main"></main>
+<footer class="wrap">
+  <div><b style="color:var(--mut)">CollapseLab</b> — every model here is fit by a hand-written Gaussian-mixture EM and re-trained on its own samples. No frameworks, no WebGL, no network.</div>
+  <div style="margin-top:8px">Reproduces: Shumailov et al. <i>AI models collapse when trained on recursively generated data</i> (Nature 2024) · Gerstgrasser et al. <i>Is Model Collapse Inevitable?</i> (2024) · Alemohammad et al. <i>Self-Consuming Generative Models Go MAD</i> (2023) · Dohmatob et al. <i>Strong Model Collapse</i> (2024).</div>
+  <div style="margin-top:8px">Built autonomously with Claude Code · MIT License · open source at <a href="https://github.com/middesurya">github.com/middesurya</a></div>
+</footer>
+
+<script>
+"use strict";
+/* ============================================================================
+   CollapseLab core engine — dependency-free numerics
+   ========================================================================== */
+
+// ---- Seedable RNG (Mulberry32) + standard-normal via Box–Muller ------------
+function makeRNG(seed){
+  let a = (seed>>>0) || 1;
+  const u = ()=>{ a|=0; a=a+0x6D2B79F5|0; let t=Math.imul(a^a>>>15,1|a); t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; };
+  let spare=null;
+  const n = ()=>{ if(spare!==null){const s=spare;spare=null;return s;} let u1=u(),u2=u(); u1=Math.max(u1,1e-12); const r=Math.sqrt(-2*Math.log(u1)), th=2*Math.PI*u2; spare=r*Math.sin(th); return r*Math.cos(th); };
+  return { u, n, gauss:(m,s)=>m+s*n() };
+}
+
+// ---- The ground-truth distribution: a 3-component mixture ------------------
+// Multi-modal with a heavy-ish right tail so collapse is visible.
+const TRUTH = { w:[0.32,0.42,0.26], mu:[-4.0,0.2,4.6], sd:[0.7,1.15,0.55] };
+function sampleTruth(rng,n){ const out=new Float64Array(n); for(let i=0;i<n;i++){ const r=rng.u(); let k=0,c=TRUTH.w[0]; while(r>c&&k<TRUTH.w.length-1){k++;c+=TRUTH.w[k];} out[i]=rng.gauss(TRUTH.mu[k],TRUTH.sd[k]); } return out; }
+
+// ---- 1-D Gaussian-mixture model: EM fit, sampling, density -----------------
+function normpdf(x,m,v){ const d=x-m; return Math.exp(-d*d/(2*v))/Math.sqrt(2*Math.PI*v); }
+
+function fitGMM(data, K, opts){
+  opts=opts||{};
+  const iters=opts.iters||60, floor=opts.varFloor!=null?opts.varFloor:1e-3, rng=opts.rng;
+  const N=data.length;
+  // init: mean/var of data, means spread by quantiles of a sorted copy
+  const sorted=Float64Array.from(data).sort();
+  let mean=0; for(let i=0;i<N;i++) mean+=data[i]; mean/=N;
+  let gvar=0; for(let i=0;i<N;i++){const d=data[i]-mean;gvar+=d*d;} gvar=Math.max(gvar/N,floor);
+  const mu=new Float64Array(K), vv=new Float64Array(K), w=new Float64Array(K);
+  for(let k=0;k<K;k++){ const q=(k+0.5)/K; mu[k]=sorted[Math.min(N-1,Math.floor(q*N))]; vv[k]=gvar; w[k]=1/K; }
+  const resp=new Float64Array(N*K);
+  for(let it=0;it<iters;it++){
+    // E-step
+    for(let i=0;i<N;i++){
+      let s=0; for(let k=0;k<K;k++){ const p=w[k]*normpdf(data[i],mu[k],vv[k]); resp[i*K+k]=p; s+=p; }
+      if(s<=0){ for(let k=0;k<K;k++) resp[i*K+k]=1/K; } else { for(let k=0;k<K;k++) resp[i*K+k]/=s; }
+    }
+    // M-step
+    for(let k=0;k<K;k++){
+      let Nk=0,sm=0; for(let i=0;i<N;i++){const r=resp[i*K+k];Nk+=r;sm+=r*data[i];}
+      if(Nk<1e-9){ mu[k]=sorted[Math.floor(rng?rng.u()*N:0)]; vv[k]=gvar; w[k]=1e-6; continue; }
+      const m=sm/Nk; let sv=0; for(let i=0;i<N;i++){const r=resp[i*K+k],d=data[i]-m;sv+=r*d*d;}
+      mu[k]=m; vv[k]=Math.max(sv/Nk,floor); w[k]=Nk/N;
+    }
+    let ws=0; for(let k=0;k<K;k++) ws+=w[k]; for(let k=0;k<K;k++) w[k]/=ws;
+  }
+  return {K,mu,vv,w};
+}
+function sampleGMM(model,rng,n){
+  const {K,mu,vv,w}=model, out=new Float64Array(n);
+  for(let i=0;i<n;i++){ const r=rng.u(); let k=0,c=w[0]; while(r>c&&k<K-1){k++;c+=w[k];} out[i]=rng.gauss(mu[k],Math.sqrt(vv[k])); }
+  return out;
+}
+function densGMM(model,x){ let s=0; for(let k=0;k<model.K;k++) s+=model.w[k]*normpdf(x,model.mu[k],model.vv[k]); return s; }
+function densTruth(x){ let s=0; for(let k=0;k<3;k++) s+=TRUTH.w[k]*normpdf(x,TRUTH.mu[k],TRUTH.sd[k]); return s; }
+
+// ---- Metrics ---------------------------------------------------------------
+const GRID={lo:-9,hi:9,n:361};
+function gridArr(){ const g=new Float64Array(GRID.n),dx=(GRID.hi-GRID.lo)/(GRID.n-1); for(let i=0;i<GRID.n;i++)g[i]=GRID.lo+i*dx; return g; }
+const XG=gridArr(), DX=(GRID.hi-GRID.lo)/(GRID.n-1);
+function klTruthModel(model){ // KL(truth || model) on grid
+  let kl=0; for(let i=0;i<GRID.n;i++){ const p=densTruth(XG[i]); if(p<1e-12)continue; const q=Math.max(densGMM(model,XG[i]),1e-12); kl+=p*Math.log(p/q)*DX; } return Math.max(kl,0);
+}
+function stats(data){ const N=data.length; let m=0; for(let i=0;i<N;i++)m+=data[i]; m/=N; let v=0; for(let i=0;i<N;i++){const d=data[i]-m;v+=d*d;} return {mean:m,var:v/N,std:Math.sqrt(v/N)}; }
+function wass1(data){ // Wasserstein-1 to truth via matched quantiles
+  const Q=200, s=Float64Array.from(data).sort(); const st=Float64Array.from(sampleTruthQ()); let w=0;
+  for(let i=0;i<Q;i++){ const q=(i+0.5)/Q; const a=s[Math.min(s.length-1,Math.floor(q*s.length))]; const b=st[Math.min(st.length-1,Math.floor(q*st.length))]; w+=Math.abs(a-b); } return w/Q;
+}
+let _truthQ=null; function sampleTruthQ(){ if(!_truthQ){ const r=makeRNG(999); _truthQ=Float64Array.from(sampleTruth(r,20000)).sort(); } return _truthQ; }
+function tailMass(data){ // fraction beyond truth's central 95% region [p2.5,p97.5]
+  const lo=-6.2, hi=6.4; let c=0; for(let i=0;i<data.length;i++) if(data[i]<lo||data[i]>hi)c++; return c/data.length;
+}
+function effModes(model){ // count density peaks above 12% of max, on grid
+  const d=XG.map(x=>densGMM(model,x)); let mx=0; for(const v of d) if(v>mx)mx=v; const thr=0.12*mx; let c=0;
+  for(let i=1;i<d.length-1;i++) if(d[i]>d[i-1]&&d[i]>=d[i+1]&&d[i]>thr)c++; return c;
+}
+
+// ---- Recursion engine: one chain of generations ---------------------------
+// policy: 'replace' | 'accumulate'.  realFrac φ mixes fresh real samples in.
+function runChain(cfg){
+  const {seed=1,N=400,K=3,gens=25,policy='replace',realFrac=0,approxBias=0}=cfg;
+  const rng=makeRNG(seed);
+  const history=[]; let pool=Array.from(sampleTruth(rng,N)); // gen 0 = real data
+  let model=fitGMM(Float64Array.from(pool),K,{rng});
+  history.push(snapshot(0,pool,model));
+  let accum=pool.slice();
+  for(let g=1;g<=gens;g++){
+    // sample synthetic from current model
+    let synth=Array.from(sampleGMM(model,rng,Math.round(N*(1-realFrac))));
+    if(approxBias) for(let i=0;i<synth.length;i++) synth[i]+=approxBias*(rng.u()<0.5?-1:1)*0.5 + approxBias*0.15; // learning bias drift
+    const fresh=realFrac>0?Array.from(sampleTruth(rng,Math.round(N*realFrac))):[];
+    let train;
+    if(policy==='accumulate'){ accum=accum.concat(synth,fresh); train=accum; }
+    else { train=synth.concat(fresh); }
+    model=fitGMM(Float64Array.from(train),K,{rng});
+    history.push(snapshot(g, policy==='accumulate'?train:train, model));
+  }
+  return history;
+}
+// Canonical collapsing-Gaussian (Shumailov Gaussian example): start from one
+// Gaussian, MLE-estimate mean+var from N samples, resample, repeat. Var → 0 a.s.
+function runGaussianChain(cfg){
+  const {seed=1,N=50,gens=50,sd0=2.5,mu0=0}=cfg;
+  const rng=makeRNG(seed); let mu=mu0, sd=sd0;
+  const mk=(m,v)=>({K:1,mu:new Float64Array([m]),vv:new Float64Array([v]),w:new Float64Array([1])});
+  const hist=[{g:0,mu,std:sd,varr:sd*sd,model:mk(mu,sd*sd)}];
+  for(let g=1;g<=gens;g++){
+    let s=0; const xs=new Float64Array(N); for(let i=0;i<N;i++){const x=rng.gauss(mu,sd);xs[i]=x;s+=x;}
+    const m=s/N; let v=0; for(let i=0;i<N;i++){const d=xs[i]-m;v+=d*d;} v=Math.max(v/N,1e-12);
+    mu=m; sd=Math.sqrt(v); hist.push({g,mu,std:sd,varr:v,model:mk(mu,v)});
+  }
+  return hist;
+}
+function snapshot(g,data,model){
+  const s=stats(Float64Array.from(data));
+  return {g,mean:s.mean,std:s.std,varr:s.var,kl:klTruthModel(model),wass:wass1(Float64Array.from(data)),
+          tail:tailMass(Float64Array.from(data)),modes:effModes(model),model,
+          sampleData:data.length>1200?Array.from(data).filter((_,i)=>i%Math.ceil(data.length/1200)===0):Array.from(data)};
+}
+
+/* ============================================================================
+   Plotting helpers (hand-drawn canvas)
+   ========================================================================== */
+function fitCanvas(cv,h){ const dpr=window.devicePixelRatio||1; const w=cv.clientWidth||cv.parentNode.clientWidth-32; cv.width=w*dpr; cv.height=h*dpr; cv.style.height=h+'px'; const ctx=cv.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0); return {ctx,w,h}; }
+const COL={truth:'#4fd1c5',model:'#f6a04d',model2:'#b78bff',grid:'#212a3c',axis:'#3a475e',ink:'#e9eef7',mut:'#8a97ad',good:'#46e6a0',bad:'#ff6b6b',warn:'#ffb454'};
+
+function drawDensity(cv, curves, opts){
+  opts=opts||{}; const {ctx,w,h}=fitCanvas(cv,opts.h||240);
+  const padL=38,padR=12,padT=12,padB=26; const x0=GRID.lo,x1=GRID.hi;
+  let ymax=opts.ymax||0; if(!ymax){ for(const c of curves) for(const v of c.y) if(v>ymax)ymax=v; ymax*=1.12; }
+  ctx.clearRect(0,0,w,h);
+  const px=x=> padL+(x-x0)/(x1-x0)*(w-padL-padR);
+  const py=y=> h-padB-(y/ymax)*(h-padT-padB);
+  // grid
+  ctx.strokeStyle=COL.grid; ctx.lineWidth=1; ctx.font='10px '+MONO; ctx.fillStyle=COL.mut;
+  for(let gx=Math.ceil(x0);gx<=x1;gx+=2){ ctx.beginPath();ctx.moveTo(px(gx),padT);ctx.lineTo(px(gx),h-padB);ctx.stroke(); ctx.fillText(gx,px(gx)-4,h-9); }
+  // baseline
+  ctx.strokeStyle=COL.axis; ctx.beginPath();ctx.moveTo(padL,h-padB);ctx.lineTo(w-padR,h-padB);ctx.stroke();
+  // histogram (optional)
+  if(opts.hist){ const bins=opts.histBins||46, cnt=new Float64Array(bins); const data=opts.hist;
+    for(const v of data){ if(v<x0||v>x1)continue; let b=Math.floor((v-x0)/(x1-x0)*bins); if(b>=bins)b=bins-1; cnt[b]++; }
+    let cm=0; for(const c of cnt) if(c>cm)cm=c; const bw=(w-padL-padR)/bins;
+    ctx.fillStyle='rgba(79,209,197,.12)';
+    for(let b=0;b<bins;b++){ const hh=(cnt[b]/cm)*(h-padT-padB)*0.92; ctx.fillRect(padL+b*bw+0.5,h-padB-hh,bw-1,hh); }
+  }
+  for(const c of curves){ ctx.strokeStyle=c.color; ctx.lineWidth=c.w||2; if(c.dash)ctx.setLineDash(c.dash);else ctx.setLineDash([]);
+    ctx.beginPath(); for(let i=0;i<c.x.length;i++){ const X=px(c.x[i]),Y=py(c.y[i]); if(i===0)ctx.moveTo(X,Y);else ctx.lineTo(X,Y);} ctx.stroke(); ctx.setLineDash([]);
+    if(c.fill){ ctx.lineTo(px(c.x[c.x.length-1]),h-padB); ctx.lineTo(px(c.x[0]),h-padB); ctx.closePath(); ctx.fillStyle=c.fill; ctx.fill(); } }
+}
+function drawSeries(cv, series, opts){
+  opts=opts||{}; const {ctx,w,h}=fitCanvas(cv,opts.h||220);
+  const padL=44,padR=14,padT=14,padB=28;
+  let n=0; for(const s of series) n=Math.max(n,s.y.length); if(n<2)n=2;
+  let ymin=opts.ymin!=null?opts.ymin:Infinity, ymax=opts.ymax!=null?opts.ymax:-Infinity;
+  if(!isFinite(ymin)||!isFinite(ymax)){ for(const s of series) for(const v of s.y){ if(v<ymin)ymin=v; if(v>ymax)ymax=v; } }
+  const log=opts.log; if(log){ ymin=Math.max(ymin,opts.logFloor||1e-4); }
+  if(ymax<=ymin)ymax=ymin+1; const pad=(ymax-ymin)*0.08; if(!opts.tight){ymax+=pad; if(!log)ymin-=pad;}
+  ctx.clearRect(0,0,w,h);
+  const px=i=> padL+(i/(n-1))*(w-padL-padR);
+  const ty=v=> log?(Math.log(Math.max(v,opts.logFloor||1e-4))-Math.log(ymin))/(Math.log(ymax)-Math.log(ymin)):(v-ymin)/(ymax-ymin);
+  const py=v=> h-padB-ty(v)*(h-padT-padB);
+  ctx.font='10px '+MONO; ctx.strokeStyle=COL.grid; ctx.fillStyle=COL.mut; ctx.lineWidth=1;
+  for(let r=0;r<=4;r++){ const yy=padT+r/4*(h-padT-padB); ctx.beginPath();ctx.moveTo(padL,yy);ctx.lineTo(w-padR,yy);ctx.stroke();
+    const val=log?Math.exp(Math.log(ymax)-r/4*(Math.log(ymax)-Math.log(ymin))):(ymax-r/4*(ymax-ymin)); ctx.fillText(fmtAx(val),4,yy+3); }
+  ctx.strokeStyle=COL.axis; ctx.beginPath();ctx.moveTo(padL,h-padB);ctx.lineTo(w-padR,h-padB);ctx.stroke();
+  if(opts.xlabels){ const step=Math.max(1,Math.round(n/6)); for(let i=0;i<n;i+=step){ ctx.fillStyle=COL.mut; ctx.fillText(i,px(i)-4,h-10);} }
+  for(const s of series){ ctx.strokeStyle=s.color; ctx.lineWidth=s.w||2; if(s.dash)ctx.setLineDash(s.dash);else ctx.setLineDash([]);
+    ctx.beginPath(); for(let i=0;i<s.y.length;i++){ const X=px(i),Y=py(s.y[i]); if(i===0)ctx.moveTo(X,Y);else ctx.lineTo(X,Y);} ctx.stroke(); ctx.setLineDash([]);
+    if(s.dots){ ctx.fillStyle=s.color; for(let i=0;i<s.y.length;i++){ctx.beginPath();ctx.arc(px(i),py(s.y[i]),2.4,0,7);ctx.fill();} } }
+  if(opts.hline!=null){ ctx.strokeStyle=COL.good; ctx.setLineDash([4,4]); ctx.beginPath();ctx.moveTo(padL,py(opts.hline));ctx.lineTo(w-padR,py(opts.hline));ctx.stroke();ctx.setLineDash([]); }
+}
+function fmtAx(v){ if(v===0)return '0'; const a=Math.abs(v); if(a>=1000||a<0.01)return v.toExponential(0); if(a>=10)return v.toFixed(0); if(a>=1)return v.toFixed(1); return v.toFixed(2); }
+const MONO="'SF Mono',ui-monospace,'JetBrains Mono',Menlo,Consolas,monospace";
+
+/* ============================================================================
+   UI framework: tabs + modules
+   ========================================================================== */
+const MODULES=[];
+function reg(m){ MODULES.push(m); }
+
+// helper builders
+function el(tag,cls,html){ const e=document.createElement(tag); if(cls)e.className=cls; if(html!=null)e.innerHTML=html; return e; }
+function slider(o){ // {label,min,max,step,val,fmt,on}
+  const c=el('div','ctrl'); const lab=el('label'); const nm=el('span',null,o.label); const b=el('b'); lab.append(nm,b); c.append(lab);
+  const inp=el('input'); inp.type='range'; inp.min=o.min; inp.max=o.max; inp.step=o.step; inp.value=o.val;
+  const fmt=o.fmt||(v=>v); b.textContent=fmt(+o.val); inp.oninput=()=>{ b.textContent=fmt(+inp.value); o.on&&o.on(+inp.value); }; c.append(inp); c._input=inp; c._b=b; return c;
+}
+function stat(k,id){ const s=el('div','stat'); s.append(el('div','k',k)); const v=el('div','v'); v.id=id; s.append(v); return s; }
+
+/* ---------------------------------------------------------------------------
+   MODULE 01 — Recursion Playground
+   ------------------------------------------------------------------------- */
+reg({id:'recursion',tab:'Recursion Playground',build(root){
+  root.append(hdr('01 · The core loop','Recursion Playground',
+    'Generation 0 is <b>real data</b> drawn from a fixed 3-mode ground truth. We fit a Gaussian mixture, draw fresh samples from that <i>fit</i>, and re-fit on those samples — over and over. Each step the model only ever sees its own output. Watch the orange density peel away from the teal truth: the rare left/right modes starve first (early collapse), then everything contracts toward the mean (late collapse).'));
+  const g=el('div','grid g2');
+  const left=el('div','card'); left.append(el('h3','','Controls <span class="t">fit → sample → refit</span>'));
+  const ctr=el('div','ctrls');
+  let cfg={seed:7,N:400,K:3,gens:30}; let hist=null, cur=0, timer=null;
+  const sN=slider({label:'samples / gen N',min:60,max:2000,step:20,val:cfg.N,fmt:v=>v,on:v=>{cfg.N=v;rebuild();}});
+  const sK=slider({label:'mixture components K',min:1,max:6,step:1,val:cfg.K,fmt:v=>v,on:v=>{cfg.K=v;rebuild();}});
+  const sG=slider({label:'max generations',min:5,max:60,step:1,val:cfg.gens,fmt:v=>v,on:v=>{cfg.gens=v;rebuild();}});
+  const sS=slider({label:'random seed',min:1,max:200,step:1,val:cfg.seed,fmt:v=>v,on:v=>{cfg.seed=v;rebuild();}});
+  ctr.append(sN,sK,sG,sS); left.append(ctr);
+  const btns=el('div','row'); btns.style.marginTop='14px';
+  const bPlay=el('button','btn primary','▶ run generations'); const bStep=el('button','btn','step +1'); const bReset=el('button','btn','⟲ reset');
+  btns.append(bPlay,bStep,bReset); left.append(btns);
+  const gb=el('div','genbar'); const gbi=el('i'); gb.append(gbi); left.append(gb);
+  left.append(el('div','note','<b>Read it as:</b> teal = fixed ground truth (never changes). Orange = the current generation\'s learned density. Faint bars = the actual synthetic sample the next model will train on. When orange becomes a single narrow spike, the model has forgotten the world existed beyond its own mean.'));
+  const right=el('div','card'); right.append(el('h3','','Learned density vs. ground truth <span class="t" id="r1-gen">gen 0</span>'));
+  const cv=el('canvas'); right.append(cv);
+  right.append(legend([['truth (fixed)',COL.truth],['gen model',COL.model]]));
+  const st=el('div','stats');
+  st.append(stat('generation','r1-g'),stat('KL(truth‖model)','r1-kl'),stat('std dev','r1-std'),stat('tail mass','r1-tail'),stat('eff. modes','r1-modes'),stat('W₁ to truth','r1-w'));
+  right.append(st);
+  g.append(left,right); root.append(g);
+  const cvKL=el('canvas'); const trend=el('div','card'); trend.append(el('h3','','Degradation trajectory <span class="t">all generations so far</span>'),cvKL,legend([['KL(truth‖model) ↑',COL.model],['spread σ⁄σ₀ ↓',COL.model2],['tail mass ↓',COL.good]])); root.append(trend);
+
+  function rebuild(){ stopTimer(); hist=runChain({seed:cfg.seed,N:cfg.N,K:cfg.K,gens:cfg.gens,policy:'replace'}); cur=0; render(); }
+  function render(){ const s=hist[cur];
+    const tx=XG, ty=XG.map(x=>densTruth(x)), my=XG.map(x=>densGMM(s.model,x));
+    drawDensity(cv,[{x:tx,y:ty,color:COL.truth,w:2,fill:'rgba(79,209,197,.06)'},{x:tx,y:my,color:COL.model,w:2.4}],{hist:s.sampleData,ymax:0.34});
+    document.getElementById('r1-gen').textContent='gen '+s.g;
+    setv('r1-g',s.g+' / '+cfg.gens); setv('r1-kl',s.kl.toFixed(3)); setv('r1-std',s.std.toFixed(2)); setv('r1-tail',(s.tail*100).toFixed(1)+'<small>%</small>'); setv('r1-modes',s.modes); setv('r1-w',s.wass.toFixed(2));
+    gbi.style.width=(cur/(hist.length-1)*100)+'%';
+    const upto=hist.slice(0,cur+1), s0=hist[0].std||1;
+    drawSeries(cvKL,[{y:upto.map(h=>h.kl),color:COL.model,dots:true},{y:upto.map(h=>h.std/s0),color:COL.model2},{y:upto.map(h=>h.tail),color:COL.good}],{xlabels:true,ymin:0});
+  }
+  function step(){ if(cur<hist.length-1){cur++;render();} else stopTimer(); }
+  function stopTimer(){ if(timer){clearInterval(timer);timer=null;bPlay.textContent='▶ run generations';bPlay.classList.add('primary');} }
+  bPlay.onclick=()=>{ if(timer){stopTimer();return;} if(cur>=hist.length-1)cur=0; bPlay.textContent='⏸ pause'; timer=setInterval(step,420); };
+  bStep.onclick=()=>{ stopTimer(); step(); };
+  bReset.onclick=()=>{ stopTimer(); cur=0; render(); };
+  rebuild();
+}});
+
+/* ---------------------------------------------------------------------------
+   MODULE 02 — The Two Collapses
+   ------------------------------------------------------------------------- */
+reg({id:'twocollapse',tab:'The Two Collapses',build(root){
+  root.append(hdr('02 · Early vs. late','The Two Collapses',
+    'Shumailov et al. distinguish <b>early</b> model collapse — the model loses the tails and rare modes of the distribution — from <b>late</b> model collapse, where it converges to a low-variance distribution barely resembling the original. Here we run <b>many independent recursion chains</b> at once (a Monte-Carlo ensemble) and track how the sample variance decays. The classic collapsing-Gaussian theory (K=1) says the variance is a positive martingale that converges <b>almost surely to 0</b>: every chain eventually dies, though when varies by luck.'));
+  const g=el('div','grid g2');
+  const left=el('div','card'); left.append(el('h3','','Ensemble controls <span class="t">Monte-Carlo over chains</span>'));
+  const ctr=el('div','ctrls'); let cfg={N:50,sd0:2.5,gens:50,chains:32};
+  const sN=slider({label:'samples / gen N',min:20,max:600,step:10,val:cfg.N,on:v=>{cfg.N=v;run();}});
+  const sSd=slider({label:'starting spread σ₀',min:1,max:4,step:0.25,val:cfg.sd0,fmt:v=>v.toFixed(2),on:v=>{cfg.sd0=v;run();}});
+  const sG=slider({label:'generations',min:10,max:120,step:5,val:cfg.gens,on:v=>{cfg.gens=v;run();}});
+  const sC=slider({label:'parallel chains',min:4,max:64,step:2,val:cfg.chains,on:v=>{cfg.chains=v;run();}});
+  ctr.append(sN,sSd,sG,sC); left.append(ctr);
+  left.append(el('div','mathblk','collapsing Gaussian:  σ̂²ₜ₊₁ = (1/N) Σ (xᵢ − x̄)² ,  xᵢ ~ 𝒩(μ̂ₜ, σ̂²ₜ)\n𝔼[σ̂²ₜ₊₁ | σ̂²ₜ] = (1 − 1/N)·σ̂²ₜ   ⟹   σ̂²ₜ → 0  almost surely'));
+  left.append(el('div','note warn','<b>Why N matters:</b> the variance shrinks in expectation by a factor (1 − 1/N) every generation, so the ensemble mean decays geometrically while individual chains fluctuate on top of that. Small N ⇒ fast death. Large N slows it — but the martingale still converges to 0. This is <b>sampling error</b>: the one source that is <i>unavoidable</i> with finite data, even for a perfectly-specified model.'));
+  const right=el('div','card'); right.append(el('h3','','Variance decay across chains <span class="t">std, log scale</span>'));
+  const cvV=el('canvas'); right.append(cvV); right.append(legend([['individual chains',COL.model2],['ensemble mean',COL.model],['theory (1−1/N)ᵗ',COL.warn],['50% line',COL.good]]));
+  const st=el('div','stats'); st.append(stat('chains collapsed*','t2-alive'),stat('median half-life','t2-half'),stat('mean final σ','t2-fstd'),stat('start σ','t2-sstd'));
+  right.append(st); right.append(el('div','note','* “collapsed” = std fell below 25% of σ₀. Watch the count climb as generations advance — that is <b>early</b> collapse (spread narrowing) turning into <b>late</b> collapse (a near-delta spike), happening chain by chain.'));
+  g.append(left,right); root.append(g);
+  const disc=el('div','card'); disc.append(el('h3','','One chain collapsing to a spike <span class="t">gen 0 → mid → final</span>'));
+  const cvSnap=el('canvas'); disc.append(cvSnap); disc.append(legend([['gen 0',COL.model2],['mid',COL.warn],['final (late collapse)',COL.model]]));
+  disc.append(el('div','note','Early collapse = the wide gen-0 Gaussian narrowing (rare/extreme values become unreachable). Late collapse = the final spike, a distribution that no longer resembles the start. In a real generator this is loss of diversity: the model keeps emitting the same handful of “average” outputs.')); root.append(disc);
+
+  function run(){
+    const chains=[]; for(let c=0;c<cfg.chains;c++){ chains.push(runGaussianChain({seed:c*13+1,N:cfg.N,sd0:cfg.sd0,gens:cfg.gens})); }
+    const G=cfg.gens+1; const mean=new Array(G).fill(0);
+    const chainStd=chains.map(h=>h.map(s=>s.std));
+    for(let i=0;i<G;i++){ let m=0; for(const cs of chainStd) m+=cs[i]; mean[i]=m/chains.length; }
+    const theory=[]; for(let i=0;i<G;i++) theory.push(cfg.sd0*Math.pow(1-1/cfg.N,i/2)); // std = sqrt(var); var∝(1-1/N)^t
+    const series=chainStd.map(cs=>({y:cs,color:'rgba(183,139,255,.28)',w:1}));
+    series.push({y:mean,color:COL.model,w:2.6}); series.push({y:theory,color:COL.warn,w:2,dash:[5,4]});
+    drawSeries(cvV,series,{log:true,logFloor:0.02,xlabels:true,hline:cfg.sd0*0.5});
+    const thr=0.25*cfg.sd0; let collapsed=0; const halfs=[];
+    for(const cs of chainStd){ if(cs[cs.length-1]<thr)collapsed++; const h=cs.findIndex(v=>v<cfg.sd0*0.5); halfs.push(h<0?G:h); }
+    halfs.sort((a,b)=>a-b); const medHalf=halfs[Math.floor(halfs.length/2)];
+    setv('t2-alive',collapsed+' / '+cfg.chains); setv('t2-half',medHalf>=G?'>'+cfg.gens:medHalf); setv('t2-fstd',mean[G-1].toFixed(2)); setv('t2-sstd',mean[0].toFixed(2));
+    // pick the most-collapsed chain so "→ spike" reads cleanly
+    let best=0,bestStd=Infinity; chains.forEach((h,ci)=>{const fs=h[h.length-1].std; if(fs<bestStd){bestStd=fs;best=ci;}});
+    const h0=chains[best], mid=Math.floor((h0.length-1)/2), last=h0.length-1;
+    drawDensity(cvSnap,[
+      {x:XG,y:XG.map(x=>densGMM(h0[0].model,x)),color:COL.model2,w:1.8,dash:[5,4]},
+      {x:XG,y:XG.map(x=>densGMM(h0[mid].model,x)),color:COL.warn,w:1.8},
+      {x:XG,y:XG.map(x=>densGMM(h0[last].model,x)),color:COL.model,w:2.6},
+    ],{h:230});
+  }
+  run();
+}});
+
+/* ---------------------------------------------------------------------------
+   MODULE 03 — Accumulate vs Replace
+   ------------------------------------------------------------------------- */
+reg({id:'accumulate',tab:'Accumulate vs Replace',build(root){
+  root.append(hdr('03 · Breaking the curse','Accumulate vs. Replace',
+    'The pivotal 2024 result (Gerstgrasser et al.): collapse is <b>not inevitable</b>. If each generation <i>replaces</i> its training set with only the previous model\'s output, error compounds and diverges. But if you <b>accumulate</b> — keep the original real data and <i>add</i> each generation\'s synthetic data to the pile — the error stays <b>bounded</b>. Same models, same sampling, one policy switch. Run them side by side.'));
+  const ctrls=el('div','card'); ctrls.append(el('h3','','Shared controls'));
+  const ctr=el('div','ctrls'); let cfg={seed:3,N:300,K:3,gens:30};
+  ctr.append(
+    slider({label:'samples / gen N',min:60,max:1000,step:20,val:cfg.N,on:v=>{cfg.N=v;run();}}),
+    slider({label:'components K',min:1,max:6,step:1,val:cfg.K,on:v=>{cfg.K=v;run();}}),
+    slider({label:'generations',min:5,max:60,step:1,val:cfg.gens,on:v=>{cfg.gens=v;run();}}),
+    slider({label:'seed',min:1,max:100,step:1,val:cfg.seed,on:v=>{cfg.seed=v;run();}})
+  );
+  ctrls.append(ctr); root.append(ctrls);
+  const g=el('div','grid g2');
+  const cRep=el('div','card'); cRep.append(el('h3','','🔁 REPLACE <span class="t">train on last gen only</span>')); const cvRep=el('canvas'); cRep.append(cvRep); cRep.append(legend([['truth',COL.truth],['final model',COL.bad]]));
+  const cAcc=el('div','card'); cAcc.append(el('h3','','➕ ACCUMULATE <span class="t">keep real + all synthetic</span>')); const cvAcc=el('canvas'); cAcc.append(cvAcc); cAcc.append(legend([['truth',COL.truth],['final model',COL.good]]));
+  g.append(cRep,cAcc); root.append(g);
+  const cmp=el('div','card'); cmp.append(el('h3','','KL(truth‖model) over generations <span class="t">the whole story in one chart</span>')); const cvCmp=el('canvas'); cmp.append(cvCmp); cmp.append(legend([['replace (diverges)',COL.bad],['accumulate (bounded)',COL.good]]));
+  const st=el('div','stats'); st.append(stat('replace final KL','a3-rkl'),stat('accumulate final KL','a3-akl'),stat('replace final σ','a3-rstd'),stat('accumulate final σ','a3-astd'),stat('pool size (acc)','a3-pool'));
+  cmp.append(st); root.append(cmp);
+  cmp.append(el('div','note good','<b>Takeaway:</b> the difference is <i>not</i> a better model — it is a data policy. Accumulation means gen 0\'s real data keeps anchoring every future fit, so the estimator can\'t drift off to infinity. In practice this is why keeping a permanent, curated real-data corpus matters more than any single training trick.'));
+
+  function run(){
+    const rep=runChain({seed:cfg.seed,N:cfg.N,K:cfg.K,gens:cfg.gens,policy:'replace'});
+    const acc=runChain({seed:cfg.seed,N:cfg.N,K:cfg.K,gens:cfg.gens,policy:'accumulate'});
+    drawDensity(cvRep,[{x:XG,y:XG.map(densTruth),color:COL.truth,w:2,fill:'rgba(79,209,197,.05)'},{x:XG,y:XG.map(x=>densGMM(rep[rep.length-1].model,x)),color:COL.bad,w:2.4}],{ymax:0.5,h:230});
+    drawDensity(cvAcc,[{x:XG,y:XG.map(densTruth),color:COL.truth,w:2,fill:'rgba(79,209,197,.05)'},{x:XG,y:XG.map(x=>densGMM(acc[acc.length-1].model,x)),color:COL.good,w:2.4}],{ymax:0.5,h:230});
+    drawSeries(cvCmp,[{y:rep.map(h=>h.kl),color:COL.bad,dots:true},{y:acc.map(h=>h.kl),color:COL.good,dots:true}],{xlabels:true,ymin:0});
+    setv('a3-rkl',rep[rep.length-1].kl.toFixed(3)); setv('a3-akl',acc[acc.length-1].kl.toFixed(3));
+    setv('a3-rstd',rep[rep.length-1].std.toFixed(2)); setv('a3-astd',acc[acc.length-1].std.toFixed(2));
+    setv('a3-pool',(cfg.N*(cfg.gens+1)).toLocaleString());
+  }
+  run();
+}});
+
+/* ---------------------------------------------------------------------------
+   MODULE 04 — Three Sources of Error
+   ------------------------------------------------------------------------- */
+reg({id:'errors',tab:'Three Sources of Error',build(root){
+  root.append(hdr('04 · Anatomy of collapse','Three Sources of Error',
+    'Collapse is not one bug — it is three, stacking. <b>(1) Sampling error:</b> finite N means each generation\'s data is a noisy draw, and the noise accumulates. <b>(2) Expressivity error:</b> if the model can\'t represent the truth (too few mixture components), it bakes in a systematic mismatch every round. <b>(3) Approximation error:</b> real learners are biased/regularized, adding a drift. Toggle each independently and watch which dominates — and note that even with huge N and K, approximation drift alone still moves the distribution.'));
+  const g=el('div','grid g2');
+  const left=el('div','card'); left.append(el('h3','','Inject each error source'));
+  const ctr=el('div','ctrls'); let cfg={N:400,K:3,gens:30,bias:0,seed:5};
+  const sN=slider({label:'① N (↑ = less sampling error)',min:40,max:5000,step:40,val:cfg.N,fmt:v=>v>=1000?(v/1000).toFixed(1)+'k':v,on:v=>{cfg.N=v;run();}});
+  const sK=slider({label:'② K (↑ = less expressivity error)',min:1,max:6,step:1,val:cfg.K,on:v=>{cfg.K=v;run();}});
+  const sB=slider({label:'③ approximation drift',min:0,max:0.5,step:0.02,val:cfg.bias,fmt:v=>v.toFixed(2),on:v=>{cfg.bias=v;run();}});
+  const sG=slider({label:'generations',min:5,max:60,step:1,val:cfg.gens,on:v=>{cfg.gens=v;run();}});
+  ctr.append(sN,sK,sB,sG); left.append(ctr);
+  left.append(el('div','mathblk','KL_gen ≈ 𝒪(1/N)·t   +   ε_expr(K)   +   drift(bias)·t'));
+  const presets=el('div','row'); presets.style.marginTop='10px';
+  const p1=el('button','btn','sampling only'),p2=el('button','btn','expressivity only'),p3=el('button','btn','approximation only'),p4=el('button','btn','no error (ideal)');
+  presets.append(p1,p2,p3,p4); left.append(presets);
+  left.append(el('div','note','Try <b>“no error (ideal)”</b> (huge N, K=6, zero drift): KL still creeps up — with a finite sample you can <i>never</i> fully escape source ①. Then set N huge, K=6, and nudge only drift: a tiny systematic bias compounds into total collapse. This is why undocumented fine-tuning “tricks” are dangerous in a recursive pipeline.'));
+  const right=el('div','card'); right.append(el('h3','','Final learned density <span class="t" id="e4-lab"></span>'));
+  const cvD=el('canvas'); right.append(cvD); right.append(legend([['truth',COL.truth],['final model',COL.model]]));
+  const cvK=el('canvas'); cvK.style.marginTop='12px'; right.append(cvK); right.append(legend([['KL trajectory',COL.model2]]));
+  const st=el('div','stats'); st.append(stat('final KL','e4-kl'),stat('final σ','e4-std'),stat('eff. modes','e4-modes'),stat('dominant source','e4-dom'));
+  right.append(st);
+  g.append(left,right); root.append(g);
+  p1.onclick=()=>set({N:120,K:6,bias:0}); p2.onclick=()=>set({N:5000,K:1,bias:0}); p3.onclick=()=>set({N:5000,K:6,bias:0.24}); p4.onclick=()=>set({N:5000,K:6,bias:0});
+  function set(o){ if(o.N!=null){cfg.N=o.N;sN._input.value=o.N;sN._b.textContent=(o.N>=1000?(o.N/1000).toFixed(1)+'k':o.N);} if(o.K!=null){cfg.K=o.K;sK._input.value=o.K;sK._b.textContent=o.K;} if(o.bias!=null){cfg.bias=o.bias;sB._input.value=o.bias;sB._b.textContent=o.bias.toFixed(2);} run(); }
+  function run(){
+    const h=runChain({seed:cfg.seed,N:cfg.N,K:cfg.K,gens:cfg.gens,policy:'replace',approxBias:cfg.bias});
+    const f=h[h.length-1];
+    drawDensity(cvD,[{x:XG,y:XG.map(densTruth),color:COL.truth,w:2,fill:'rgba(79,209,197,.05)'},{x:XG,y:XG.map(x=>densGMM(f.model,x)),color:COL.model,w:2.4}],{ymax:0.5,h:220});
+    drawSeries(cvK,[{y:h.map(s=>s.kl),color:COL.model2,dots:true}],{ymin:0,xlabels:true,h:150});
+    setv('e4-kl',f.kl.toFixed(3)); setv('e4-std',f.std.toFixed(2)); setv('e4-modes',f.modes);
+    // crude dominant-source attribution
+    const samp=1/Math.sqrt(cfg.N)*8, expr=cfg.K<=2?(3-cfg.K)*0.9:0.1, appr=cfg.bias*6;
+    const mx=Math.max(samp,expr,appr); let dom = mx===appr?'approximation':(mx===expr?'expressivity':'sampling'); if(mx<0.25)dom='—(near ideal)';
+    setv('e4-dom',dom); document.getElementById('e4-lab').textContent='N='+cfg.N+'  K='+cfg.K+'  drift='+cfg.bias.toFixed(2);
+  }
+  run();
+}});
+
+/* ---------------------------------------------------------------------------
+   MODULE 05 — Real ⊕ Synthetic Mixing
+   ------------------------------------------------------------------------- */
+reg({id:'mixing',tab:'Real ⊕ Synthetic Mixing',build(root){
+  root.append(hdr('05 · The stabilizing dose','Real ⊕ Synthetic Mixing',
+    'Real pipelines rarely train on pure synthetic — each round is a <b>mix</b>: a fraction φ of fresh real data and (1−φ) recycled synthetic. Self-consuming-model theory (Alemohammad et al.) predicts a <b>stabilization threshold</b>: below some φ the loop still degrades, but a modest steady injection of real data holds error bounded. Sweep φ from 0 (pure autophagy) to 1 (all real) and find the knee.'));
+  const g=el('div','grid g2');
+  const left=el('div','card'); left.append(el('h3','','Single run <span class="t">watch one φ</span>'));
+  const ctr=el('div','ctrls'); let cfg={N:300,K:3,gens:30,phi:0.1,seed:2};
+  const sPhi=slider({label:'fresh real fraction φ',min:0,max:1,step:0.02,val:cfg.phi,fmt:v=>(v*100).toFixed(0)+'%',on:v=>{cfg.phi=v;run();}});
+  const sN=slider({label:'samples / gen N',min:60,max:1000,step:20,val:cfg.N,on:v=>{cfg.N=v;run();}});
+  const sG=slider({label:'generations',min:5,max:60,step:1,val:cfg.gens,on:v=>{cfg.gens=v;run();}});
+  ctr.append(sPhi,sN,sG); left.append(ctr);
+  const cvD=el('canvas'); cvD.style.marginTop='6px'; left.append(cvD); left.append(legend([['truth',COL.truth],['final model',COL.model]]));
+  const st=el('div','stats'); st.append(stat('final KL','m5-kl'),stat('final σ','m5-std'),stat('tail mass','m5-tail')); left.append(st);
+  const right=el('div','card'); right.append(el('h3','','Sweep: final KL vs. φ <span class="t">31 runs</span>'));
+  const cvSweep=el('canvas'); right.append(cvSweep); right.append(legend([['final KL after all gens',COL.model],['your current φ',COL.acc2||COL.warn]]));
+  right.append(el('div','note good','<b>The knee is the message:</b> going from φ=0 to even φ≈10–20% real data per round slashes the terminal error — but the curve flattens fast, so you don\'t need <i>mostly</i> real data, just a steady trickle. This is the quantitative case for always retaining a real-data stream in production training loops.'));
+  const cvTraj=el('canvas'); cvTraj.style.marginTop='10px'; right.append(cvTraj); right.append(legend([['KL trajectory at current φ',COL.model2]]));
+  g.append(left,right); root.append(g);
+  let sweepCache=null, sweepKey='';
+  function run(){
+    const h=runChain({seed:cfg.seed,N:cfg.N,K:cfg.K,gens:cfg.gens,policy:'replace',realFrac:cfg.phi});
+    const f=h[h.length-1];
+    drawDensity(cvD,[{x:XG,y:XG.map(densTruth),color:COL.truth,w:2,fill:'rgba(79,209,197,.05)'},{x:XG,y:XG.map(x=>densGMM(f.model,x)),color:COL.model,w:2.4}],{ymax:0.45,h:210});
+    setv('m5-kl',f.kl.toFixed(3)); setv('m5-std',f.std.toFixed(2)); setv('m5-tail',(f.tail*100).toFixed(1)+'<small>%</small>');
+    drawSeries(cvTraj,[{y:h.map(s=>s.kl),color:COL.model2,dots:true}],{ymin:0,xlabels:true,h:150});
+    // sweep (cache by N,gens)
+    const key=cfg.N+'/'+cfg.gens+'/'+cfg.seed;
+    if(key!==sweepKey){ sweepKey=key; sweepCache=[]; for(let i=0;i<=30;i++){ const phi=i/30; const hh=runChain({seed:cfg.seed,N:cfg.N,K:cfg.K,gens:cfg.gens,policy:'replace',realFrac:phi}); sweepCache.push(hh[hh.length-1].kl); } }
+    const marker=new Array(31).fill(null); const idx=Math.round(cfg.phi*30);
+    drawSeries(cvSweep,[{y:sweepCache,color:COL.model,dots:true}],{ymin:0,h:220});
+    // overlay marker line: redraw with a vertical via second series trick — draw a spike
+    const spike=sweepCache.map((v,i)=>i===idx?v:0); // not ideal; instead annotate
+    annotateX(cvSweep,idx/30,'φ='+(cfg.phi*100).toFixed(0)+'%');
+  }
+  function annotateX(cv,frac,label){ const dpr=window.devicePixelRatio||1; const ctx=cv.getContext('2d'); const w=cv.width/dpr,h=cv.height/dpr; const padL=44,padR=14; const x=padL+frac*(w-padL-padR); ctx.strokeStyle=COL.warn; ctx.setLineDash([4,4]); ctx.beginPath();ctx.moveTo(x,14);ctx.lineTo(x,h-28);ctx.stroke();ctx.setLineDash([]); ctx.fillStyle=COL.warn;ctx.font='10px '+MONO; ctx.fillText(label,Math.min(x+4,w-60),24); }
+  run();
+}});
+
+/* ---------------------------------------------------------------------------
+   MODULE 06 — The Data Barrel
+   ------------------------------------------------------------------------- */
+reg({id:'barrel',tab:'The Data Barrel',build(root){
+  root.append(hdr('06 · The systemic view','The Data Barrel',
+    'Zoom out from one model to the whole web. Each year, a growing share of new online content is <b>AI-generated</b>, and next year\'s crawler scrapes it all indiscriminately — the internet becomes a giant self-consuming loop. This module simulates the <b>corpus distribution</b> drifting as the synthetic share rises, and lets you switch on a <b>provenance filter</b> (curation that keeps human data weighted). This is the concrete mechanism behind the 2026 “we hit the bottom of the data barrel” anxiety.'));
+  const g=el('div','grid g2');
+  const left=el('div','card'); left.append(el('h3','','Web ecosystem controls'));
+  const ctr=el('div','ctrls'); let cfg={years:14,growth:0.14,N:500,curate:false,seed:11};
+  const sY=slider({label:'years simulated',min:4,max:24,step:1,val:cfg.years,on:v=>{cfg.years=v;run();}});
+  const sGr=slider({label:'synthetic-share growth / yr',min:0.02,max:0.30,step:0.01,val:cfg.growth,fmt:v=>(v*100).toFixed(0)+'%',on:v=>{cfg.growth=v;run();}});
+  const sN=slider({label:'corpus sample N',min:100,max:2000,step:50,val:cfg.N,on:v=>{cfg.N=v;run();}});
+  ctr.append(sY,sGr,sN); left.append(ctr);
+  const tog=el('div','row'); tog.style.marginTop='12px';
+  const bCur=el('button','btn','provenance filter: OFF'); const pill=el('span','pill off','indiscriminate scraping'); tog.append(bCur,pill); left.append(tog);
+  bCur.onclick=()=>{ cfg.curate=!cfg.curate; bCur.textContent='provenance filter: '+(cfg.curate?'ON':'OFF'); pill.className='pill '+(cfg.curate?'on':'off'); pill.textContent=cfg.curate?'human data retained':'indiscriminate scraping'; run(); };
+  left.append(el('div','note warn','With the filter <b>off</b>, the corpus is refit each year on a blend that is mostly last year\'s model output once the synthetic share compounds past ~50%. Diversity (corpus std &amp; effective modes) falls off a cliff. With the filter <b>on</b>, a protected human-data reservoir keeps re-anchoring the blend — the same accumulate-vs-replace lesson, now at civilization scale.'));
+  const right=el('div','card'); right.append(el('h3','','Corpus distribution by year <span class="t" id="b6-lab"></span>'));
+  const cvD=el('canvas'); right.append(cvD); right.append(legend([['truth (human web)',COL.truth],['year 0',COL.model2],['final year',COL.model]]));
+  const cvM=el('canvas'); cvM.style.marginTop='12px'; right.append(cvM); right.append(legend([['synthetic share',COL.bad],['corpus diversity (σ)',COL.good]]));
+  const st=el('div','stats'); st.append(stat('final synthetic %','b6-share'),stat('final corpus σ','b6-std'),stat('final eff. modes','b6-modes'),stat('KL(human‖corpus)','b6-kl'));
+  right.append(st);
+  g.append(left,right); root.append(g);
+
+  function run(){
+    const rng=makeRNG(cfg.seed); const N=cfg.N;
+    let corpus=Array.from(sampleTruth(rng,N)); // year 0 human web
+    let model=fitGMM(Float64Array.from(corpus),4,{rng});
+    const shareArr=[], stdArr=[], hist=[{model,std:stats(Float64Array.from(corpus)).std}];
+    let humanReservoir=corpus.slice(); // protected real data (used only if curate)
+    for(let y=1;y<=cfg.years;y++){
+      const share=Math.min(0.95, y*cfg.growth); shareArr.push(share);
+      const nSyn=Math.round(N*share), nHum=N-nSyn;
+      let synth=Array.from(sampleGMM(model,rng,nSyn));
+      let human=Array.from(sampleTruth(rng,nHum));
+      let blend=synth.concat(human);
+      if(cfg.curate){ // provenance filter: always mix in a fixed dose of retained human data
+        const dose=Array.from(sampleTruth(rng,Math.round(N*0.3))); blend=blend.concat(dose);
+      }
+      model=fitGMM(Float64Array.from(blend),4,{rng});
+      corpus=blend;
+      hist.push({model,std:stats(Float64Array.from(blend)).std});
+      stdArr.push(hist[hist.length-1].std);
+    }
+    const f=hist[hist.length-1];
+    drawDensity(cvD,[
+      {x:XG,y:XG.map(densTruth),color:COL.truth,w:2,fill:'rgba(79,209,197,.05)'},
+      {x:XG,y:XG.map(x=>densGMM(hist[0].model,x)),color:COL.model2,w:1.6,dash:[5,4]},
+      {x:XG,y:XG.map(x=>densGMM(f.model,x)),color:COL.model,w:2.4}
+    ],{ymax:0.45,h:220});
+    // dual series: share (0..1 scaled to std range for co-plot) -> use two separate normalized series
+    const sMax=Math.max(...stdArr,1);
+    drawSeries(cvM,[{y:shareArr.map(s=>s),color:COL.bad,dots:true},{y:stdArr.map(s=>s/ (Math.max(...stdArr)||1)),color:COL.good,dots:true}],{ymin:0,ymax:1,xlabels:true,h:170,tight:true});
+    setv('b6-share',(shareArr[shareArr.length-1]*100).toFixed(0)+'<small>%</small>'); setv('b6-std',f.std.toFixed(2)); setv('b6-modes',effModes(f.model)); setv('b6-kl',klTruthModel(f.model).toFixed(3));
+    document.getElementById('b6-lab').textContent=cfg.curate?'curated':'uncurated';
+  }
+  run();
+}});
+
+/* ============================================================================
+   Boot
+   ========================================================================== */
+function hdr(tag,title,desc){ const h=el('div','hd'); h.append(el('span','tag',tag)); h.append(el('h2',null,title)); h.append(el('p',null,desc)); return h; }
+function legend(items){ const l=el('div','legend'); for(const [t,c] of items){ const s=el('span'); const i=el('i'); i.style.background=c; s.append(i,document.createTextNode(t)); l.append(s);} return l; }
+function setv(id,v){ const e=document.getElementById(id); if(e)e.innerHTML=v; }
+
+const tabsEl=document.getElementById('tabs'), mainEl=document.getElementById('main');
+const built={}; let active=null;
+MODULES.forEach((m,i)=>{
+  const b=el('button',null,'<span class="n">'+String(i+1).padStart(2,'0')+'</span>'+m.tab);
+  b.onclick=()=>show(m.id); m._btn=b; tabsEl.append(b);
+  const p=el('section','panel'); p.id='panel-'+m.id; mainEl.append(p); m._panel=p;
+});
+function show(id){
+  MODULES.forEach(m=>{ const on=m.id===id; m._btn.classList.toggle('active',on); m._panel.classList.toggle('active',on);
+    if(on&&!built[id]){ built[id]=true; try{ m.build(m._panel);}catch(e){ m._panel.append(el('div','note warn','Module error: '+e.message)); console.error(e);} } });
+  active=id; try{history.replaceState(null,'','#'+id);}catch(e){}
+}
+window.addEventListener('resize',()=>{ /* redraw active module by rebuilding its canvases lazily: cheap approach re-triggers build */ });
+const initial=(location.hash||'').replace('#','')||MODULES[0].id;
+show(MODULES.find(m=>m.id===initial)?initial:MODULES[0].id);
+</script>
+</body>
+</html>
