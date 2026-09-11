@@ -1,0 +1,911 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ThermoLab — Thermodynamic Computing Laboratory</title>
+<meta name="description" content="Interactive, dependency-free laboratory for thermodynamic computing: p-bits, chromatic Gibbs sampling, energy-based models, and Denoising Thermodynamic Models — the physics behind Extropic's TSU / Z1 chips.">
+<style>
+  :root{
+    --bg:#0a0b0f; --bg2:#101219; --panel:#14161e; --panel2:#1b1f2b; --line:#262b3a;
+    --ink:#eef1f7; --mut:#8b93a7; --dim:#5a6377;
+    --acc:#ff9d4d;         /* thermal amber (heat) */
+    --acc2:#e468d6;        /* plasma magenta */
+    --cool:#5ed1ff;        /* cold */
+    --good:#46e6a0; --warn:#ffc14d; --bad:#ff5e57;
+    --mono:'SF Mono',ui-monospace,'JetBrains Mono',Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);
+    font-family:'Inter',system-ui,-apple-system,Segoe UI,Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+  a{color:var(--acc);text-decoration:none}
+  a:hover{text-decoration:underline}
+  .wrap{max-width:1180px;margin:0 auto;padding:0 20px}
+  header.top{border-bottom:1px solid var(--line);background:linear-gradient(180deg,#0d0f16,#0a0b0f);
+    position:sticky;top:0;z-index:50;backdrop-filter:blur(7px)}
+  .brand{display:flex;align-items:center;gap:14px;padding:17px 0}
+  .logo{width:44px;height:44px;border-radius:12px;flex:0 0 auto;position:relative;overflow:hidden;
+    background:radial-gradient(circle at 32% 28%,#ffcf8a,#ff7a3d 45%,#c0357f 78%,#3a1a52);
+    box-shadow:0 0 28px rgba(255,140,70,.4)}
+  .logo canvas{position:absolute;inset:0;width:100%;height:100%;opacity:.55;mix-blend-mode:screen}
+  .brand h1{font-size:20px;margin:0;letter-spacing:.2px}
+  .brand h1 b{background:linear-gradient(90deg,#ff9d4d,#e468d6);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .brand .sub{color:var(--mut);font-size:12.5px;margin-top:2px}
+  .brand .badge{margin-left:auto;font-family:var(--mono);font-size:11px;color:var(--acc);text-align:right;
+    border:1px solid var(--line);padding:6px 11px;border-radius:20px;background:var(--panel);line-height:1.5}
+  .brand .badge span{color:var(--dim)}
+  nav.tabs{display:flex;gap:2px;overflow-x:auto;padding:5px 0 0;border-top:1px solid var(--line)}
+  nav.tabs button{flex:0 0 auto;background:none;border:none;color:var(--mut);font-family:var(--mono);
+    font-size:12.5px;padding:11px 13px;cursor:pointer;border-bottom:2px solid transparent;white-space:nowrap;transition:.15s}
+  nav.tabs button:hover{color:var(--ink)}
+  nav.tabs button.active{color:var(--ink);border-bottom-color:var(--acc)}
+  nav.tabs button .n{color:var(--dim);margin-right:7px}
+  main{padding:26px 0 80px}
+  .panel{display:none;animation:fade .35s ease}
+  .panel.active{display:block}
+  @keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+  .hd{margin-bottom:18px}
+  .hd h2{font-size:24px;margin:0 0 7px}
+  .hd p{color:var(--mut);margin:0;font-size:14px;line-height:1.65;max-width:820px}
+  .hd p b{color:var(--ink)}
+  .grid{display:grid;gap:16px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
+  .card h3{margin:0 0 5px;font-size:14px;letter-spacing:.3px}
+  .card h3 .t{color:var(--dim);font-family:var(--mono);font-weight:400;font-size:11px;margin-left:8px}
+  .card .desc{color:var(--mut);font-size:12.5px;line-height:1.6;margin:0 0 13px}
+  .ctrls{display:flex;flex-wrap:wrap;gap:15px;align-items:flex-end}
+  .ctrl{display:flex;flex-direction:column;gap:6px;min-width:140px}
+  .ctrl label{font-size:11px;color:var(--mut);font-family:var(--mono);display:flex;justify-content:space-between;gap:10px}
+  .ctrl label b{color:var(--acc);font-weight:600}
+  input[type=range]{-webkit-appearance:none;appearance:none;height:4px;border-radius:3px;background:var(--line);outline:none;width:100%}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:15px;height:15px;border-radius:50%;
+    background:var(--acc);cursor:pointer;box-shadow:0 0 9px rgba(255,157,77,.55)}
+  input[type=range]::-moz-range-thumb{width:15px;height:15px;border:none;border-radius:50%;background:var(--acc);cursor:pointer}
+  select,input[type=text]{background:var(--bg2);border:1px solid var(--line);color:var(--ink);
+    border-radius:8px;padding:8px 10px;font-family:var(--mono);font-size:12px}
+  button.btn{background:var(--panel2);border:1px solid var(--line);color:var(--ink);border-radius:9px;
+    padding:9px 15px;font-family:var(--mono);font-size:12px;cursor:pointer;transition:.15s}
+  button.btn:hover{border-color:var(--acc);color:#fff}
+  button.btn.primary{background:linear-gradient(180deg,#c9642a,#a04a1c);border-color:#e0803c;color:#fff}
+  button.btn.primary:hover{background:linear-gradient(180deg,#e0763a,#b85623)}
+  button.btn:disabled{opacity:.38;cursor:not-allowed}
+  button.btn.tog.on{background:rgba(70,230,160,.16);border-color:var(--good);color:#c8ffe6}
+  canvas{display:block;max-width:100%;border-radius:8px;background:var(--bg2)}
+  .stats{display:flex;flex-wrap:wrap;gap:10px;margin-top:13px}
+  .stat{background:var(--bg2);border:1px solid var(--line);border-radius:9px;padding:9px 13px;min-width:96px;flex:1}
+  .stat .k{font-size:10px;color:var(--dim);font-family:var(--mono);text-transform:uppercase;letter-spacing:.5px}
+  .stat .v{font-size:18px;font-family:var(--mono);margin-top:3px}
+  .v.good{color:var(--good)} .v.warn{color:var(--warn)} .v.bad{color:var(--bad)} .v.acc{color:var(--acc)} .v.cool{color:var(--cool)}
+  .two{grid-template-columns:1fr 1fr}
+  .side{grid-template-columns:330px 1fr}
+  .side3{grid-template-columns:300px 1fr}
+  @media(max-width:860px){.two,.side,.side3{grid-template-columns:1fr}}
+  .note{font-size:12.5px;color:var(--mut);line-height:1.65;background:var(--bg2);border-left:3px solid var(--acc2);
+    border-radius:0 8px 8px 0;padding:12px 15px;margin-top:14px}
+  .note b{color:var(--ink)}
+  .note.cool{border-left-color:var(--cool)}
+  .note.amber{border-left-color:var(--acc)}
+  .eq{font-family:var(--mono);font-size:12.5px;color:var(--cool);background:#0c1017;border:1px solid var(--line);
+    border-radius:8px;padding:11px 14px;margin:11px 0;overflow-x:auto;line-height:1.7}
+  .eq .c{color:var(--dim)}
+  .legend{display:flex;gap:15px;flex-wrap:wrap;font-family:var(--mono);font-size:11px;color:var(--mut);margin-top:9px}
+  .legend i{width:11px;height:11px;border-radius:3px;display:inline-block;margin-right:5px;vertical-align:-1px}
+  .barrow{display:flex;align-items:center;gap:8px;margin:4px 0;font-family:var(--mono);font-size:11px}
+  .barrow .lab{width:70px;color:var(--mut);flex:0 0 auto}
+  .barrow .track{flex:1;height:15px;background:var(--bg2);border-radius:4px;overflow:hidden;position:relative}
+  .barrow .fill{height:100%;background:linear-gradient(90deg,#ff9d4d,#e468d6);border-radius:4px}
+  .barrow .val{width:74px;text-align:right;color:var(--ink);flex:0 0 auto}
+  footer{border-top:1px solid var(--line);color:var(--dim);font-size:12px;padding:26px 0;text-align:center;font-family:var(--mono);line-height:1.8}
+  footer a{color:var(--mut)}
+  .pill{display:inline-block;font-family:var(--mono);font-size:10.5px;padding:3px 9px;border-radius:20px;
+    border:1px solid var(--line);color:var(--mut);margin:0 5px 5px 0}
+  .pill.hot{color:var(--acc);border-color:#5a3a20}
+  .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:4px}
+  @media(max-width:720px){.kpis{grid-template-columns:repeat(2,1fr)}}
+  .kpi{background:linear-gradient(180deg,#161922,#12141b);border:1px solid var(--line);border-radius:12px;padding:15px}
+  .kpi .big{font-family:var(--mono);font-size:26px;font-weight:600;color:var(--acc)}
+  .kpi .big.c2{color:var(--acc2)} .kpi .big.c3{color:var(--cool)} .kpi .big.c4{color:var(--good)}
+  .kpi .lb{font-size:11.5px;color:var(--mut);margin-top:4px;line-height:1.4}
+  .steps{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+  .tile{border:1px solid var(--line);border-radius:6px;padding:5px;background:var(--bg2);text-align:center}
+  .tile canvas{border-radius:4px}
+  .tile .lb{font-family:var(--mono);font-size:9.5px;color:var(--dim);margin-top:4px}
+  .flex{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  .swatchrow{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+  .swatch{cursor:pointer;border:2px solid transparent;border-radius:7px;padding:3px;background:var(--bg2);transition:.15s}
+  .swatch.sel{border-color:var(--acc)}
+  .swatch canvas{border-radius:4px;display:block}
+  .cardhd{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap}
+  .tag{font-family:var(--mono);font-size:10px;color:var(--acc2);border:1px solid var(--line);padding:2px 8px;border-radius:20px}
+  .lead{color:var(--ink);font-weight:600}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <div class="brand">
+      <div class="logo"><canvas id="logoNoise" width="44" height="44"></canvas></div>
+      <div>
+        <h1><b>ThermoLab</b></h1>
+        <div class="sub">Thermodynamic Computing — compute with noise, not against it</div>
+      </div>
+      <div class="badge">p-bits · TSU · Gibbs · DTM<br><span>daily-webapp · 2026-09-11</span></div>
+    </div>
+    <nav class="tabs" id="tabs">
+      <button data-tab="intro" class="active"><span class="n">00</span>Overview</button>
+      <button data-tab="pbit"><span class="n">01</span>The p-bit</button>
+      <button data-tab="ising"><span class="n">02</span>Ising Sampler</button>
+      <button data-tab="memory"><span class="n">03</span>Sampling = Compute</button>
+      <button data-tab="dtm"><span class="n">04</span>Denoising Model</button>
+      <button data-tab="hw"><span class="n">05</span>Chromatic Gibbs</button>
+      <button data-tab="energy"><span class="n">06</span>Energy Ledger</button>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+
+<!-- ============ 00 OVERVIEW ============ -->
+<section class="panel active" id="tab-intro">
+  <div class="hd">
+    <h2>Computing with thermal noise</h2>
+    <p>Every transistor jitters. Digital chips spend enormous energy <b>fighting</b> that thermal noise to keep bits crisp — then burn <em>more</em> energy running pseudo-random generators to fake the randomness that AI sampling needs. <b>Thermodynamic computing</b> flips the deal: it lets transistors relax to their natural noise floor and uses that randomness <b>directly</b> as the computation. This lab builds that idea from a single probabilistic bit up to a full generative model, with every simulation running live in your browser — no libraries, no server.</p>
+  </div>
+
+  <div class="kpis">
+    <div class="kpi"><div class="big">p-bit</div><div class="lb">a bit that is <b>1</b> with probability σ(I/T) — a physical Bernoulli sampler</div></div>
+    <div class="kpi"><div class="big c2">Gibbs</div><div class="lb">sample a whole energy-based model by updating neighborhoods in parallel</div></div>
+    <div class="kpi"><div class="big c3">DTM</div><div class="lb">a diffusion-style generator where each denoise step is one native sample</div></div>
+    <div class="kpi"><div class="big c4">~10³×</div><div class="lb">claimed energy edge over GPUs for sampling-shaped workloads</div></div>
+  </div>
+
+  <div class="grid two" style="margin-top:16px">
+    <div class="card">
+      <h3>Why now <span class="t">// the 2026 moment</span></h3>
+      <p class="desc">Thermodynamic hardware jumped from theory to silicon in the Bay Area this year. On <b>Sep 4, 2026</b>, Extropic announced <b>Z1T</b> — a family of transformer-like models built for <b>Z1</b>, a probabilistic chip carrying a quarter-million <b>p-bits</b> in a sparse graph, each wired to ~16 neighbors, running chromatic Gibbs sampling <em>in-situ</em> at &gt;50&nbsp;MHz. The pitch: order-of-magnitude energy savings on the sampling that generative AI is made of. This lab is a hands-on map of the physics underneath those headlines.</p>
+      <div>
+        <span class="pill hot">p-bit</span><span class="pill hot">Thermodynamic Sampling Unit</span><span class="pill">Ising / EBM</span>
+        <span class="pill">chromatic Gibbs</span><span class="pill">Denoising Thermodynamic Model</span><span class="pill">Langevin</span><span class="pill">Landauer limit</span>
+      </div>
+    </div>
+    <div class="card">
+      <h3>The one equation to keep <span class="t">// Boltzmann</span></h3>
+      <p class="desc">A thermodynamic computer doesn't <em>solve</em> for an answer — it <em>relaxes</em> into a probability distribution and you read off samples. The distribution is always the Boltzmann law: low-energy states are exponentially more likely, and temperature <b>T</b> sets how sharply.</p>
+      <div class="eq">p(<b>s</b>) = e<sup>−E(<b>s</b>)/T</sup> / Z <span class="c">&nbsp; // Z = Σ e<sup>−E/T</sup> normalizes</span></div>
+      <div class="eq">P(s<sub>i</sub>=1 | rest) = σ( I<sub>i</sub> / T ) <span class="c">&nbsp; σ(x)=1/(1+e<sup>−x</sup>), &nbsp; I<sub>i</sub> = local field</span></div>
+      <div class="note amber">Design the energy <b>E</b> so its low-energy states are the answers you want — memories, plausible images, optimization solutions — then let the hardware sample. Every tab below is a different <b>E</b>.</div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:16px">
+    <h3>The tour <span class="t">// seven modules</span></h3>
+    <div class="grid two" style="margin-top:6px">
+      <div>
+        <p class="desc" style="margin:0 0 9px"><b>01 · The p-bit</b> — one probabilistic bit. Watch a live Bernoulli sampler and see σ(I/T) emerge from raw flips.</p>
+        <p class="desc" style="margin:0 0 9px"><b>02 · Ising Sampler</b> — couple thousands of p-bits into an energy-based model; run the exact chromatic Gibbs algorithm and drive it through a phase transition.</p>
+        <p class="desc" style="margin:0 0 9px"><b>03 · Sampling = Compute</b> — store memories in an energy landscape and recall corrupted patterns by sampling. Anneal T to solve.</p>
+      </div>
+      <div>
+        <p class="desc" style="margin:0 0 9px"><b>04 · Denoising Model</b> — train a real Restricted Boltzmann Machine in your browser, then generate glyphs from noise by block Gibbs — a working <b>Denoising Thermodynamic Model</b>.</p>
+        <p class="desc" style="margin:0 0 9px"><b>05 · Chromatic Gibbs</b> — why a sparse, graph-colored layout lets a chip sample massively in parallel; plus the continuous <b>Langevin</b> view.</p>
+        <p class="desc" style="margin:0 0 9px"><b>06 · Energy Ledger</b> — a transparent order-of-magnitude model of GPU vs TSU joules, down to the Landauer floor.</p>
+      </div>
+    </div>
+    <div class="note">Everything here is a genuine simulation — the p-bits really flip, the Ising lattice really thermalizes, and the RBM really trains with contrastive divergence. Numbers labeled <em>illustrative</em> (the energy ledger) use transparent, editable constants, not marketing figures.</div>
+  </div>
+</section>
+
+<!-- ============ 01 P-BIT ============ -->
+<section class="panel" id="tab-pbit">
+  <div class="hd">
+    <h2>01 · The p-bit — a bit that samples</h2>
+    <p>A classical bit is 0 or 1. A <b>p-bit</b> fluctuates: at every tick it lands on 1 with probability <b>σ(I/T)</b>, where <b>I</b> is a local field (its input) and <b>T</b> is temperature. Feed it a field and it becomes a physical <b>Bernoulli sampler</b>. Stack these and you get a machine whose job is producing correct random samples — exactly what a GPU wastes energy faking.</p>
+  </div>
+  <div class="grid side">
+    <div class="card">
+      <h3>Controls</h3>
+      <div class="ctrls" style="flex-direction:column;align-items:stretch">
+        <div class="ctrl" style="min-width:0">
+          <label>Local field&nbsp; I <b id="pb-Iv">+0.60</b></label>
+          <input type="range" id="pb-I" min="-4" max="4" step="0.05" value="0.6">
+        </div>
+        <div class="ctrl" style="min-width:0">
+          <label>Temperature&nbsp; T <b id="pb-Tv">1.00</b></label>
+          <input type="range" id="pb-T" min="0.05" max="4" step="0.05" value="1">
+        </div>
+        <div class="ctrl" style="min-width:0">
+          <label>Sampling rate <b id="pb-rv">30/s</b></label>
+          <input type="range" id="pb-rate" min="1" max="60" step="1" value="30">
+        </div>
+        <div class="flex">
+          <button class="btn primary tog on" id="pb-run">■ Running</button>
+          <button class="btn" id="pb-reset">Reset stats</button>
+        </div>
+      </div>
+      <div class="eq" style="margin-top:14px">P(1) = σ(I/T)<br>&nbsp;&nbsp;&nbsp;= 1/(1+e<sup>−I/T</sup>)</div>
+      <div class="stats">
+        <div class="stat"><div class="k">Target P(1)</div><div class="v acc" id="pb-target">0.646</div></div>
+        <div class="stat"><div class="k">Empirical</div><div class="v" id="pb-emp">—</div></div>
+      </div>
+      <div class="stats">
+        <div class="stat"><div class="k">Samples</div><div class="v" id="pb-N">0</div></div>
+        <div class="stat"><div class="k">Entropy (bits)</div><div class="v cool" id="pb-H">—</div></div>
+      </div>
+      <div class="note">Cold (T→0) makes the p-bit deterministic — it snaps to whichever value the field favors. Hot (large T) drives P(1)→0.5, a fair coin. <b>T is a knob on how random your compute is.</b></div>
+    </div>
+    <div class="card">
+      <div class="cardhd"><h3>Live sampler</h3><span class="tag">Bernoulli(σ(I/T))</span></div>
+      <p class="desc">Top: the raw bitstream scrolls right (amber = 1, dark = 0). Middle: empirical histogram closes on the target. Bottom: the response curve σ(I/T) with your operating point.</p>
+      <canvas id="pb-stream" width="720" height="90"></canvas>
+      <canvas id="pb-hist" width="720" height="120" style="margin-top:10px"></canvas>
+      <canvas id="pb-curve" width="720" height="200" style="margin-top:10px"></canvas>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 02 ISING ============ -->
+<section class="panel" id="tab-ising">
+  <div class="hd">
+    <h2>02 · The Ising sampler — an energy-based model on a grid</h2>
+    <p>Now couple the p-bits. Each spin s<sub>i</sub>∈{−1,+1} prefers to agree with its four neighbors (coupling <b>J</b>) and with an external field <b>h</b>. That defines an energy; sampling it is a <b>2-color (checkerboard) chromatic Gibbs</b> sweep — update every black cell in parallel from its white neighbors, then flip colors. This <em>is</em> the algorithm Extropic's Z1 runs in-situ. Drive <b>T</b> down through the critical point and watch order crystallize out of noise.</p>
+  </div>
+  <div class="grid side">
+    <div class="card">
+      <h3>Controls</h3>
+      <div class="ctrl" style="min-width:0"><label>Temperature&nbsp; T <b id="is-Tv">2.60</b></label><input type="range" id="is-T" min="0.2" max="5" step="0.02" value="2.6"></div>
+      <div class="ctrl" style="min-width:0;margin-top:10px"><label>Coupling&nbsp; J <b id="is-Jv">+1.00</b></label><input type="range" id="is-J" min="-1.5" max="1.5" step="0.05" value="1"></div>
+      <div class="ctrl" style="min-width:0;margin-top:10px"><label>Field&nbsp; h <b id="is-hv">0.00</b></label><input type="range" id="is-h" min="-1" max="1" step="0.02" value="0"></div>
+      <div class="ctrl" style="min-width:0;margin-top:10px"><label>Sweeps / frame <b id="is-spv">1</b></label><input type="range" id="is-sp" min="1" max="8" step="1" value="1"></div>
+      <div class="flex" style="margin-top:14px">
+        <button class="btn primary tog on" id="is-run">■ Running</button>
+        <button class="btn" id="is-rand">Randomize</button>
+        <button class="btn" id="is-anneal">Anneal ↓T</button>
+      </div>
+      <div class="stats">
+        <div class="stat"><div class="k">Magnetization</div><div class="v acc" id="is-mag">—</div></div>
+        <div class="stat"><div class="k">Energy / site</div><div class="v cool" id="is-en">—</div></div>
+      </div>
+      <div class="stats">
+        <div class="stat"><div class="k">Sweeps</div><div class="v" id="is-sw">0</div></div>
+        <div class="stat"><div class="k">Phase</div><div class="v" id="is-phase">—</div></div>
+      </div>
+      <div class="note amber">Critical temperature for the 2-D ferromagnet is <b>T<sub>c</sub> ≈ 2.269</b>. Above it: hot, disordered, magnetization ~0. Below it: domains lock in, |m|→1. This continuous phase transition is a sampler's version of a computation snapping to an answer.</div>
+    </div>
+    <div class="card">
+      <div class="cardhd"><h3>128 × 128 lattice</h3><span class="tag" id="is-color">updating ■ black</span></div>
+      <canvas id="is-grid" width="128" height="128" style="width:100%;image-rendering:pixelated"></canvas>
+      <div class="legend"><span><i style="background:#ff9d4d"></i>spin +1</span><span><i style="background:#22283a"></i>spin −1</span><span><i style="background:#e468d6"></i>updating sublattice tint</span></div>
+      <canvas id="is-trace" width="720" height="120" style="margin-top:10px"></canvas>
+      <div class="note cool">The Gibbs conditional for a spin is P(s<sub>i</sub>=+1 | neighbors) = σ( 2(J·Σ<sub>nb</sub> s + h) / T ). Because same-color cells never touch, a whole color updates at once — perfect parallelism the hardware exploits.</div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 03 MEMORY ============ -->
+<section class="panel" id="tab-memory">
+  <div class="hd">
+    <h2>03 · Sampling <em>is</em> computation — associative memory</h2>
+    <p>Give the energy a purpose. Store patterns as low-energy valleys with learned couplings W<sub>ij</sub>, then hand the sampler a <b>corrupted</b> pattern. As you <b>anneal</b> T downward, it rolls into the nearest valley — reconstructing the memory. No search, no backprop at inference: the answer is just where a thermodynamic system settles. This is content-addressable memory, and the same annealing solves optimization (QUBO / Max-Cut).</p>
+  </div>
+  <div class="grid side3">
+    <div class="card">
+      <h3>Stored memories <span class="t">// pick a target</span></h3>
+      <div class="swatchrow" id="mem-swatches"></div>
+      <div class="ctrl" style="min-width:0;margin-top:14px"><label>Corruption <b id="mem-cv">35%</b></label><input type="range" id="mem-c" min="0" max="70" step="1" value="35"></div>
+      <div class="ctrl" style="min-width:0;margin-top:10px"><label>Start temp&nbsp; T <b id="mem-Tv">0.60</b></label><input type="range" id="mem-T" min="0.1" max="0.8" step="0.02" value="0.6"></div>
+      <div class="flex" style="margin-top:14px">
+        <button class="btn" id="mem-corrupt">Corrupt</button>
+        <button class="btn primary" id="mem-recall">Anneal &amp; recall ↻</button>
+      </div>
+      <div class="stats">
+        <div class="stat"><div class="k">Overlap</div><div class="v acc" id="mem-ov">—</div></div>
+        <div class="stat"><div class="k">Energy</div><div class="v cool" id="mem-en">—</div></div>
+      </div>
+      <div class="note">Overlap = fraction of pixels matching the target memory. Watch it climb toward 1.0 as annealing cools the sampler into the valley. Turn corruption up past ~50% and it may fall into a <em>different</em> stored memory — a spurious basin.</div>
+    </div>
+    <div class="card">
+      <div class="cardhd"><h3>Sampler state</h3><span class="tag" id="mem-status">idle</span></div>
+      <div class="flex" style="align-items:flex-start;gap:16px">
+        <div style="text-align:center"><canvas id="mem-cur" width="240" height="240" style="width:220px"></canvas><div class="tile" style="border:0;background:none"><span class="lb">current sample</span></div></div>
+        <div style="text-align:center"><canvas id="mem-tgt" width="120" height="120" style="width:120px"></canvas><div class="tile" style="border:0;background:none"><span class="lb">target memory</span></div></div>
+      </div>
+      <div style="margin-top:10px">
+        <div class="barrow" id="ovbar-tmpl" style="display:none"></div>
+        <div id="mem-overlaps"></div>
+      </div>
+      <canvas id="mem-ann" width="720" height="90" style="margin-top:8px"></canvas>
+      <div class="note cool">Energy E(<b>s</b>) = −½ Σ<sub>ij</sub> W<sub>ij</sub> s<sub>i</sub> s<sub>j</sub> − Σ<sub>i</sub> b<sub>i</sub> s<sub>i</sub>, with couplings <b>W = X(XᵀX)⁻¹Xᵀ</b> (the projection rule — makes each memory an exact valley even for correlated glyphs). Recall samples s<sub>i</sub> ~ σ(2·(W<b>s</b>+b)<sub>i</sub>/T) in random order as T decays, then a T→0 settle snaps to the attractor. Push corruption past ~50% and it can tip into the wrong valley.</div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 04 DTM ============ -->
+<section class="panel" id="tab-dtm">
+  <div class="hd">
+    <h2>04 · The Denoising Thermodynamic Model</h2>
+    <p>Extropic's generative model is a <b>DTM</b>: like a diffusion model, but every denoising step is one native sample from an energy-based model on the chip. Here we build the honest core of that idea — a <b>Restricted Boltzmann Machine</b>, a bipartite EBM whose two layers form a natural 2-coloring. Train it live with <b>contrastive divergence</b> on a tiny glyph dataset, then generate by <b>block Gibbs</b>: hidden ← visible ← hidden … pulling a clean glyph out of pure noise.</p>
+  </div>
+  <div class="grid side">
+    <div class="card">
+      <h3>1 · Train the EBM <span class="t">// CD-1</span></h3>
+      <p class="desc">144 visible p-bits (12×12) ↔ <b id="dtm-hlab">64</b> hidden p-bits. Each step nudges weights so the model's own samples look more like the data.</p>
+      <div class="ctrl" style="min-width:0"><label>Learning rate <b id="dtm-lrv">0.08</b></label><input type="range" id="dtm-lr" min="0.01" max="0.2" step="0.01" value="0.08"></div>
+      <div class="flex" style="margin-top:12px">
+        <button class="btn primary tog" id="dtm-train">▶ Train</button>
+        <button class="btn" id="dtm-reset">Reset weights</button>
+      </div>
+      <div class="stats">
+        <div class="stat"><div class="k">Epoch</div><div class="v" id="dtm-ep">0</div></div>
+        <div class="stat"><div class="k">Recon error</div><div class="v acc" id="dtm-err">—</div></div>
+      </div>
+      <canvas id="dtm-loss" width="320" height="90" style="margin-top:10px"></canvas>
+      <hr style="border:0;border-top:1px solid var(--line);margin:16px 0">
+      <h3>2 · Generate <span class="t">// block Gibbs</span></h3>
+      <div class="ctrl" style="min-width:0"><label>Denoise steps <b id="dtm-kv">14</b></label><input type="range" id="dtm-k" min="2" max="40" step="1" value="14"></div>
+      <div class="ctrl" style="min-width:0;margin-top:10px"><label>Final temp&nbsp; T <b id="dtm-Tv">0.65</b></label><input type="range" id="dtm-T" min="0.2" max="1.5" step="0.05" value="0.65"></div>
+      <button class="btn primary" id="dtm-gen" style="margin-top:12px">✦ Sample from noise</button>
+      <div class="note amber">Train until recon error drops (a few seconds), then generate. Each denoise tile is a native block-Gibbs sample at a slightly lower temperature — the thermodynamic analog of a diffusion reverse step.</div>
+    </div>
+    <div class="card">
+      <div class="cardhd"><h3>Denoising chain</h3><span class="tag">noise → glyph</span></div>
+      <p class="desc">The dataset the model learns:</p>
+      <div class="swatchrow" id="dtm-data"></div>
+      <p class="desc" style="margin-top:14px">Generation trajectory — read left→right, top→bottom:</p>
+      <div class="steps" id="dtm-steps"></div>
+      <div style="text-align:center;margin-top:14px">
+        <canvas id="dtm-final" width="240" height="240" style="width:200px;border:1px solid var(--acc)"></canvas>
+        <div class="tile" style="border:0;background:none"><span class="lb">final sample</span></div>
+      </div>
+      <div class="note cool">RBM energy: E(v,h) = −vᵀW h − bᵥ·v − b<sub>h</sub>·h. Bipartite ⇒ h⊥h and v⊥v given the other layer, so a full layer samples at once: h<sub>j</sub> ~ σ((bₕ+vᵀW)<sub>j</sub>/T), then v<sub>i</sub> ~ σ((bᵥ+Wh)<sub>i</sub>/T). Two colors, two clock ticks.</div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 05 HARDWARE / CHROMATIC ============ -->
+<section class="panel" id="tab-hw">
+  <div class="hd">
+    <h2>05 · Chromatic Gibbs &amp; the shape of the chip</h2>
+    <p>Gibbs sampling is only fast if you can update many p-bits <b>at once</b> — but two coupled bits can't update simultaneously without corrupting each other's conditional. The fix is <b>graph coloring</b>: color the connection graph so no neighbors share a color, then update one whole color per clock tick. A sparse graph (Z1 wires each p-bit to ~16 neighbors) needs only a handful of colors, so a quarter-million bits resample in a few ticks at 50&nbsp;MHz. Below: watch the coloring drive a parallel update wavefront, then see the continuous <b>Langevin</b> cousin of the same physics.</p>
+  </div>
+  <div class="grid side">
+    <div class="card">
+      <h3>Chromatic scheduler</h3>
+      <p class="desc">A lattice p-bit graph, greedily colored. Press play to run color-by-color parallel Gibbs; the highlighted color is the one all updating at this tick.</p>
+      <div class="ctrl" style="min-width:0"><label>Neighbor range <b id="hw-rv">1</b></label><input type="range" id="hw-r" min="1" max="3" step="1" value="1"></div>
+      <div class="flex" style="margin-top:12px">
+        <button class="btn primary tog on" id="hw-run">■ Running</button>
+        <button class="btn" id="hw-step">Step tick</button>
+      </div>
+      <div class="stats">
+        <div class="stat"><div class="k">Colors</div><div class="v acc" id="hw-colors">2</div></div>
+        <div class="stat"><div class="k">p-bits / color</div><div class="v cool" id="hw-percolor">—</div></div>
+      </div>
+      <div class="stats">
+        <div class="stat"><div class="k">Ticks / full sweep</div><div class="v" id="hw-ticks">2</div></div>
+        <div class="stat"><div class="k">Parallel update</div><div class="v good" id="hw-par">50%</div></div>
+      </div>
+      <div class="note">More connectivity ⇒ more colors ⇒ more ticks per sweep, but denser models. The art of a thermodynamic chip is a graph that is <b>expressive yet cheaply colorable</b> — Z1's ~16-neighbor sparse graph is that trade-off.</div>
+    </div>
+    <div class="card">
+      <div class="cardhd"><h3>p-bit graph <span class="t" id="hw-tickcnt">tick 0</span></h3><span class="tag" id="hw-active">color 0</span></div>
+      <canvas id="hw-graph" width="512" height="360" style="width:100%"></canvas>
+      <div class="legend" id="hw-legend"></div>
+      <div class="note cool" style="margin-top:10px">Discrete p-bits are one route; the other is <b>continuous</b>. An analog TSU integrates a Langevin SDE — the same Boltzmann distribution, sampled by a noisy gradient roll:</div>
+      <div class="eq">dx = −∇E(x)·dt + √(2T)·dW &nbsp;<span class="c">// stationary law ∝ e<sup>−E/T</sup></span></div>
+      <canvas id="hw-langevin" width="720" height="260" style="margin-top:6px"></canvas>
+      <div class="legend"><span><i style="background:#5ed1ff"></i>energy landscape E(x,y)</span><span><i style="background:#ff9d4d"></i>walker</span><span><i style="background:#e468d6"></i>accumulated sample cloud</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 06 ENERGY LEDGER ============ -->
+<section class="panel" id="tab-energy">
+  <div class="hd">
+    <h2>06 · The energy ledger — why bother?</h2>
+    <p>The whole bet is energy. Drawing a sample from an energy-based model on a GPU means multiply-accumulates, a pseudo-random generator, and shoving data across a memory bus — <b>picojoules each, billions of times</b>. A TSU lets a p-bit settle near its thermal floor for <b>femtojoules</b>. This is a transparent, order-of-magnitude model — every constant below is editable, and both sides are drawn against the ultimate <b>Landauer limit</b>. Treat it as intuition, not a datasheet.</p>
+  </div>
+  <div class="grid side">
+    <div class="card">
+      <h3>Workload &amp; assumptions</h3>
+      <div class="ctrl" style="min-width:0"><label>p-bits&nbsp; N <b id="en-Nv">250,000</b></label><input type="range" id="en-N" min="10" max="60" step="1" value="45"></div>
+      <div class="ctrl" style="min-width:0;margin-top:9px"><label>Avg degree&nbsp; d <b id="en-dv">16</b></label><input type="range" id="en-d" min="4" max="64" step="1" value="16"></div>
+      <div class="ctrl" style="min-width:0;margin-top:9px"><label>Samples&nbsp; S <b id="en-Sv">100,000</b></label><input type="range" id="en-S" min="10" max="60" step="1" value="41"></div>
+      <div class="ctrl" style="min-width:0;margin-top:9px"><label>Gibbs sweeps / sample&nbsp; K <b id="en-Kv">20</b></label><input type="range" id="en-K" min="1" max="100" step="1" value="20"></div>
+      <hr style="border:0;border-top:1px solid var(--line);margin:14px 0">
+      <div class="ctrl" style="min-width:0"><label>GPU energy / MAC <b id="en-macv">0.20 pJ</b></label><input type="range" id="en-mac" min="0" max="40" step="1" value="14"></div>
+      <div class="ctrl" style="min-width:0;margin-top:9px"><label>GPU move+PRNG / bit <b id="en-movv">20 pJ</b></label><input type="range" id="en-mov" min="0" max="60" step="1" value="39"></div>
+      <div class="ctrl" style="min-width:0;margin-top:9px"><label>TSU energy / p-bit sample <b id="en-tsuv">50 fJ</b></label><input type="range" id="en-tsu" min="0" max="60" step="1" value="26"></div>
+      <div class="note">Sliders for N and S are logarithmic. Defaults echo Z1-scale numbers: ~2.5×10⁵ p-bits, degree 16. The constants are deliberately generous to the GPU (data movement, not math, dominates real sampling energy).</div>
+    </div>
+    <div class="card">
+      <div class="cardhd"><h3>Energy per run</h3><span class="tag" id="en-ratio">—</span></div>
+      <div class="kpis" style="grid-template-columns:1fr 1fr">
+        <div class="kpi"><div class="big c3" id="en-gpu">—</div><div class="lb">GPU / digital sampler</div></div>
+        <div class="kpi"><div class="big" id="en-tsu2">—</div><div class="lb">Thermodynamic Sampling Unit</div></div>
+      </div>
+      <div style="margin-top:16px">
+        <div class="barrow"><span class="lab">GPU</span><div class="track"><div class="fill" id="en-bgpu" style="width:100%"></div></div><span class="val" id="en-bgpuv">—</span></div>
+        <div class="barrow"><span class="lab">TSU</span><div class="track"><div class="fill" id="en-btsu" style="background:linear-gradient(90deg,#46e6a0,#5ed1ff)"></div></div><span class="val" id="en-btsuv">—</span></div>
+        <div class="barrow"><span class="lab">Landauer</span><div class="track"><div class="fill" id="en-bland" style="background:#5a6377"></div></div><span class="val" id="en-blandv">—</span></div>
+      </div>
+      <div class="eq" style="margin-top:16px">E<sub>GPU</sub> = S·K·N·( d·e<sub>mac</sub> + e<sub>move</sub> )<br>E<sub>TSU</sub> = S·K·N·e<sub>pbit</sub><br>E<sub>Landauer</sub> = S·K·N·k<sub>B</sub>T·ln2 &nbsp;<span class="c">// 2.9×10⁻²¹ J/bit @300K</span></div>
+      <div class="note amber" id="en-verdict">—</div>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    ThermoLab — an open experiment in the daily-webapp series · built 2026-09-11 · MIT<br>
+    dependency-free · all physics simulated in-browser · inspired by the 2026 wave of thermodynamic hardware (Extropic Z1 / Z1T)<br>
+    <a href="https://github.com/middesurya">github.com/middesurya</a>
+  </div>
+</footer>
+
+<script>
+"use strict";
+/* ============ shared helpers ============ */
+const $=id=>document.getElementById(id);
+const clamp=(x,a,b)=>x<a?a:x>b?b:x;
+const sig=x=>1/(1+Math.exp(-x));
+function gauss(){let u=0,v=0;while(u===0)u=Math.random();while(v===0)v=Math.random();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+// thermal colormap: t in [0,1] cold(blue)->hot(amber/red)
+function thermal(t){t=clamp(t,0,1);
+  const stops=[[16,22,38],[40,70,150],[110,90,200],[230,90,140],[255,140,60],[255,215,150]];
+  const f=t*(stops.length-1),i=Math.floor(f),g=f-i,a=stops[i],b=stops[Math.min(i+1,stops.length-1)];
+  return `rgb(${a[0]+(b[0]-a[0])*g|0},${a[1]+(b[1]-a[1])*g|0},${a[2]+(b[2]-a[2])*g|0})`;}
+function makeLoop(stepFn){let raf=0,run=false;
+  function fr(){if(!run)return;stepFn();raf=requestAnimationFrame(fr);}
+  return{start(){if(run)return;run=true;raf=requestAnimationFrame(fr);},stop(){run=false;cancelAnimationFrame(raf);},get running(){return run;}};}
+function fmtE(j){ // format joules
+  if(j<=0)return"0 J";
+  const u=[["J",1],["mJ",1e-3],["µJ",1e-6],["nJ",1e-9],["pJ",1e-12],["fJ",1e-15],["aJ",1e-18],["zJ",1e-21]];
+  for(const[n,s]of u){if(j>=s)return (j/s).toFixed(j/s<10?2:j/s<100?1:0)+" "+n;}
+  return j.toExponential(2)+" J";}
+function fmtNum(n){if(n>=1e9)return (n/1e9).toFixed(1)+"B";if(n>=1e6)return (n/1e6).toFixed(1)+"M";if(n>=1e3)return (n/1e3).toFixed(1)+"k";return ""+n;}
+
+/* ============ logo noise ============ */
+(function(){const c=$('logoNoise'),x=c.getContext('2d');function d(){const im=x.createImageData(44,44);
+  for(let i=0;i<im.data.length;i+=4){const v=Math.random()*255|0;im.data[i]=v;im.data[i+1]=v*0.7|0;im.data[i+2]=v*0.4|0;im.data[i+3]=110;}
+  x.putImageData(im,0,0);}setInterval(d,90);d();})();
+
+/* ============ tab switching (lazy init) ============ */
+const inited={};
+const initers={};
+$('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  const id=b.dataset.tab;
+  document.querySelectorAll('nav.tabs button').forEach(x=>x.classList.toggle('active',x===b));
+  document.querySelectorAll('.panel').forEach(p=>p.classList.toggle('active',p.id==='tab-'+id));
+  if(!inited[id]&&initers[id]){initers[id]();inited[id]=true;}
+  // pause loops not visible
+  Object.values(LOOPS).forEach(l=>l.pauseIf&&l.pauseIf(id));
+});
+const LOOPS={};
+
+/* ================================================================
+   01 · P-BIT
+   ================================================================ */
+initers.pbit=function(){
+  const stream=$('pb-stream'),sx=stream.getContext('2d');
+  const hist=$('pb-hist'),hx=hist.getContext('2d');
+  const curve=$('pb-curve'),cx=curve.getContext('2d');
+  let I=0.6,T=1,rate=30,ones=0,N=0,acc=0;
+  const buf=[];const BW=stream.width,BH=stream.height,CELL=6,COLS=Math.floor(BW/CELL);
+  function target(){return sig(I/T);}
+  function drawStream(){sx.fillStyle='#101219';sx.fillRect(0,0,BW,BH);
+    const rows=Math.floor(BH/CELL);
+    // draw last COLS*rows bits as a scrolling block
+    const bits=buf.slice(-COLS*rows);
+    for(let k=0;k<bits.length;k++){const col=Math.floor(k/rows),row=k%rows;
+      sx.fillStyle=bits[k]? '#ff9d4d':'#1b1f2b';
+      sx.fillRect(col*CELL+1,row*CELL+1,CELL-1,CELL-1);}
+  }
+  function drawHist(){hx.fillStyle='#101219';hx.fillRect(0,0,hist.width,hist.height);
+    const emp=N?ones/N:0,tg=target();const H=hist.height,W=hist.width;
+    const bw=W*0.32;
+    // two vertical bars: empirical (amber) & target outline
+    function bar(cxpos,val,fill,lab,sub){const bh=(H-30)*val;
+      hx.fillStyle=fill;hx.fillRect(cxpos,H-20-bh,bw,bh);
+      hx.fillStyle='#eef1f7';hx.font='12px '+MONO;hx.textAlign='center';
+      hx.fillText(val.toFixed(3),cxpos+bw/2,H-20-bh-6);
+      hx.fillStyle='#8b93a7';hx.font='10px '+MONO;hx.fillText(lab,cxpos+bw/2,H-6);
+    }
+    bar(W*0.12,emp,'#ff9d4d','empirical P(1)');
+    bar(W*0.56,tg,'rgba(94,209,255,.55)','target σ(I/T)');
+    // target line across empirical
+    hx.strokeStyle='#5ed1ff';hx.setLineDash([4,4]);hx.beginPath();
+    const y=H-20-(H-30)*tg;hx.moveTo(W*0.08,y);hx.lineTo(W*0.46,y);hx.stroke();hx.setLineDash([]);
+  }
+  function drawCurve(){const W=curve.width,H=curve.height;cx.fillStyle='#101219';cx.fillRect(0,0,W,H);
+    // axes
+    cx.strokeStyle='#262b3a';cx.lineWidth=1;cx.beginPath();cx.moveTo(40,10);cx.lineTo(40,H-24);cx.lineTo(W-10,H-24);cx.stroke();
+    cx.fillStyle='#5a6377';cx.font='10px '+MONO;cx.textAlign='center';
+    cx.fillText('I (local field)',W/2,H-6);
+    cx.save();cx.translate(12,H/2);cx.rotate(-Math.PI/2);cx.fillText('P(1)',0,0);cx.restore();
+    for(const p of [0,0.5,1]){const y=10+(H-34)*(1-p);cx.fillStyle='#5a6377';cx.textAlign='right';cx.fillText(p.toFixed(1),36,y+3);
+      cx.strokeStyle='#1b1f2b';cx.beginPath();cx.moveTo(40,y);cx.lineTo(W-10,y);cx.stroke();}
+    // sigmoid at current T
+    cx.strokeStyle='#ff9d4d';cx.lineWidth=2;cx.beginPath();
+    const Imin=-4,Imax=4;
+    for(let px=40;px<=W-10;px++){const iv=Imin+(Imax-Imin)*(px-40)/(W-50);const p=sig(iv/T);const y=10+(H-34)*(1-p);
+      if(px===40)cx.moveTo(px,y);else cx.lineTo(px,y);}
+    cx.stroke();
+    // operating point
+    const opx=40+(I-Imin)/(Imax-Imin)*(W-50),opy=10+(H-34)*(1-target());
+    cx.fillStyle='#e468d6';cx.beginPath();cx.arc(opx,opy,5,0,7);cx.fill();
+    cx.strokeStyle='rgba(228,104,214,.4)';cx.setLineDash([3,3]);cx.beginPath();cx.moveTo(opx,opy);cx.lineTo(opx,H-24);cx.stroke();cx.setLineDash([]);
+    cx.fillStyle='#e468d6';cx.textAlign='left';cx.font='11px '+MONO;cx.fillText('I/T='+(I/T).toFixed(2),opx+8,opy-6);
+  }
+  const MONO="ui-monospace,Menlo,monospace";
+  function tick(){acc+=rate/60;
+    while(acc>=1){acc-=1;const s=Math.random()<target()?1:0;buf.push(s);if(buf.length>4000)buf.splice(0,2000);ones+=s;N++;}
+    drawStream();drawHist();
+    $('pb-emp').textContent=N?(ones/N).toFixed(3):'—';
+    $('pb-N').textContent=fmtNum(N);
+    const p=N?ones/N:0;const H=(p<=0||p>=1)?0:-(p*Math.log2(p)+(1-p)*Math.log2(1-p));
+    $('pb-H').textContent=H.toFixed(3);
+  }
+  const loop=makeLoop(tick);LOOPS.pbit=loop;loop.pauseIf=id=>{if(id!=='pbit')loop.stop();else if($('pb-run').classList.contains('on'))loop.start();};
+  function refresh(){$('pb-Iv').textContent=(I>=0?'+':'')+I.toFixed(2);$('pb-Tv').textContent=T.toFixed(2);
+    $('pb-target').textContent=target().toFixed(3);$('pb-rv').textContent=rate+'/s';drawCurve();drawHist();}
+  $('pb-I').oninput=e=>{I=+e.target.value;refresh();};
+  $('pb-T').oninput=e=>{T=+e.target.value;refresh();};
+  $('pb-rate').oninput=e=>{rate=+e.target.value;refresh();};
+  $('pb-run').onclick=function(){this.classList.toggle('on');const on=this.classList.contains('on');this.textContent=on?'■ Running':'▶ Paused';if(on)loop.start();else loop.stop();};
+  $('pb-reset').onclick=()=>{ones=0;N=0;buf.length=0;drawStream();drawHist();$('pb-emp').textContent='—';$('pb-N').textContent='0';$('pb-H').textContent='—';};
+  refresh();loop.start();
+};
+
+/* ================================================================
+   02 · ISING SAMPLER (checkerboard Gibbs)
+   ================================================================ */
+initers.ising=function(){
+  const N=128;let s=new Int8Array(N*N);
+  const cv=$('is-grid'),cx=cv.getContext('2d');const img=cx.createImageData(N,N);
+  const tr=$('is-trace'),tx=tr.getContext('2d');
+  let T=2.6,J=1,h=0,sweeps=0,color=0,spf=1;const magHist=[];
+  function rand(){for(let i=0;i<s.length;i++)s[i]=Math.random()<0.5?1:-1;sweeps=0;magHist.length=0;}
+  rand();
+  function gibbsColor(c){
+    for(let y=0;y<N;y++){const yl=((y-1+N)%N)*N,yr=((y+1)%N)*N,yc=y*N;
+      for(let x=0;x<N;x++){if(((x+y)&1)!==c)continue;
+        const sum=s[yc+((x-1+N)%N)]+s[yc+((x+1)%N)]+s[yl+x]+s[yr+x];
+        const field=J*sum+h;const p=sig(2*field/T);
+        s[yc+x]=Math.random()<p?1:-1;}}
+  }
+  function measure(){let m=0,e=0;
+    for(let y=0;y<N;y++){const yr=((y+1)%N)*N,yc=y*N;
+      for(let x=0;x<N;x++){const sp=s[yc+x];m+=sp;
+        e+=-J*sp*(s[yc+((x+1)%N)]+s[yr+x])-h*sp;}}
+    return{m:m/(N*N),e:e/(N*N)};}
+  function render(){
+    for(let i=0;i<s.length;i++){const up=s[i]===1;const x=i%N,y=(i/N|0);const upd=((x+y)&1)===color;
+      let r,g,b;if(up){r=255;g=157;b=77;}else{r=34;g=40;b=58;}
+      if(upd){r=Math.min(255,r+40);b=Math.min(255,b+70);g=Math.min(255,g+10);}
+      const o=i*4;img.data[o]=r;img.data[o+1]=g;img.data[o+2]=b;img.data[o+3]=255;}
+    cx.putImageData(img,0,0);
+    // upscale via drawImage trick: putImageData ignores scale, so scale canvas via CSS (pixelated). It's 128->512 CSS.
+  }
+  function drawTrace(){const W=tr.width,H=tr.height;tx.fillStyle='#101219';tx.fillRect(0,0,W,H);
+    tx.strokeStyle='#1b1f2b';tx.beginPath();tx.moveTo(0,H/2);tx.lineTo(W,H/2);tx.stroke();
+    tx.fillStyle='#5a6377';tx.font='10px ui-monospace';tx.textAlign='left';tx.fillText('magnetization  m  (−1 … +1)',6,12);
+    tx.strokeStyle='#ff9d4d';tx.lineWidth=1.5;tx.beginPath();
+    const n=magHist.length;for(let i=0;i<n;i++){const px=W-(n-i);const py=H/2-magHist[i]*(H/2-6);if(i===0)tx.moveTo(px,py);else tx.lineTo(px,py);}
+    tx.stroke();}
+  function step(){
+    for(let k=0;k<spf;k++){gibbsColor(0);color=1;gibbsColor(1);color=0;sweeps++;}
+    color=color?0:1;
+    render();const{m,e}=measure();magHist.push(m);if(magHist.length>tr.width)magHist.shift();drawTrace();
+    $('is-mag').textContent=(m>=0?'+':'')+m.toFixed(3);$('is-en').textContent=e.toFixed(3);$('is-sw').textContent=sweeps;
+    const ph=T<2.269?'ordered':(T<2.8?'critical':'disordered');$('is-phase').textContent=ph;
+    $('is-phase').className='v '+(ph==='ordered'?'acc':ph==='critical'?'warn':'cool');
+    $('is-color').textContent='updating '+(color? '■ black':'□ white');
+  }
+  const loop=makeLoop(step);LOOPS.ising=loop;loop.pauseIf=id=>{if(id!=='ising')loop.stop();else if($('is-run').classList.contains('on'))loop.start();};
+  $('is-T').oninput=e=>{T=+e.target.value;$('is-Tv').textContent=T.toFixed(2);};
+  $('is-J').oninput=e=>{J=+e.target.value;$('is-Jv').textContent=(J>=0?'+':'')+J.toFixed(2);};
+  $('is-h').oninput=e=>{h=+e.target.value;$('is-hv').textContent=(h>=0?'+':'')+h.toFixed(2);};
+  $('is-sp').oninput=e=>{spf=+e.target.value;$('is-spv').textContent=spf;};
+  $('is-run').onclick=function(){this.classList.toggle('on');const on=this.classList.contains('on');this.textContent=on?'■ Running':'▶ Paused';if(on)loop.start();else loop.stop();};
+  $('is-rand').onclick=()=>{rand();render();};
+  let annealTimer=null;
+  $('is-anneal').onclick=function(){if(annealTimer){clearInterval(annealTimer);annealTimer=null;this.textContent='Anneal ↓T';return;}
+    this.textContent='Stop anneal';let tt=3.6;const sl=$('is-T');
+    annealTimer=setInterval(()=>{tt=Math.max(0.4,tt-0.06);T=tt;sl.value=tt;$('is-Tv').textContent=T.toFixed(2);
+      if(tt<=0.4){clearInterval(annealTimer);annealTimer=null;this.textContent='Anneal ↓T';}},120);};
+  render();loop.start();
+};
+
+/* ================================================================
+   03 · ASSOCIATIVE MEMORY (Hopfield / Boltzmann sampling)
+   ================================================================ */
+const GLYPHS=(function(){
+  // 12x12 patterns encoded as strings of . and #
+  const raw={
+    'A':["............",".....##.....","....####....","...##..##...","..##....##..","..##....##..","..########..","..##....##..","..##....##..","..##....##..","............","............"],
+    'S':["............","..#######...",".##.........","##..........","..#####.....",".....###....",".......##...","........##..","##.....##...",".#######....","............","............"],
+    'heart':["............","..##....##..",".####..####.","############","############",".##########.","..########..","...######...","....####....",".....##.....","............","............"],
+    'smile':["...######...",".##......##.","#..#....#..#","#..#....#..#","#..........#","#.#......#.#","#..#....#..#","#...####...#",".##......##.","...######...","............","............"],
+    'pi':["............","..########..","..##.##.##..","....##..##..","....##..##..","....##..##..","....##..##..","....##..###.","............","............","............","............"],
+    'wave':["............",".##.....##..","####...####.","..##..##.##.","...####..##.",".........##.","..##.....##.","####...####.","..##..##.##.","...####.....","............","............"]
+  };
+  const names=Object.keys(raw);const D=12;
+  return names.map(n=>{const g=raw[n],v=new Int8Array(D*D);
+    for(let y=0;y<D;y++)for(let x=0;x<D;x++)v[y*D+x]=(g[y]&&g[y][x]==='#')?1:-1;
+    return{name:n,v};});
+})();
+initers.memory=function(){
+  const D=12,n=D*D;const pats=GLYPHS;const P=pats.length;
+  // Projection (pseudo-inverse) learning rule: W = X (XᵀX)⁻¹ Xᵀ.
+  // Unlike naive Hebb, this makes every stored pattern an EXACT fixed point even when the
+  // glyphs are highly correlated (they share a big -1 background) — so recall lands on the
+  // real memory instead of a spurious mixture. A light bias breaks the s -> -s symmetry.
+  function matInv(A,m){ // Gauss-Jordan inverse of m×m
+    const M=A.map(r=>r.slice()),I=[];for(let i=0;i<m;i++){I.push(new Array(m).fill(0));I[i][i]=1;}
+    for(let c=0;c<m;c++){let piv=c;for(let r=c+1;r<m;r++)if(Math.abs(M[r][c])>Math.abs(M[piv][c]))piv=r;
+      [M[c],M[piv]]=[M[piv],M[c]];[I[c],I[piv]]=[I[piv],I[c]];
+      const d=M[c][c]||1e-9;for(let k=0;k<m;k++){M[c][k]/=d;I[c][k]/=d;}
+      for(let r=0;r<m;r++){if(r===c)continue;const f=M[r][c];for(let k=0;k<m;k++){M[r][k]-=f*M[c][k];I[r][k]-=f*I[c][k];}}}
+    return I;}
+  const Gram=[];for(let a=0;a<P;a++){Gram.push([]);for(let b=0;b<P;b++){let s=0;for(let i=0;i<n;i++)s+=pats[a].v[i]*pats[b].v[i];Gram[a].push(s);}}
+  const Ginv=matInv(Gram,P);
+  // W_ij = Σ_ab X_ia Ginv_ab X_jb
+  const W=new Float32Array(n*n);
+  {const XG=[];for(let i=0;i<n;i++){XG.push(new Float32Array(P));for(let b=0;b<P;b++){let s=0;for(let a=0;a<P;a++)s+=pats[a].v[i]*Ginv[a][b];XG[i][b]=s;}}
+   for(let i=0;i<n;i++)for(let j=0;j<n;j++){let s=0;for(let b=0;b<P;b++)s+=XG[i][b]*pats[b].v[j];W[i*n+j]=s;}}
+  const HB=0.12;const bias=new Float32Array(n);
+  for(let i=0;i<n;i++){let m=0;for(const p of pats)m+=p.v[i];bias[i]=HB*m/P;}
+  let target=0,state=new Int8Array(n);const cur=$('mem-cur'),curx=cur.getContext('2d');
+  const tgt=$('mem-tgt'),tgx=tgt.getContext('2d');const ann=$('mem-ann'),ax=ann.getContext('2d');
+  let T=0.6,corrupt=35;const Thist=[];
+  function drawGlyph(ctx,cw,v){const px=cw/D;ctx.fillStyle='#101219';ctx.fillRect(0,0,cw,cw);
+    for(let y=0;y<D;y++)for(let x=0;x<D;x++){const on=v[y*D+x]===1;ctx.fillStyle=on?'#ff9d4d':'#191d28';
+      ctx.fillRect(x*px+0.5,y*px+0.5,px-1,px-1);}}
+  function overlap(v,p){let m=0;for(let i=0;i<n;i++)if(v[i]===p[i])m++;return m/n;}
+  function energy(v){let e=0;for(let i=0;i<n;i++){let f=0;for(let j=0;j<n;j++)f+=W[i*n+j]*v[j];e+=-0.5*f*v[i]-bias[i]*v[i];}return e/n;}
+  function swatches(){const box=$('mem-swatches');box.innerHTML='';
+    pats.forEach((p,i)=>{const d=document.createElement('div');d.className='swatch'+(i===target?' sel':'');
+      const c=document.createElement('canvas');c.width=c.height=40;drawGlyph(c.getContext('2d'),40,p.v);
+      d.appendChild(c);d.onclick=()=>{target=i;setToTarget();swatches();};box.appendChild(d);});}
+  function setToTarget(){state=Int8Array.from(pats[target].v);renderAll();$('mem-status').textContent='loaded';}
+  function corruptNow(){state=Int8Array.from(pats[target].v);const k=Math.round(corrupt/100*n);
+    const idx=[...Array(n).keys()];for(let i=idx.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[idx[i],idx[j]]=[idx[j],idx[i]];}
+    for(let i=0;i<k;i++)state[idx[i]]*=-1;renderAll();$('mem-status').textContent='corrupted '+corrupt+'%';}
+  function renderAll(){drawGlyph(curx,cur.width,state);drawGlyph(tgx,tgt.width,pats[target].v);
+    $('mem-ov').textContent=overlap(state,pats[target].v).toFixed(3);
+    $('mem-en').textContent=energy(state).toFixed(2);
+    // per-memory overlaps
+    const box=$('mem-overlaps');box.innerHTML='';
+    pats.forEach((p,i)=>{const ov=overlap(state,p.v);const row=document.createElement('div');row.className='barrow';
+      row.innerHTML=`<span class="lab">${p.name}</span><div class="track"><div class="fill" style="width:${(ov*100).toFixed(0)}%;${i===target?'':'opacity:.5'}"></div></div><span class="val">${ov.toFixed(2)}</span>`;
+      box.appendChild(row);});}
+  function drawAnn(){const W2=ann.width,H=ann.height;ax.fillStyle='#101219';ax.fillRect(0,0,W2,H);
+    ax.fillStyle='#5a6377';ax.font='10px ui-monospace';ax.fillText('annealing schedule  T↓',6,12);
+    ax.strokeStyle='#e468d6';ax.lineWidth=1.5;ax.beginPath();
+    const n2=Thist.length,mx=0.85;for(let i=0;i<n2;i++){const px=6+(W2-12)*i/Math.max(1,n2-1);const py=H-6-(H-20)*Math.min(Thist[i],mx)/mx;if(i===0)ax.moveTo(px,py);else ax.lineTo(px,py);}
+    ax.stroke();}
+  function sweep(Tt,order){ // one async Gibbs sweep; Tt<=0 => deterministic (zero-temperature) settling
+    for(let q=order.length-1;q>0;q--){const r=Math.random()*(q+1)|0;[order[q],order[r]]=[order[r],order[q]];}
+    let changed=0;
+    for(const k of order){let f=bias[k];const row=k*n;for(let j=0;j<n;j++)f+=W[row+j]*state[j];
+      const ns=Tt>0?(Math.random()<sig(2*f/Tt)?1:-1):(f>=0?1:-1);
+      if(ns!==state[k])changed++;state[k]=ns;}
+    return changed;}
+  function recall(){let steps=48,i=0;const T0=Math.min(Math.max(T,0.3),0.75),Tend=0.03;Thist.length=0;$('mem-status').textContent='annealing…';
+    const order=[...Array(n).keys()];let phase='anneal',settleLeft=6;
+    const tm=setInterval(()=>{
+      if(phase==='anneal'){const frac=i/steps;const Tt=T0*Math.pow(Tend/T0,frac);Thist.push(Tt);sweep(Tt,order);
+        i++;if(i>steps){phase='settle';$('mem-status').textContent='settling T→0…';}}
+      else{Thist.push(0);const ch=sweep(0,order);settleLeft--;
+        if(ch===0||settleLeft<=0){clearInterval(tm);$('mem-status').textContent='settled';}}
+      renderAll();drawAnn();},60);}
+  $('mem-c').oninput=e=>{corrupt=+e.target.value;$('mem-cv').textContent=corrupt+'%';};
+  $('mem-T').oninput=e=>{T=+e.target.value;$('mem-Tv').textContent=T.toFixed(2);};
+  $('mem-corrupt').onclick=corruptNow;
+  $('mem-recall').onclick=recall;
+  swatches();corruptNow();drawAnn();
+};
+
+/* ================================================================
+   04 · DTM — Restricted Boltzmann Machine + block Gibbs
+   ================================================================ */
+initers.dtm=function(){
+  const D=12,nv=D*D,nh=64;
+  let W,bv,bh;const data=GLYPHS.map(g=>Float32Array.from(g.v,x=>x===1?1:0)); // 0/1
+  const lossHist=[];let epoch=0,lr=0.08;
+  function initW(){W=new Float32Array(nv*nh);for(let i=0;i<W.length;i++)W[i]=gauss()*0.01;
+    bv=new Float32Array(nv);bh=new Float32Array(nh);epoch=0;lossHist.length=0;}
+  initW();
+  // P(h=1|v) probabilities
+  function probH(v,T){const p=new Float32Array(nh);for(let j=0;j<nh;j++){let a=bh[j];for(let i=0;i<nv;i++)a+=v[i]*W[i*nh+j];p[j]=sig(a/T);}return p;}
+  // P(v=1|h) probabilities
+  function probV(h,T){const p=new Float32Array(nv);for(let i=0;i<nv;i++){let a=bv[i];for(let j=0;j<nh;j++)a+=h[j]*W[i*nh+j];p[i]=sig(a/T);}return p;}
+  function bernoulli(p){const o=new Float32Array(p.length);for(let i=0;i<p.length;i++)o[i]=Math.random()<p[i]?1:0;return o;}
+  // used at generation time (with temperature + optional sampling)
+  function sampleH(v,T,stoch){const p=probH(v,T);return stoch?bernoulli(p):p;}
+  function sampleV(h,T,stoch){const p=probV(h,T);return stoch?bernoulli(p):p;}
+  // Contrastive Divergence (CD-1): positive phase from data, negative from one Gibbs step.
+  function cd1(){let err=0;
+    const gW=new Float32Array(nv*nh),gbv=new Float32Array(nv),gbh=new Float32Array(nh);
+    for(const v0 of data){
+      const ph0=probH(v0,1);           // positive hidden probabilities
+      const h0=bernoulli(ph0);         // sampled hidden drives the reconstruction
+      const pv1=probV(h0,1);           // reconstruction probabilities
+      const ph1=probH(pv1,1);          // negative hidden probabilities (from recon probs)
+      for(let i=0;i<nv;i++){const a=v0[i],b=pv1[i];const rowP=i*nh;
+        for(let j=0;j<nh;j++)gW[rowP+j]+=a*ph0[j]-b*ph1[j];
+        gbv[i]+=a-b;err+=Math.abs(a-b);}
+      for(let j=0;j<nh;j++)gbh[j]+=ph0[j]-ph1[j];
+    }
+    const m=data.length;
+    for(let k=0;k<W.length;k++)W[k]+=lr*gW[k]/m;
+    for(let i=0;i<nv;i++)bv[i]+=lr*gbv[i]/m;
+    for(let j=0;j<nh;j++)bh[j]+=lr*gbh[j]/m;
+    epoch++;return err/(m*nv);
+  }
+  const lossC=$('dtm-loss'),lx=lossC.getContext('2d');
+  function drawLoss(){const W2=lossC.width,H=lossC.height;lx.fillStyle='#101219';lx.fillRect(0,0,W2,H);
+    lx.fillStyle='#5a6377';lx.font='10px ui-monospace';lx.fillText('reconstruction error',6,12);
+    if(lossHist.length<2)return;const mx=Math.max(...lossHist),mn=0;
+    lx.strokeStyle='#ff9d4d';lx.lineWidth=1.5;lx.beginPath();
+    lossHist.forEach((e,i)=>{const px=6+(W2-12)*i/(lossHist.length-1);const py=H-8-(H-22)*(e-mn)/(mx-mn+1e-9);if(i===0)lx.moveTo(px,py);else lx.lineTo(px,py);});
+    lx.stroke();}
+  function trainStep(){const e=cd1();lossHist.push(e);if(lossHist.length>200)lossHist.shift();
+    $('dtm-ep').textContent=epoch;$('dtm-err').textContent=e.toFixed(3);drawLoss();}
+  const loop=makeLoop(()=>{for(let i=0;i<3;i++)trainStep();});LOOPS.dtm=loop;
+  loop.pauseIf=id=>{if(id!=='dtm')loop.stop();else if($('dtm-train').classList.contains('on'))loop.start();};
+  function drawV(ctx,cw,v){const px=cw/D;for(let y=0;y<D;y++)for(let x=0;x<D;x++){const val=v[y*D+x];
+    ctx.fillStyle=thermal(val);ctx.fillRect(x*px,y*px,Math.ceil(px),Math.ceil(px));}}
+  function showData(){const box=$('dtm-data');box.innerHTML='';data.forEach(v=>{const c=document.createElement('canvas');c.width=c.height=40;
+    const ctx=c.getContext('2d');ctx.fillStyle='#101219';ctx.fillRect(0,0,40,40);drawV(ctx,40,v);const d=document.createElement('div');d.className='swatch';d.appendChild(c);box.appendChild(d);});}
+  let K=14,Tf=0.65;
+  function generate(){const box=$('dtm-steps');box.innerHTML='';
+    let v=new Float32Array(nv);for(let i=0;i<nv;i++)v[i]=Math.random()<0.5?1:0; // pure noise
+    const T0=2.2;let step=0;
+    function addTile(vv,lab,hot){const t=document.createElement('div');t.className='tile';const c=document.createElement('canvas');c.width=c.height=44;
+      const ctx=c.getContext('2d');ctx.fillStyle='#101219';ctx.fillRect(0,0,44,44);drawV(ctx,44,vv);t.appendChild(c);
+      const l=document.createElement('div');l.className='lb';l.textContent=lab;if(hot)l.style.color='#ff9d4d';t.appendChild(l);box.appendChild(t);}
+    addTile(v,'noise',false);
+    const tm=setInterval(()=>{const frac=step/(K-1);const T=T0*Math.pow(Tf/T0,frac);
+      const h=sampleH(v,T,true);v=sampleV(h,T, step<K-1);// last step: use prob (clean)
+      addTile(v,'t='+(step+1)+'  T='+T.toFixed(2),false);
+      step++;if(step>=K){clearInterval(tm);const fc=$('dtm-final').getContext('2d');fc.fillStyle='#101219';fc.fillRect(0,0,240,240);
+        // final: mean-field clean pass
+        const hf=sampleH(v,Tf,false);const vf=sampleV(hf,Tf,false);drawV(fc,240,vf);}
+    },140);
+  }
+  $('dtm-lr').oninput=e=>{lr=+e.target.value;$('dtm-lrv').textContent=lr.toFixed(2);};
+  $('dtm-k').oninput=e=>{K=+e.target.value;$('dtm-kv').textContent=K;};
+  $('dtm-T').oninput=e=>{Tf=+e.target.value;$('dtm-Tv').textContent=Tf.toFixed(2);};
+  $('dtm-train').onclick=function(){this.classList.toggle('on');const on=this.classList.contains('on');this.textContent=on?'⏸ Training':'▶ Train';if(on)loop.start();else loop.stop();};
+  $('dtm-reset').onclick=()=>{initW();lossHist.length=0;drawLoss();$('dtm-ep').textContent='0';$('dtm-err').textContent='—';};
+  $('dtm-gen').onclick=generate;
+  $('dtm-hlab').textContent=nh;showData();drawLoss();
+};
+
+/* ================================================================
+   05 · CHROMATIC GIBBS + LANGEVIN
+   ================================================================ */
+initers.hw=function(){
+  const cv=$('hw-graph'),cx=cv.getContext('2d');
+  let range=1,GN=10,tick=0,active=0;let coloring,ncolors,nodes;
+  const palette=['#ff9d4d','#5ed1ff','#e468d6','#46e6a0','#ffc14d','#ff5e57','#b78bff','#7fd8ff','#ff8fb0'];
+  function build(){nodes=[];const pad=40,W=cv.width,H=cv.height;const gx=(W-2*pad)/(GN-1),gy=(H-2*pad)/(GN-1);
+    for(let y=0;y<GN;y++)for(let x=0;x<GN;x++)nodes.push({x:pad+x*gx,y:pad+y*gy,gx:x,gy:y,c:0,s:Math.random()<0.5?1:0});
+    // edges within Chebyshev range
+    const adj=nodes.map(()=>[]);
+    for(let i=0;i<nodes.length;i++)for(let j=i+1;j<nodes.length;j++){
+      const dx=Math.abs(nodes[i].gx-nodes[j].gx),dy=Math.abs(nodes[i].gy-nodes[j].gy);
+      if(dx<=range&&dy<=range&&(dx+dy)>0){adj[i].push(j);adj[j].push(i);}}
+    // greedy coloring
+    for(let i=0;i<nodes.length;i++){const used=new Set();for(const j of adj[i])if(j<i)used.add(nodes[j].c);
+      let c=0;while(used.has(c))c++;nodes[i].c=c;}
+    ncolors=Math.max(...nodes.map(n=>n.c))+1;coloring=adj;tick=0;active=0;
+    $('hw-colors').textContent=ncolors;$('hw-ticks').textContent=ncolors;
+    const per=Math.round(nodes.length/ncolors);$('hw-percolor').textContent='~'+per;
+    $('hw-par').textContent=(100/ncolors).toFixed(0)+'%';
+    const leg=$('hw-legend');leg.innerHTML='';for(let c=0;c<ncolors;c++){const s=document.createElement('span');
+      s.innerHTML=`<i style="background:${palette[c%palette.length]}"></i>color ${c}`;leg.appendChild(s);}
+  }
+  function draw(){cx.fillStyle='#101219';cx.fillRect(0,0,cv.width,cv.height);
+    // edges
+    cx.strokeStyle='rgba(90,99,119,.25)';cx.lineWidth=1;
+    for(let i=0;i<nodes.length;i++)for(const j of coloring[i])if(j>i){cx.beginPath();cx.moveTo(nodes[i].x,nodes[i].y);cx.lineTo(nodes[j].x,nodes[j].y);cx.stroke();}
+    for(let i=0;i<nodes.length;i++){const nd=nodes[i];const isActive=nd.c===active;
+      cx.fillStyle=palette[nd.c%palette.length];cx.globalAlpha=isActive?1:0.32;
+      cx.beginPath();cx.arc(nd.x,nd.y,isActive?9:6,0,7);cx.fill();
+      if(isActive){cx.globalAlpha=1;cx.strokeStyle='#fff';cx.lineWidth=1.5;cx.stroke();}
+      cx.globalAlpha=1;}
+    $('hw-tickcnt').textContent='tick '+tick;$('hw-active').textContent='color '+active;
+  }
+  function step(){
+    // "update" active color: randomize its spins (illustrative of parallel resample)
+    for(const nd of nodes)if(nd.c===active)nd.s=Math.random()<0.5?1:0;
+    active=(active+1)%ncolors;tick++;draw();
+  }
+  let slow=0;const loop2=makeLoop(()=>{slow++;if(slow%18===0)step();});
+  LOOPS.hw=loop2;loop2.pauseIf=id=>{if(id!=='hw'){loop2.stop();langLoop.stop();}else{if($('hw-run').classList.contains('on'))loop2.start();langLoop.start();}};
+  $('hw-r').oninput=e=>{range=+e.target.value;$('hw-rv').textContent=range;build();draw();};
+  $('hw-run').onclick=function(){this.classList.toggle('on');const on=this.classList.contains('on');this.textContent=on?'■ Running':'▶ Paused';if(on)loop2.start();else loop2.stop();};
+  $('hw-step').onclick=()=>step();
+  build();draw();loop2.start();
+
+  /* --- Langevin --- */
+  const lc=$('hw-langevin'),lx=lc.getContext('2d');const LW=lc.width,LH=lc.height;
+  const wells=[{x:-1.1,y:-0.4,d:1.0},{x:1.0,y:0.6,d:1.3},{x:0.1,y:-1.2,d:0.8}];
+  function E(x,y){let e=0.06*(x*x+y*y);let s=0;for(const w of wells)s+=w.d*Math.exp(-2.2*((x-w.x)**2+(y-w.y)**2));return e-Math.log(s+1e-6);}
+  function grad(x,y){const h=1e-3;return[(E(x+h,y)-E(x-h,y))/(2*h),(E(x,y+h)-E(x,y-h))/(2*h)];}
+  let px2=0,py2=0;const cloud=[];const Tl=0.35,dt=0.02;
+  // precompute background
+  const bg=lx.createImageData(LW,LH);
+  function toWorld(i,j){return[(i/LW-0.5)*4,(j/LH-0.5)*4];}
+  function toScreen(x,y){return[(x/4+0.5)*LW,(y/4+0.5)*LH];}
+  (function bgdraw(){let mn=1e9,mx=-1e9;const vals=new Float32Array(LW*LH);
+    for(let j=0;j<LH;j++)for(let i=0;i<LW;i++){const[x,y]=toWorld(i,j);const v=E(x,y);vals[j*LW+i]=v;if(v<mn)mn=v;if(v>mx)mx=v;}
+    for(let k=0;k<vals.length;k++){const t=1-(vals[k]-mn)/(mx-mn);const col=thermal(t*0.6);
+      const m=col.match(/\d+/g);bg.data[k*4]=+m[0]*0.5;bg.data[k*4+1]=+m[1]*0.5;bg.data[k*4+2]=+m[2]*0.6+20;bg.data[k*4+3]=255;}
+  })();
+  function langStep(){
+    for(let s=0;s<3;s++){const[gx,gy]=grad(px2,py2);px2+=-gx*dt+Math.sqrt(2*Tl*dt)*gauss();py2+=-gy*dt+Math.sqrt(2*Tl*dt)*gauss();
+      px2=clamp(px2,-2,2);py2=clamp(py2,-2,2);cloud.push([px2,py2]);if(cloud.length>1600)cloud.shift();}
+    lx.putImageData(bg,0,0);
+    lx.globalAlpha=0.5;for(const[x,y]of cloud){const[sx,sy]=toScreen(x,y);lx.fillStyle='#e468d6';lx.fillRect(sx,sy,2,2);}
+    lx.globalAlpha=1;const[sx,sy]=toScreen(px2,py2);lx.fillStyle='#ff9d4d';lx.beginPath();lx.arc(sx,sy,5,0,7);lx.fill();
+    lx.strokeStyle='#fff';lx.lineWidth=1;lx.stroke();
+  }
+  const langLoop=makeLoop(langStep);langLoop.start();
+};
+
+/* ================================================================
+   06 · ENERGY LEDGER
+   ================================================================ */
+initers.energy=function(){
+  const kB=1.380649e-23,Troom=300,ln2=Math.LN2;
+  function logmap(v,lo,hi){return Math.round(Math.pow(10,lo+(hi-lo)*(v/60)));}
+  function calc(){
+    const N=logmap(+$('en-N').value,1,6.5);        // 10 .. ~3.1M
+    const d=+$('en-d').value;
+    const S=logmap(+$('en-S').value,1,6.5);
+    const K=+$('en-K').value;
+    const eMac=(+$('en-mac').value)/70*1.0e-12;     // up to ~0.57pJ; default idx14 -> 0.2pJ
+    const eMov=(+$('en-mov').value)/60*30e-12;       // up to 30pJ; default idx39->19.5pJ ~20
+    const eTsu=(+$('en-tsu').value)/60*115e-15;      // up to 115fJ; default idx26->~50fJ
+    const updates=S*K*N;
+    const Egpu=updates*(d*eMac+eMov);
+    const Etsu=updates*eTsu;
+    const Eland=updates*kB*Troom*ln2;
+    return{N,d,S,K,eMac,eMov,eTsu,Egpu,Etsu,Eland,updates};
+  }
+  function render(){const r=calc();
+    $('en-Nv').textContent=r.N.toLocaleString();
+    $('en-dv').textContent=r.d;
+    $('en-Sv').textContent=r.S.toLocaleString();
+    $('en-Kv').textContent=r.K;
+    $('en-macv').textContent=(r.eMac*1e12).toFixed(2)+' pJ';
+    $('en-movv').textContent=(r.eMov*1e12).toFixed(0)+' pJ';
+    $('en-tsuv').textContent=(r.eTsu*1e15).toFixed(0)+' fJ';
+    $('en-gpu').textContent=fmtE(r.Egpu);
+    $('en-tsu2').textContent=fmtE(r.Etsu);
+    const ratio=r.Egpu/r.Etsu;
+    $('en-ratio').textContent=ratio>=1?ratio.toFixed(0)+'× less energy':'—';
+    // bars on log scale relative to GPU
+    const lg=Math.log10(r.Egpu),lt=Math.log10(r.Etsu),ll=Math.log10(r.Eland);
+    const lo=Math.min(ll,lt)-0.5,hi=lg;
+    const w=v=>clamp((v-lo)/(hi-lo),0.02,1)*100;
+    $('en-bgpu').style.width='100%';$('en-btsu').style.width=w(lt)+'%';$('en-bland').style.width=w(ll)+'%';
+    $('en-bgpuv').textContent=fmtE(r.Egpu);$('en-btsuv').textContent=fmtE(r.Etsu);$('en-blandv').textContent=fmtE(r.Eland);
+    const overLand=r.Etsu/r.Eland;
+    $('en-verdict').innerHTML=`For <b>${fmtNum(r.updates)}</b> bit-updates, this model puts the TSU <b>${ratio.toFixed(0)}×</b> below the GPU and about <b>${overLand.toFixed(0)}×</b> above the Landauer floor (k<sub>B</sub>T·ln2). Real chips won't hit that floor — but the gap to today's GPUs is where the ~10²–10⁴× headlines live. Drag the constants to pressure-test the claim.`;
+  }
+  ['en-N','en-d','en-S','en-K','en-mac','en-mov','en-tsu'].forEach(id=>$(id).oninput=render);
+  render();
+};
+
+/* init first tab */
+initers.intro=function(){};
+initers.pbit();inited.pbit=true;
+</script>
+</body>
+</html>
